@@ -366,13 +366,12 @@ function App() {
           <form onSubmit={handleSubmit}>
             <div className="grid gap-4 py-4">
               <div className="grid gap-2">
-                <Label htmlFor="supplierName">Emri i Furnitorit *</Label>
+                <Label htmlFor="supplierName">Emri i Furnitorit</Label>
                 <Input
                   id="supplierName"
                   name="supplierName"
                   value={formData.supplierName}
                   onChange={handleInputChange}
-                  required
                   data-testid="supplier-name-input"
                 />
               </div>
@@ -389,20 +388,19 @@ function App() {
               </div>
 
               <div className="grid gap-2">
-                <Label htmlFor="invoiceDate">Data e Faturës *</Label>
+                <Label htmlFor="invoiceDate">Data e Faturës</Label>
                 <Input
                   id="invoiceDate"
                   name="invoiceDate"
                   type="date"
                   value={formData.invoiceDate}
                   onChange={handleInputChange}
-                  required
                   data-testid="invoice-date-input"
                 />
               </div>
 
               <div className="grid gap-2">
-                <Label htmlFor="totalAmount">Shuma Totale (€) *</Label>
+                <Label htmlFor="totalAmount">Shuma Totale (€)</Label>
                 <Input
                   id="totalAmount"
                   name="totalAmount"
@@ -410,13 +408,12 @@ function App() {
                   step="0.01"
                   value={formData.totalAmount}
                   onChange={handleInputChange}
-                  required
                   data-testid="total-amount-input"
                 />
               </div>
 
               <div className="grid gap-2">
-                <Label htmlFor="vatAmount">TVSH (€) *</Label>
+                <Label htmlFor="vatAmount">TVSH (€)</Label>
                 <Input
                   id="vatAmount"
                   name="vatAmount"
@@ -424,14 +421,13 @@ function App() {
                   step="0.01"
                   value={formData.vatAmount}
                   onChange={handleInputChange}
-                  required
                   data-testid="vat-amount-input"
                 />
               </div>
 
               <div className="grid gap-2">
-                <Label htmlFor="category">Kategoria *</Label>
-                <Select value={formData.category} onValueChange={handleCategoryChange} required>
+                <Label htmlFor="category">Kategoria</Label>
+                <Select value={formData.category} onValueChange={handleCategoryChange}>
                   <SelectTrigger data-testid="category-select">
                     <SelectValue placeholder="Zgjidhni kategorinë" />
                   </SelectTrigger>
