@@ -616,18 +616,6 @@ function App() {
                         Edito Faturën
                       </Button>
                     </div>
-                    
-                    {/* Edit Button */}
-                    <div className="border-t pt-3">
-                      <Button 
-                        variant="outline" 
-                        size="sm" 
-                        onClick={() => handleEditInvoice(invoice)}
-                        className="w-full"
-                      >
-                        Edito Faturën
-                      </Button>
-                    </div>
                   </div>
                 ))
               )}
