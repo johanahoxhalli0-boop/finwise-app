@@ -349,18 +349,19 @@ function App() {
       {/* Header */}
       <header className="bg-white shadow-sm border-b">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between flex-wrap gap-3">
             <div className="flex items-center gap-3">
-              <FileText className="h-8 w-8 text-blue-600" />
-              <h1 className="text-2xl font-bold text-gray-900">FinWise</h1>
+              <FileText className="h-6 w-6 sm:h-8 sm:w-8 text-blue-600" />
+              <h1 className="text-xl sm:text-2xl font-bold text-gray-900">FinWise</h1>
             </div>
             <Button 
               onClick={() => setIsModalOpen(true)} 
-              className="bg-blue-600 hover:bg-blue-700"
+              className="bg-blue-600 hover:bg-blue-700 text-sm sm:text-base"
               data-testid="upload-invoice-button"
             >
               <Upload className="mr-2 h-4 w-4" />
-              Ngarko Faturë të Re
+              <span className="hidden sm:inline">Ngarko Faturë të Re</span>
+              <span className="sm:hidden">Ngarko</span>
             </Button>
           </div>
         </div>
