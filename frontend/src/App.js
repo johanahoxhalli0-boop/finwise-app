@@ -36,6 +36,9 @@ function App() {
   const [duplicateWarning, setDuplicateWarning] = useState("");
   const [editingInvoice, setEditingInvoice] = useState(null);
   const [problemReason, setProblemReason] = useState("");
+  const [accountantEmail, setAccountantEmail] = useState("");
+  const [showEmailModal, setShowEmailModal] = useState(false);
+  const [isSendingExcel, setIsSendingExcel] = useState(false);
 
   // Fetch stats and invoices
   const fetchData = async () => {
