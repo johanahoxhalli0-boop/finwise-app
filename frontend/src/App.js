@@ -782,7 +782,7 @@ function App() {
                 Anulo
               </Button>
               <Button type="submit" disabled={isSubmitting} data-testid="submit-invoice-button">
-                {isSubmitting ? "Duke ngarkuar..." : "Ruaj Faturën"}
+                {isSubmitting ? (editingInvoice ? "Duke përditësuar..." : "Duke ngarkuar...") : (editingInvoice ? "Përditëso Faturën" : "Ruaj Faturën")}
               </Button>
             </DialogFooter>
           </form>
