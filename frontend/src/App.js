@@ -1,38 +1,518 @@
-import { useEffect } from "react";
+import { useState } from "react";
 import "@/App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import axios from "axios";
+import { BrowserRouter, Routes, Route, Link, useNavigate } from "react-router-dom";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Check, X, Zap, Shield, FileSpreadsheet, Receipt, Users, Clock, Crown, Lock, Sparkles, ArrowRight, Building2, Calculator, ChevronRight } from "lucide-react";
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
+// Pricing data
+const pricingPlans = [
+  {
+    id: "fillestar",
+    name: "Fillestar",
+    description: "Perfekt për bizneset e vogla dhe freelancers",
+    monthlyPrice: 15,
+    yearlyPrice: 150,
+    icon: Zap,
+    popular: false,
+    color: "from-blue-500 to-blue-600",
+    features: [
+      { name: "50 fatura/muaj skanim OCR", included: true },
+      { name: "Eksport Excel bazik", included: true },
+      { name: "1 përdorues", included: true },
+      { name: "Ruajtje 6 muaj historik", included: true },
+      { name: "Email suport", included: true },
+      { name: "API akses", included: false, locked: true },
+      { name: "Raporte të avancuara", included: false, locked: true },
+      { name: "Integrimi me kontabilitet", included: false, locked: true },
+    ],
+    cta: "Fillo Provën Falas",
+    trial: "14 ditë provë falas"
+  },
+  {
+    id: "biznes",
+    name: "Biznes",
+    description: "Ideale për kompani në rritje me volum më të lartë",
+    monthlyPrice: 25,
+    yearlyPrice: 250,
+    icon: Building2,
+    popular: true,
+    color: "from-emerald-500 to-emerald-600",
+    features: [
+      { name: "200 fatura/muaj skanim OCR", included: true },
+      { name: "Eksport Excel i avancuar", included: true },
+      { name: "5 përdorues", included: true },
+      { name: "Ruajtje 2 vjet historik", included: true },
+      { name: "Prioritet email & chat suport", included: true },
+      { name: "API akses bazik", included: true },
+      { name: "Raporte të avancuara", included: true },
+      { name: "Integrimi me kontabilitet", included: false, locked: true },
+    ],
+    cta: "Fillo Provën Falas",
+    trial: "14 ditë provë falas"
+  },
+  {
+    id: "kontabilist",
+    name: "Kontabilist PRO",
+    description: "Zgjidhje e plotë për kontabilistë dhe studio",
+    monthlyPrice: 49,
+    yearlyPrice: 490,
+    icon: Calculator,
+    popular: false,
+    color: "from-violet-500 to-violet-600",
+    features: [
+      { name: "Fatura të pakufizuara skanim OCR", included: true },
+      { name: "Eksport Excel profesional", included: true },
+      { name: "Përdorues të pakufizuar", included: true },
+      { name: "Ruajtje e përjetshme historik", included: true },
+      { name: "Suport 24/7 me prioritet", included: true },
+      { name: "API akses i plotë", included: true },
+      { name: "Raporte profesionale & analiza", included: true },
+      { name: "Integrimi me kontabilitet", included: true },
+    ],
+    cta: "Fillo Provën Falas",
+    trial: "14 ditë provë falas"
+  }
+];
 
-const Home = () => {
-  const helloWorldApi = async () => {
-    try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
-    } catch (e) {
-      console.error(e, `errored out requesting / api`);
-    }
+// Upgrade Modal Component
+const UpgradeModal = ({ isOpen, onClose, featureName, currentPlan }) => {
+  const navigate = useNavigate();
+  
+  const getRecommendedPlan = () => {
+    if (currentPlan === "fillestar") return "biznes";
+    if (currentPlan === "biznes") return "kontabilist";
+    return "kontabilist";
   };
 
-  useEffect(() => {
-    helloWorldApi();
-  }, []);
+  const recommendedPlan = pricingPlans.find(p => p.id === getRecommendedPlan());
 
   return (
-    <div>
-      <header className="App-header">
-        <a
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-md" data-testid="upgrade-modal">
+        <DialogHeader>
+          <div className="mx-auto w-12 h-12 rounded-full bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center mb-4">
+            <Lock className="w-6 h-6 text-white" />
+          </div>
+          <DialogTitle className="text-center text-xl">Funksion Premium</DialogTitle>
+          <DialogDescription className="text-center">
+            <span className="font-semibold text-foreground">{featureName}</span> është i disponueshëm vetëm në planet e larta.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="py-4">
+          <div className="bg-gradient-to-br from-violet-50 to-purple-50 dark:from-violet-950/30 dark:to-purple-950/30 rounded-lg p-4 border border-violet-200 dark:border-violet-800">
+            <div className="flex items-center gap-3 mb-3">
+              <div className={`w-10 h-10 rounded-lg bg-gradient-to-br ${recommendedPlan?.color} flex items-center justify-center`}>
+                {recommendedPlan && <recommendedPlan.icon className="w-5 h-5 text-white" />}
+              </div>
+              <div>
+                <p className="font-semibold">{recommendedPlan?.name}</p>
+                <p className="text-sm text-muted-foreground">Rekomanduar për ju</p>
+              </div>
+            </div>
+            <ul className="space-y-2 text-sm">
+              {recommendedPlan?.features.filter(f => f.included).slice(0, 4).map((feature, idx) => (
+                <li key={idx} className="flex items-center gap-2">
+                  <Check className="w-4 h-4 text-emerald-500" />
+                  <span>{feature.name}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+        <DialogFooter className="flex-col sm:flex-col gap-2">
+          <Button 
+            className="w-full bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700"
+            onClick={() => {
+              onClose();
+              navigate('/pricing');
+            }}
+            data-testid="upgrade-now-btn"
+          >
+            <Crown className="w-4 h-4 mr-2" />
+            Përmirëso Tani
+          </Button>
+          <Button variant="ghost" onClick={onClose} className="w-full" data-testid="maybe-later-btn">
+            Ndoshta më vonë
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+// Pricing Card Component
+const PricingCard = ({ plan, isYearly, onLockedFeatureClick }) => {
+  const price = isYearly ? plan.yearlyPrice : plan.monthlyPrice;
+  const monthlyEquivalent = isYearly ? Math.round(plan.yearlyPrice / 12) : plan.monthlyPrice;
+  const savings = isYearly ? (plan.monthlyPrice * 12) - plan.yearlyPrice : 0;
+  const Icon = plan.icon;
+
+  return (
+    <Card 
+      className={`relative flex flex-col h-full transition-all duration-300 hover:shadow-xl ${
+        plan.popular 
+          ? 'border-2 border-emerald-500 shadow-lg shadow-emerald-500/10 scale-[1.02]' 
+          : 'border border-border hover:border-muted-foreground/30'
+      }`}
+      data-testid={`pricing-card-${plan.id}`}
+    >
+      {plan.popular && (
+        <div className="absolute -top-3 left-1/2 -translate-x-1/2">
+          <Badge className="bg-gradient-to-r from-emerald-500 to-emerald-600 text-white border-0 px-4 py-1">
+            <Sparkles className="w-3 h-3 mr-1" />
+            Më Popullorja
+          </Badge>
+        </div>
+      )}
+      
+      <CardHeader className="pb-4">
+        <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${plan.color} flex items-center justify-center mb-4`}>
+          <Icon className="w-6 h-6 text-white" />
+        </div>
+        <CardTitle className="text-2xl">{plan.name}</CardTitle>
+        <CardDescription className="min-h-[40px]">{plan.description}</CardDescription>
+      </CardHeader>
+      
+      <CardContent className="flex-1">
+        <div className="mb-6">
+          <div className="flex items-baseline gap-1">
+            <span className="text-4xl font-bold">{price}€</span>
+            <span className="text-muted-foreground">/{isYearly ? 'vit' : 'muaj'}</span>
+          </div>
+          {isYearly && (
+            <div className="flex items-center gap-2 mt-1">
+              <span className="text-sm text-muted-foreground">
+                ~{monthlyEquivalent}€/muaj
+              </span>
+              <Badge variant="secondary" className="bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400">
+                Kurseni {savings}€
+              </Badge>
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-3">
+          {plan.features.map((feature, idx) => (
+            <div 
+              key={idx} 
+              className={`flex items-start gap-3 ${
+                feature.locked ? 'opacity-60 cursor-pointer hover:opacity-80 transition-opacity' : ''
+              }`}
+              onClick={() => feature.locked && onLockedFeatureClick(feature.name, plan.id)}
+              data-testid={feature.locked ? `locked-feature-${plan.id}-${idx}` : undefined}
+            >
+              {feature.included ? (
+                <div className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center flex-shrink-0 mt-0.5">
+                  <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                </div>
+              ) : feature.locked ? (
+                <div className="w-5 h-5 rounded-full bg-muted flex items-center justify-center flex-shrink-0 mt-0.5">
+                  <Lock className="w-3 h-3 text-muted-foreground" />
+                </div>
+              ) : (
+                <div className="w-5 h-5 rounded-full bg-muted flex items-center justify-center flex-shrink-0 mt-0.5">
+                  <X className="w-3 h-3 text-muted-foreground" />
+                </div>
+              )}
+              <span className={`text-sm ${feature.included ? '' : 'text-muted-foreground'}`}>
+                {feature.name}
+                {feature.locked && (
+                  <span className="ml-1 text-xs text-violet-500">(Përmirëso)</span>
+                )}
+              </span>
+            </div>
+          ))}
+        </div>
+      </CardContent>
+      
+      <CardFooter className="flex flex-col gap-3 pt-6">
+        <Button 
+          className={`w-full ${
+            plan.popular 
+              ? 'bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white' 
+              : ''
+          }`}
+          variant={plan.popular ? 'default' : 'outline'}
+          size="lg"
+          data-testid={`cta-btn-${plan.id}`}
         >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
+          {plan.cta}
+          <ArrowRight className="w-4 h-4 ml-2" />
+        </Button>
+        <p className="text-xs text-muted-foreground text-center flex items-center justify-center gap-1">
+          <Clock className="w-3 h-3" />
+          {plan.trial}
+        </p>
+      </CardFooter>
+    </Card>
+  );
+};
+
+// Main Pricing Page Component
+const PricingPage = () => {
+  const [isYearly, setIsYearly] = useState(false);
+  const [upgradeModal, setUpgradeModal] = useState({ isOpen: false, featureName: '', currentPlan: '' });
+
+  const handleLockedFeatureClick = (featureName, planId) => {
+    setUpgradeModal({ isOpen: true, featureName, currentPlan: planId });
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-background to-muted/30">
+      {/* Navigation */}
+      <nav className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-50">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-16">
+            <Link to="/" className="flex items-center gap-2" data-testid="logo-link">
+              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-emerald-600 flex items-center justify-center">
+                <Receipt className="w-5 h-5 text-white" />
+              </div>
+              <span className="font-bold text-xl">FinWise</span>
+            </Link>
+            <div className="flex items-center gap-4">
+              <Link to="/" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                Kryefaqja
+              </Link>
+              <Link to="/pricing" className="text-sm font-medium">
+                Çmimet
+              </Link>
+              <Button size="sm" data-testid="login-btn">Hyr</Button>
+            </div>
+          </div>
+        </div>
+      </nav>
+
+      {/* Hero Section */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-12">
+        <div className="text-center max-w-3xl mx-auto">
+          <Badge variant="secondary" className="mb-4 px-4 py-1">
+            <Sparkles className="w-3 h-3 mr-1" />
+            Provë 14-ditore falas për të gjitha planet
+          </Badge>
+          <h1 className="text-4xl sm:text-5xl font-bold tracking-tight mb-4">
+            Zgjidhni planin që i përshtatet
+            <span className="bg-gradient-to-r from-emerald-500 to-emerald-600 bg-clip-text text-transparent"> biznesit tuaj</span>
+          </h1>
+          <p className="text-lg text-muted-foreground mb-8">
+            Automatizoni procesimin e faturave me teknologjinë OCR dhe eksportoni të dhënat në Excel me një klik. 
+            Kurseni kohë, reduktoni gabimet, rrisni efikasitetin.
+          </p>
+
+          {/* Billing Toggle */}
+          <div className="flex items-center justify-center gap-4 mb-12" data-testid="billing-toggle">
+            <span className={`text-sm font-medium transition-colors ${!isYearly ? 'text-foreground' : 'text-muted-foreground'}`}>
+              Mujor
+            </span>
+            <Switch
+              checked={isYearly}
+              onCheckedChange={setIsYearly}
+              data-testid="billing-switch"
+            />
+            <span className={`text-sm font-medium transition-colors ${isYearly ? 'text-foreground' : 'text-muted-foreground'}`}>
+              Vjetor
+            </span>
+            {isYearly && (
+              <Badge className="bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 border-0">
+                Kurseni deri 20%
+              </Badge>
+            )}
+          </div>
+        </div>
+
+        {/* Pricing Cards */}
+        <div className="grid md:grid-cols-3 gap-6 lg:gap-8 max-w-6xl mx-auto" data-testid="pricing-cards-grid">
+          {pricingPlans.map((plan) => (
+            <PricingCard 
+              key={plan.id} 
+              plan={plan} 
+              isYearly={isYearly}
+              onLockedFeatureClick={handleLockedFeatureClick}
+            />
+          ))}
+        </div>
+
+        {/* FAQ Section */}
+        <div className="mt-20 max-w-3xl mx-auto">
+          <h2 className="text-2xl font-bold text-center mb-8">Pyetje të Shpeshta</h2>
+          <div className="space-y-4">
+            <div className="bg-card rounded-lg p-6 border" data-testid="faq-item-1">
+              <h3 className="font-semibold mb-2">Si funksionon prova falas?</h3>
+              <p className="text-sm text-muted-foreground">
+                Regjistrohuni dhe merrni akses të plotë në planin e zgjedhur për 14 ditë. Nuk kërkohet kartë krediti. 
+                Pas provës, mund të vazhdoni me pagesë ose të ktheheni në planin falas bazik.
+              </p>
+            </div>
+            <div className="bg-card rounded-lg p-6 border" data-testid="faq-item-2">
+              <h3 className="font-semibold mb-2">A mund të ndryshoj planin në çdo kohë?</h3>
+              <p className="text-sm text-muted-foreground">
+                Po, mund të përmirësoni ose të ulni planin tuaj në çdo kohë. Ndryshimet aplikohen menjëherë 
+                dhe diferenca e çmimit llogaritet proporcionalisht.
+              </p>
+            </div>
+            <div className="bg-card rounded-lg p-6 border" data-testid="faq-item-3">
+              <h3 className="font-semibold mb-2">Çfarë ndodh me të dhënat e mia nëse anuloj?</h3>
+              <p className="text-sm text-muted-foreground">
+                Të dhënat tuaja ruhen për 30 ditë pas anulimit. Mund t'i eksportoni në Excel para se të fshihen 
+                ose të riaktivizoni llogarinë tuaj për t'i rikuperuar.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Trust Section */}
+        <div className="mt-16 text-center">
+          <div className="flex items-center justify-center gap-8 flex-wrap">
+            <div className="flex items-center gap-2 text-muted-foreground">
+              <Shield className="w-5 h-5" />
+              <span className="text-sm">SSL i sigurt</span>
+            </div>
+            <div className="flex items-center gap-2 text-muted-foreground">
+              <FileSpreadsheet className="w-5 h-5" />
+              <span className="text-sm">Eksport i thjeshtë Excel</span>
+            </div>
+            <div className="flex items-center gap-2 text-muted-foreground">
+              <Users className="w-5 h-5" />
+              <span className="text-sm">500+ biznese të besuara</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Footer */}
+      <footer className="border-t mt-20">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <div className="w-6 h-6 rounded-md bg-gradient-to-br from-emerald-500 to-emerald-600 flex items-center justify-center">
+                <Receipt className="w-4 h-4 text-white" />
+              </div>
+              <span className="font-semibold">FinWise</span>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              © 2025 FinWise. Të gjitha të drejtat e rezervuara.
+            </p>
+          </div>
+        </div>
+      </footer>
+
+      {/* Upgrade Modal */}
+      <UpgradeModal 
+        isOpen={upgradeModal.isOpen}
+        onClose={() => setUpgradeModal({ isOpen: false, featureName: '', currentPlan: '' })}
+        featureName={upgradeModal.featureName}
+        currentPlan={upgradeModal.currentPlan}
+      />
+    </div>
+  );
+};
+
+// Home Page Component
+const Home = () => {
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-background to-muted/30">
+      {/* Navigation */}
+      <nav className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-50">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-16">
+            <Link to="/" className="flex items-center gap-2" data-testid="home-logo-link">
+              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-emerald-600 flex items-center justify-center">
+                <Receipt className="w-5 h-5 text-white" />
+              </div>
+              <span className="font-bold text-xl">FinWise</span>
+            </Link>
+            <div className="flex items-center gap-4">
+              <Link to="/" className="text-sm font-medium">
+                Kryefaqja
+              </Link>
+              <Link to="/pricing" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                Çmimet
+              </Link>
+              <Button size="sm" data-testid="home-login-btn">Hyr</Button>
+            </div>
+          </div>
+        </div>
+      </nav>
+
+      {/* Hero */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24">
+        <div className="text-center max-w-3xl mx-auto">
+          <Badge variant="secondary" className="mb-4 px-4 py-1">
+            <Sparkles className="w-3 h-3 mr-1" />
+            OCR i avancuar për fatura
+          </Badge>
+          <h1 className="text-5xl sm:text-6xl font-bold tracking-tight mb-6">
+            Skanimi i faturave
+            <span className="bg-gradient-to-r from-emerald-500 to-emerald-600 bg-clip-text text-transparent"> i automatizuar</span>
+          </h1>
+          <p className="text-xl text-muted-foreground mb-8">
+            Ngarkoni faturat tuaja, le FinWise t'i lexojë automatikisht me OCR, 
+            dhe eksportoni të dhënat direkt në Excel. Kurseni orë pune çdo javë.
+          </p>
+          <div className="flex items-center justify-center gap-4">
+            <Link to="/pricing">
+              <Button size="lg" className="bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700" data-testid="hero-cta-btn">
+                Shiko Çmimet
+                <ChevronRight className="w-4 h-4 ml-1" />
+              </Button>
+            </Link>
+            <Button size="lg" variant="outline" data-testid="demo-btn">
+              Shiko Demo
+            </Button>
+          </div>
+        </div>
+
+        {/* Features Grid */}
+        <div className="grid md:grid-cols-3 gap-8 mt-24">
+          <Card className="text-center p-6" data-testid="feature-card-1">
+            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center mx-auto mb-4">
+              <Receipt className="w-6 h-6 text-white" />
+            </div>
+            <h3 className="font-semibold text-lg mb-2">Skanim OCR</h3>
+            <p className="text-sm text-muted-foreground">
+              Teknologji AI që lexon automatikisht të dhënat nga faturat tuaja skanuar ose fotografuar.
+            </p>
+          </Card>
+          <Card className="text-center p-6" data-testid="feature-card-2">
+            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-600 flex items-center justify-center mx-auto mb-4">
+              <FileSpreadsheet className="w-6 h-6 text-white" />
+            </div>
+            <h3 className="font-semibold text-lg mb-2">Eksport Excel</h3>
+            <p className="text-sm text-muted-foreground">
+              Eksportoni të gjitha faturat në format Excel të gatshëm për kontabilitetin tuaj.
+            </p>
+          </Card>
+          <Card className="text-center p-6" data-testid="feature-card-3">
+            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-violet-500 to-violet-600 flex items-center justify-center mx-auto mb-4">
+              <Shield className="w-6 h-6 text-white" />
+            </div>
+            <h3 className="font-semibold text-lg mb-2">Siguri e Lartë</h3>
+            <p className="text-sm text-muted-foreground">
+              Të dhënat tuaja financiare ruhen të sigurta me enkriptim të nivelit bankar.
+            </p>
+          </Card>
+        </div>
+      </div>
+
+      {/* Footer */}
+      <footer className="border-t mt-20">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <div className="w-6 h-6 rounded-md bg-gradient-to-br from-emerald-500 to-emerald-600 flex items-center justify-center">
+                <Receipt className="w-4 h-4 text-white" />
+              </div>
+              <span className="font-semibold">FinWise</span>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              © 2025 FinWise. Të gjitha të drejtat e rezervuara.
+            </p>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 };
@@ -42,9 +522,8 @@ function App() {
     <div className="App">
       <BrowserRouter>
         <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
-          </Route>
+          <Route path="/" element={<Home />} />
+          <Route path="/pricing" element={<PricingPage />} />
         </Routes>
       </BrowserRouter>
     </div>
