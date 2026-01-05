@@ -11,7 +11,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
-import { FileText, Upload, Calendar, DollarSign, TrendingUp, AlertCircle, CheckCircle, Clock } from "lucide-react";
+import { FileText, Upload, Calendar, DollarSign, TrendingUp, AlertCircle, CheckCircle, Clock, Download } from "lucide-react";
+import * as XLSX from 'xlsx';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
