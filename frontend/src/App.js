@@ -1016,9 +1016,8 @@ function App() {
             </Button>
             <Button
               onClick={() => {
-                // In production, this would redirect to pricing/upgrade page
-                toast.info("Funksionaliteti i përditësimit do të aktivizohet së shpejti");
                 setShowUpgradeModal(false);
+                setShowCheckoutModal(true);
               }}
               className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700"
             >
