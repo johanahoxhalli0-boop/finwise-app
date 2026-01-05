@@ -185,6 +185,25 @@ const CheckoutPage = () => {
           Kthehu te planet
         </Button>
 
+        {/* Stripe Not Configured Warning */}
+        {stripeConfigured === false && (
+          <Alert className="mb-6 border-amber-200 bg-amber-50">
+            <AlertCircle className="h-4 w-4 text-amber-600" />
+            <AlertDescription className="text-amber-800">
+              <strong>Stripe nuk është konfiguruar.</strong> Për të aktivizuar pagesat, shtoni 
+              STRIPE_SECRET_KEY dhe STRIPE_PUBLISHABLE_KEY në file-in .env të backend-it.
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {/* Error Display */}
+        {error && (
+          <Alert className="mb-6 border-red-200 bg-red-50">
+            <AlertCircle className="h-4 w-4 text-red-600" />
+            <AlertDescription className="text-red-800">{error}</AlertDescription>
+          </Alert>
+        )}
+
         <div className="grid lg:grid-cols-5 gap-8">
           {/* Plan Details - Left Side */}
           <div className="lg:col-span-3 space-y-6">
