@@ -646,6 +646,20 @@ function App() {
             </DialogDescription>
           </DialogHeader>
           
+          {/* Helper Text for Upload */}
+          {!editingInvoice && (
+            <div className="bg-blue-50 border border-blue-200 rounded-md p-3 mb-2">
+              <div className="flex items-start gap-2">
+                <FileText className="h-5 w-5 text-blue-600 mt-0.5" />
+                <div>
+                  <p className="text-sm text-blue-800">
+                    <strong>Ngarko një foto ose PDF të faturës.</strong> Sistemi do ta lexojë automatikisht.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+          
           {/* Problem Reason Banner */}
           {problemReason && (
             <div className="bg-red-50 border border-red-200 rounded-md p-3 mb-2">
