@@ -1,52 +1,422 @@
-import { useEffect } from "react";
+import { useState, useEffect } from "react";
 import "@/App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
 import axios from "axios";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import { toast } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
+import { FileText, Upload, Calendar, DollarSign, TrendingUp, AlertCircle, CheckCircle, Clock } from "lucide-react";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
-const Home = () => {
-  const helloWorldApi = async () => {
+function App() {
+  const [stats, setStats] = useState({ total: 0, pending: 0, approved: 0, problematic: 0 });
+  const [invoices, setInvoices] = useState([]);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formData, setFormData] = useState({
+    supplierName: "",
+    invoiceNumber: "",
+    invoiceDate: "",
+    totalAmount: "",
+    vatAmount: "",
+    category: "",
+  });
+  const [selectedFile, setSelectedFile] = useState(null);
+
+  // Fetch stats and invoices
+  const fetchData = async () => {
     try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
-    } catch (e) {
-      console.error(e, `errored out requesting / api`);
+      const [statsRes, invoicesRes] = await Promise.all([
+        axios.get(`${API}/invoices/stats`),
+        axios.get(`${API}/invoices`),
+      ]);
+      setStats(statsRes.data);
+      setInvoices(invoicesRes.data);
+    } catch (error) {
+      console.error("Error fetching data:", error);
+      toast.error("Gabim në ngarkimin e të dhënave");
     }
   };
 
   useEffect(() => {
-    helloWorldApi();
+    fetchData();
   }, []);
 
-  return (
-    <div>
-      <header className="App-header">
-        <a
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
-    </div>
-  );
-};
+  // Handle form input changes
+  const handleInputChange = (e) => {
+    const { name, value } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
+  };
 
-function App() {
+  // Handle category select
+  const handleCategoryChange = (value) => {
+    setFormData((prev) => ({ ...prev, category: value }));
+  };
+
+  // Handle file selection
+  const handleFileChange = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      // Validate file type
+      const allowedTypes = ["image/jpeg", "image/jpg", "image/png", "application/pdf"];
+      if (!allowedTypes.includes(file.type)) {
+        toast.error("Lloji i skedarit nuk lejohet. Vetëm JPG, PNG, PDF.");
+        return;
+      }
+      // Validate file size (10MB)
+      if (file.size > 10 * 1024 * 1024) {
+        toast.error("Skedari është shumë i madh. Maksimumi 10MB.");
+        return;
+      }
+      setSelectedFile(file);
+    }
+  };
+
+  // Handle form submission
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setIsSubmitting(true);
+
+    try {
+      // Create FormData
+      const formDataToSend = new FormData();
+      formDataToSend.append("supplierName", formData.supplierName);
+      formDataToSend.append("invoiceNumber", formData.invoiceNumber);
+      formDataToSend.append("invoiceDate", formData.invoiceDate);
+      formDataToSend.append("totalAmount", parseFloat(formData.totalAmount));
+      formDataToSend.append("vatAmount", parseFloat(formData.vatAmount));
+      formDataToSend.append("category", formData.category);
+      if (selectedFile) {
+        formDataToSend.append("file", selectedFile);
+      }
+
+      // Submit to API
+      await axios.post(`${API}/invoices`, formDataToSend, {
+        headers: {
+          "Content-Type": "multipart/form-data",
+        },
+      });
+
+      // Success
+      toast.success("Fatura u ngarkua me sukses");
+      
+      // Close modal and reset form
+      setIsModalOpen(false);
+      setFormData({
+        supplierName: "",
+        invoiceNumber: "",
+        invoiceDate: "",
+        totalAmount: "",
+        vatAmount: "",
+        category: "",
+      });
+      setSelectedFile(null);
+
+      // Refresh data without page reload
+      await fetchData();
+    } catch (error) {
+      console.error("Error creating invoice:", error);
+      toast.error(error.response?.data?.detail || "Gabim në ngarkimin e faturës");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Handle status update
+  const handleStatusUpdate = async (invoiceId, newStatus) => {
+    try {
+      await axios.patch(`${API}/invoices/${invoiceId}`, { status: newStatus });
+      toast.success("Statusi u përditësua me sukses");
+      await fetchData();
+    } catch (error) {
+      console.error("Error updating status:", error);
+      toast.error("Gabim në përditësimin e statusit");
+    }
+  };
+
+  // Get status badge
+  const getStatusBadge = (status) => {
+    switch (status) {
+      case "Në Pritje":
+        return <Badge variant="secondary" className="flex items-center gap-1"><Clock className="h-3 w-3" /> {status}</Badge>;
+      case "Aprovuar":
+        return <Badge variant="default" className="bg-green-500 flex items-center gap-1"><CheckCircle className="h-3 w-3" /> {status}</Badge>;
+      case "Me Probleme":
+        return <Badge variant="destructive" className="flex items-center gap-1"><AlertCircle className="h-3 w-3" /> {status}</Badge>;
+      default:
+        return <Badge>{status}</Badge>;
+    }
+  };
+
   return (
-    <div className="App">
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
+    <div className="min-h-screen bg-gray-50">
+      <Toaster position="top-right" />
+      
+      {/* Header */}
+      <header className="bg-white shadow-sm border-b">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <FileText className="h-8 w-8 text-blue-600" />
+              <h1 className="text-2xl font-bold text-gray-900">FinWise</h1>
+            </div>
+            <Button 
+              onClick={() => setIsModalOpen(true)} 
+              className="bg-blue-600 hover:bg-blue-700"
+              data-testid="upload-invoice-button"
+            >
+              <Upload className="mr-2 h-4 w-4" />
+              Ngarko Faturë të Re
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <h2 className="text-3xl font-bold text-gray-900 mb-6">Paneli Kryesor</h2>
+
+        {/* Stats Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Totali i Faturave</CardTitle>
+              <FileText className="h-4 w-4 text-gray-600" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{stats.total}</div>
+              <p className="text-xs text-gray-600 mt-1">Të gjitha faturat</p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Në Pritje</CardTitle>
+              <Clock className="h-4 w-4 text-yellow-600" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{stats.pending}</div>
+              <p className="text-xs text-gray-600 mt-1">Duke pritur aprovim</p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Aprovuar</CardTitle>
+              <CheckCircle className="h-4 w-4 text-green-600" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{stats.approved}</div>
+              <p className="text-xs text-gray-600 mt-1">Fatura të aproruara</p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Me Probleme</CardTitle>
+              <AlertCircle className="h-4 w-4 text-red-600" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{stats.problematic}</div>
+              <p className="text-xs text-gray-600 mt-1">Kërkojnë vëmendje</p>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Invoices Table */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Lista e Faturave</CardTitle>
+            <CardDescription>Menaxhoni dhe shikoni të gjitha faturat tuaja</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="rounded-md border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Furnitori</TableHead>
+                    <TableHead>Numri</TableHead>
+                    <TableHead>Data</TableHead>
+                    <TableHead>Kategoria</TableHead>
+                    <TableHead>Shuma Totale</TableHead>
+                    <TableHead>TVSH</TableHead>
+                    <TableHead>Statusi</TableHead>
+                    <TableHead>Veprime</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {invoices.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={8} className="text-center text-gray-500 py-8">
+                        Nuk ka fatura. Klikoni "Ngarko Faturë të Re" për të shtuar.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    invoices.map((invoice) => (
+                      <TableRow key={invoice.id}>
+                        <TableCell className="font-medium">{invoice.supplierName}</TableCell>
+                        <TableCell>{invoice.invoiceNumber || "-"}</TableCell>
+                        <TableCell>{new Date(invoice.invoiceDate).toLocaleDateString("sq-AL")}</TableCell>
+                        <TableCell>{invoice.category}</TableCell>
+                        <TableCell>€{invoice.totalAmount.toFixed(2)}</TableCell>
+                        <TableCell>€{invoice.vatAmount.toFixed(2)}</TableCell>
+                        <TableCell>{getStatusBadge(invoice.status)}</TableCell>
+                        <TableCell>
+                          <Select 
+                            defaultValue={invoice.status} 
+                            onValueChange={(value) => handleStatusUpdate(invoice.id, value)}
+                          >
+                            <SelectTrigger className="w-[140px]">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="Në Pritje">Në Pritje</SelectItem>
+                              <SelectItem value="Aprovuar">Aprovuar</SelectItem>
+                              <SelectItem value="Me Probleme">Me Probleme</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+      </main>
+
+      {/* Upload Modal */}
+      <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+        <DialogContent className="sm:max-w-[500px]" data-testid="upload-invoice-modal">
+          <DialogHeader>
+            <DialogTitle>Ngarko Faturë të Re</DialogTitle>
+            <DialogDescription>
+              Plotësoni të gjitha fushat për të ngarkuar një faturë të re.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSubmit}>
+            <div className="grid gap-4 py-4">
+              <div className="grid gap-2">
+                <Label htmlFor="supplierName">Emri i Furnitorit *</Label>
+                <Input
+                  id="supplierName"
+                  name="supplierName"
+                  value={formData.supplierName}
+                  onChange={handleInputChange}
+                  required
+                  data-testid="supplier-name-input"
+                />
+              </div>
+
+              <div className="grid gap-2">
+                <Label htmlFor="invoiceNumber">Numri i Faturës</Label>
+                <Input
+                  id="invoiceNumber"
+                  name="invoiceNumber"
+                  value={formData.invoiceNumber}
+                  onChange={handleInputChange}
+                  data-testid="invoice-number-input"
+                />
+              </div>
+
+              <div className="grid gap-2">
+                <Label htmlFor="invoiceDate">Data e Faturës *</Label>
+                <Input
+                  id="invoiceDate"
+                  name="invoiceDate"
+                  type="date"
+                  value={formData.invoiceDate}
+                  onChange={handleInputChange}
+                  required
+                  data-testid="invoice-date-input"
+                />
+              </div>
+
+              <div className="grid gap-2">
+                <Label htmlFor="totalAmount">Shuma Totale (€) *</Label>
+                <Input
+                  id="totalAmount"
+                  name="totalAmount"
+                  type="number"
+                  step="0.01"
+                  value={formData.totalAmount}
+                  onChange={handleInputChange}
+                  required
+                  data-testid="total-amount-input"
+                />
+              </div>
+
+              <div className="grid gap-2">
+                <Label htmlFor="vatAmount">TVSH (€) *</Label>
+                <Input
+                  id="vatAmount"
+                  name="vatAmount"
+                  type="number"
+                  step="0.01"
+                  value={formData.vatAmount}
+                  onChange={handleInputChange}
+                  required
+                  data-testid="vat-amount-input"
+                />
+              </div>
+
+              <div className="grid gap-2">
+                <Label htmlFor="category">Kategoria *</Label>
+                <Select value={formData.category} onValueChange={handleCategoryChange} required>
+                  <SelectTrigger data-testid="category-select">
+                    <SelectValue placeholder="Zgjidhni kategorinë" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Ushqim dhe Pije">Ushqim dhe Pije</SelectItem>
+                    <SelectItem value="Transport">Transport</SelectItem>
+                    <SelectItem value="Shërbime">Shërbime</SelectItem>
+                    <SelectItem value="Pajisje">Pajisje</SelectItem>
+                    <SelectItem value="Marketing">Marketing</SelectItem>
+                    <SelectItem value="Të tjera">Të tjera</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="grid gap-2">
+                <Label htmlFor="file">Skedari (JPG, PNG, PDF)</Label>
+                <Input
+                  id="file"
+                  name="file"
+                  type="file"
+                  accept=".jpg,.jpeg,.png,.pdf"
+                  onChange={handleFileChange}
+                  data-testid="file-input"
+                />
+                {selectedFile && (
+                  <p className="text-sm text-gray-600">Zgjedhur: {selectedFile.name}</p>
+                )}
+              </div>
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsModalOpen(false)}
+                disabled={isSubmitting}
+              >
+                Anulo
+              </Button>
+              <Button type="submit" disabled={isSubmitting} data-testid="submit-invoice-button">
+                {isSubmitting ? "Duke ngarkuar..." : "Ruaj Faturën"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
