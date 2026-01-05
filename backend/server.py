@@ -62,6 +62,15 @@ class InvoiceStats(BaseModel):
     approved: int  # Aprovuar
     problematic: int  # Me Probleme
 
+class OCRResponse(BaseModel):
+    supplierName: Optional[str] = None
+    invoiceNumber: Optional[str] = None
+    invoiceDate: Optional[str] = None
+    totalAmount: Optional[float] = None
+    vatAmount: Optional[float] = None
+    success: bool = True
+    message: Optional[str] = None
+
 
 # Routes
 @api_router.get("/")
