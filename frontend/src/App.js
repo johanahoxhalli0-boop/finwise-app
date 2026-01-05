@@ -235,8 +235,8 @@ function App() {
       formDataToSend.append("supplierName", formData.supplierName);
       formDataToSend.append("invoiceNumber", formData.invoiceNumber || "");
       
-      // Send date in YYYY-MM-DD ISO format (backend will handle conversion)
-      const isoDate = formData.invoiceDate; // Already in YYYY-MM-DD from date input
+      // Send date in YYYY-MM-DD ISO format
+      const isoDate = formData.invoiceDate;
       formDataToSend.append("invoiceDate", isoDate);
       
       formDataToSend.append("totalAmount", parseFloat(formData.totalAmount));
@@ -247,7 +247,7 @@ function App() {
         formDataToSend.append("file", selectedFile);
       }
 
-      console.log("=== SUBMITTING INVOICE ===");
+      console.log(editingInvoice ? "=== UPDATING INVOICE ===" : "=== SUBMITTING INVOICE ===");
       console.log("Supplier:", formData.supplierName);
       console.log("Invoice Number:", formData.invoiceNumber || "(empty)");
       console.log("Date (ISO):", isoDate);
@@ -256,20 +256,36 @@ function App() {
       console.log("Category:", formData.category);
       console.log("File:", selectedFile ? selectedFile.name : "(none)");
 
-      // Submit to API (backend will auto-flag if problematic)
-      const response = await axios.post(`${API}/invoices`, formDataToSend, {
-        headers: {
-          "Content-Type": "multipart/form-data",
-        },
-      });
+      // Submit to API (create or update)
+      let response;
+      if (editingInvoice) {
+        // Update existing invoice
+        response = await axios.put(`${API}/invoices/${editingInvoice.id}`, formDataToSend, {
+          headers: {
+            "Content-Type": "multipart/form-data",
+          },
+        });
+        console.log("=== INVOICE UPDATED ===");
+      } else {
+        // Create new invoice
+        response = await axios.post(`${API}/invoices`, formDataToSend, {
+          headers: {
+            "Content-Type": "multipart/form-data",
+          },
+        });
+        console.log("=== INVOICE CREATED ===");
+      }
 
-      console.log("=== INVOICE CREATED ===");
       console.log("Status Code:", 200);
       console.log("Response:", response.data);
 
       // Check if it was flagged as problematic
       if (response.data.status === "Me Probleme") {
         toast.warning("Fatura u ruajt si 'Me Probleme' - kontrolloni të dhënat");
+      } else if (editingInvoice && editingInvoice.status === "Me Probleme" && response.data.status !== "Me Probleme") {
+        toast.success("Fatura u përditësua dhe problemi u zgjidh!");
+      } else if (editingInvoice) {
+        toast.success("Fatura u përditësua me sukses");
       } else {
         toast.success("Fatura u ngarkua me sukses");
       }
@@ -287,6 +303,8 @@ function App() {
       setSelectedFile(null);
       setVatError("");
       setDuplicateWarning("");
+      setEditingInvoice(null);
+      setProblemReason("");
 
       // Refresh data without page reload
       await fetchData();
@@ -295,21 +313,17 @@ function App() {
       console.error("Error object:", error);
       
       if (error.response) {
-        // Server responded with error
         console.error("Status Code:", error.response.status);
         console.error("Response Data:", error.response.data);
         console.error("Response Headers:", error.response.headers);
         
-        // Show user-friendly Albanian error message
         const errorMessage = error.response.data?.detail || error.response.data?.message || "Gabim në ngarkimin e faturës";
         toast.error(`Gabim: ${errorMessage}`);
       } else if (error.request) {
-        // Request made but no response
         console.error("No response received");
         console.error("Request:", error.request);
         toast.error("Nuk u mor përgjigje nga serveri. Kontrolloni lidhjen me internetin.");
       } else {
-        // Error in request setup
         console.error("Error message:", error.message);
         toast.error(`Gabim: ${error.message}`);
       }
