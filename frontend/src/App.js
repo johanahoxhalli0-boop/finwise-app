@@ -86,6 +86,14 @@ function App() {
 
   // Process OCR on file
   const processOCR = async (file) => {
+    // Only process OCR for images (JPG, PNG)
+    const ocrSupportedTypes = ["image/jpeg", "image/jpg", "image/png"];
+    if (!ocrSupportedTypes.includes(file.type)) {
+      // PDF or other file types - skip OCR, allow manual entry
+      toast.info("Plotësoni fushat manualisht");
+      return;
+    }
+    
     setIsOcrProcessing(true);
     try {
       const formData = new FormData();
