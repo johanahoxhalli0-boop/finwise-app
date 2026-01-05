@@ -556,13 +556,12 @@ function App() {
                 <CardDescription>Menaxhoni dhe shikoni të gjitha faturat tuaja</CardDescription>
               </div>
               <Button 
-                onClick={handleExportExcel}
-                variant="outline"
-                className="flex items-center gap-2"
-                disabled={invoices.length === 0}
+                onClick={handleSendToAccountant}
+                className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white"
+                disabled={isSendingExcel || invoices.filter(inv => inv.status === "Aprovuar").length === 0}
               >
                 <Download className="h-4 w-4" />
-                Eksporto Excel
+                {isSendingExcel ? "Duke dërguar..." : "Dërgo Excel te Kontabilisti"}
               </Button>
             </div>
           </CardHeader>
