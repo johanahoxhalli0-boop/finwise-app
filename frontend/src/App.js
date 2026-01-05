@@ -563,14 +563,22 @@ function App() {
                 <CardTitle>Lista e Faturave</CardTitle>
                 <CardDescription>Menaxhoni dhe shikoni të gjitha faturat tuaja</CardDescription>
               </div>
-              <Button 
-                onClick={handleSendToAccountant}
-                className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white"
-                disabled={isSendingExcel || invoices.filter(inv => inv.status === "Aprovuar").length === 0}
-              >
-                <Download className="h-4 w-4" />
-                {isSendingExcel ? "Duke dërguar..." : "Dërgo Excel te Kontabilisti"}
-              </Button>
+              <div className="flex flex-col items-end gap-1">
+                <Button 
+                  onClick={handleSendToAccountant}
+                  className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white"
+                  disabled={isSendingExcel || invoices.filter(inv => inv.status === "Aprovuar").length === 0}
+                >
+                  <Download className="h-4 w-4" />
+                  {isSendingExcel ? "Duke dërguar..." : "Dërgo Excel te Kontabilisti"}
+                  {userPlan !== "Pro" && <Lock className="h-3 w-3 ml-1" />}
+                </Button>
+                {userPlan !== "Pro" && (
+                  <span className="text-xs text-gray-500 flex items-center gap-1">
+                    🔒 E disponueshme vetëm në planin Pro
+                  </span>
+                )}
+              </div>
             </div>
           </CardHeader>
           <CardContent>
