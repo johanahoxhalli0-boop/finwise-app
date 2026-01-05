@@ -50,6 +50,9 @@ function App() {
   // Convert date from YYYY-MM-DD to DD.MM.YYYY
   const formatDateToKosovo = (dateStr) => {
     if (!dateStr) return "";
+    // If already in DD.MM.YYYY format, return as is
+    if (dateStr.includes('.')) return dateStr;
+    // Otherwise convert from YYYY-MM-DD
     const date = new Date(dateStr);
     const day = String(date.getDate()).padStart(2, '0');
     const month = String(date.getMonth() + 1).padStart(2, '0');
