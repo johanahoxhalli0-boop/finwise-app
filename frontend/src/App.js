@@ -506,19 +506,29 @@ function App() {
                         <TableCell>€{invoice.vatAmount.toFixed(2)}</TableCell>
                         <TableCell>{getStatusBadge(invoice.status)}</TableCell>
                         <TableCell>
-                          <Select 
-                            defaultValue={invoice.status} 
-                            onValueChange={(value) => handleStatusUpdate(invoice.id, value)}
-                          >
-                            <SelectTrigger className="w-[140px]">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="Në Pritje">Në Pritje</SelectItem>
-                              <SelectItem value="Aprovuar">Aprovuar</SelectItem>
-                              <SelectItem value="Me Probleme">Me Probleme</SelectItem>
-                            </SelectContent>
-                          </Select>
+                          <div className="flex flex-col gap-2">
+                            <Select 
+                              defaultValue={invoice.status} 
+                              onValueChange={(value) => handleStatusUpdate(invoice.id, value)}
+                            >
+                              <SelectTrigger className="w-[140px]">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="Në Pritje">Në Pritje</SelectItem>
+                                <SelectItem value="Aprovuar">Aprovuar</SelectItem>
+                                <SelectItem value="Me Probleme">Me Probleme</SelectItem>
+                              </SelectContent>
+                            </Select>
+                            <Button 
+                              variant="outline" 
+                              size="sm" 
+                              onClick={() => handleEditInvoice(invoice)}
+                              className="w-[140px]"
+                            >
+                              Edito
+                            </Button>
+                          </div>
                         </TableCell>
                       </TableRow>
                     ))
