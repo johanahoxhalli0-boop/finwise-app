@@ -130,7 +130,7 @@ async def extract_invoice_data(file: UploadFile = File(...)):
 {
   "supplierName": "name of the supplier/vendor",
   "invoiceNumber": "invoice number",
-  "invoiceDate": "invoice date in YYYY-MM-DD format",
+  "invoiceDate": "invoice date in DD.MM.YYYY format (Kosovo format)",
   "totalAmount": "total amount as a number (no currency symbols)",
   "vatAmount": "VAT/tax amount as a number (no currency symbols)"
 }
@@ -138,7 +138,7 @@ async def extract_invoice_data(file: UploadFile = File(...)):
 Rules:
 - Return ONLY valid JSON, no explanations
 - If a field is not found, use null
-- For dates, convert to YYYY-MM-DD format
+- For dates, convert to DD.MM.YYYY format (example: 28.01.2025)
 - For amounts, extract only numbers (remove currency symbols, commas)
 - Be precise and extract exact values from the invoice
 
