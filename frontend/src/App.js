@@ -40,6 +40,7 @@ function App() {
   const [showEmailModal, setShowEmailModal] = useState(false);
   const [isSendingExcel, setIsSendingExcel] = useState(false);
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+  const [showCheckoutModal, setShowCheckoutModal] = useState(false);
   const [userPlan, setUserPlan] = useState("Fillestar"); // Plans: Fillestar, Biznes, Pro
 
   // Fetch stats and invoices
