@@ -131,6 +131,14 @@ function App() {
     setIsSubmitting(true);
 
     try {
+      // Check if required fields are present
+      const hasRequiredFields = 
+        formData.supplierName && 
+        formData.invoiceDate && 
+        formData.totalAmount && 
+        formData.vatAmount &&
+        formData.category;
+
       // Create FormData
       const formDataToSend = new FormData();
       formDataToSend.append("supplierName", formData.supplierName);
@@ -144,14 +152,21 @@ function App() {
       }
 
       // Submit to API
-      await axios.post(`${API}/invoices`, formDataToSend, {
+      const response = await axios.post(`${API}/invoices`, formDataToSend, {
         headers: {
           "Content-Type": "multipart/form-data",
         },
       });
 
-      // Success
-      toast.success("Fatura u ngarkua me sukses");
+      // If required fields are missing, update status to "Me Probleme"
+      if (!hasRequiredFields) {
+        await axios.patch(`${API}/invoices/${response.data.id}`, {
+          status: "Me Probleme",
+        });
+        toast.warning("Fatura u ruajt si 'Me Probleme' - plotësoni të dhënat");
+      } else {
+        toast.success("Fatura u ngarkua me sukses");
+      }
       
       // Close modal and reset form
       setIsModalOpen(false);
