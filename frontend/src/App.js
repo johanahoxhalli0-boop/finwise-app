@@ -910,6 +910,45 @@ function App() {
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* Accountant Email Modal */}
+      <Dialog open={showEmailModal} onOpenChange={setShowEmailModal}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>Email i Kontabilistit</DialogTitle>
+            <DialogDescription>
+              Vendosni email-in e kontabilistit tuaj për të dërguar automatikisht faturat e aproruara.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="grid gap-2">
+              <Label htmlFor="accountant-email">Email i Kontabilistit</Label>
+              <Input
+                id="accountant-email"
+                type="email"
+                placeholder="kontabilisti@example.com"
+                value={accountantEmail}
+                onChange={(e) => setAccountantEmail(e.target.value)}
+              />
+              <p className="text-sm text-gray-600">
+                Ky email do të ruhet dhe përdoret për dërgime të ardhshme.
+              </p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setShowEmailModal(false)}
+            >
+              Anulo
+            </Button>
+            <Button onClick={handleSaveAccountantEmail}>
+              Ruaj dhe Dërgo
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
