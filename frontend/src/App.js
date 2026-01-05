@@ -180,6 +180,11 @@ function App() {
           vatAmount: response.data.vatAmount ? String(response.data.vatAmount) : prev.vatAmount,
         }));
         
+        // Suggest category based on supplier name
+        if (response.data.supplierName && !formData.category) {
+          suggestCategory(response.data.supplierName);
+        }
+        
         // Show success message if at least some data was extracted
         if (response.data.supplierName || response.data.invoiceNumber || response.data.totalAmount) {
           toast.success("Të dhënat u ekstraktuan automatikisht");
