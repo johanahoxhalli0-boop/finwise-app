@@ -395,44 +395,65 @@ function App() {
 
   // Handle Excel export
   const handleExportExcel = () => {
+    // This function is replaced by handleSendToAccountant
+    // Keeping for compatibility
+  };
+
+  // Handle send Excel to accountant
+  const handleSendToAccountant = async () => {
+    // Check if email is saved
+    if (!accountantEmail) {
+      setShowEmailModal(true);
+      return;
+    }
+
+    // Check if there are approved invoices
+    const approvedCount = invoices.filter(inv => inv.status === "Aprovuar").length;
+    if (approvedCount === 0) {
+      toast.error("Nuk ka fatura të aproruara për të dërguar");
+      return;
+    }
+
+    setIsSendingExcel(true);
     try {
-      // Prepare data for Excel
-      const excelData = invoices.map((invoice) => ({
-        "Data e Faturës": formatDateToKosovo(invoice.invoiceDate),
-        "Numri i Faturës": invoice.invoiceNumber || "",
-        "Emri i Furnitorit": invoice.supplierName || "",
-        "Kategoria": invoice.category || "",
-        "Shuma Totale (€)": parseFloat(invoice.totalAmount).toFixed(2),
-        "TVSH (€)": parseFloat(invoice.vatAmount).toFixed(2),
-        "Pa TVSH (€)": (parseFloat(invoice.totalAmount) - parseFloat(invoice.vatAmount)).toFixed(2),
-        "Statusi": invoice.status || ""
-      }));
+      const response = await axios.post(`${API}/send-excel`, {
+        accountantEmail: accountantEmail
+      });
 
-      // Create workbook and worksheet
-      const worksheet = XLSX.utils.json_to_sheet(excelData);
-      const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, worksheet, "Faturat");
-
-      // Set column widths for better readability
-      const columnWidths = [
-        { wch: 15 }, // Data e Faturës
-        { wch: 18 }, // Numri i Faturës
-        { wch: 30 }, // Emri i Furnitorit
-        { wch: 18 }, // Kategoria
-        { wch: 15 }, // Shuma Totale
-        { wch: 12 }, // TVSH
-        { wch: 12 }, // Pa TVSH
-        { wch: 15 }  // Statusi
-      ];
-      worksheet['!cols'] = columnWidths;
-
-      // Generate Excel file and trigger download
-      XLSX.writeFile(workbook, 'faturat.xlsx');
-      
-      toast.success("Excel u eksportua me sukses!");
+      if (response.data.success) {
+        toast.success(`Excel u dërgua me sukses te kontabilisti (${response.data.invoiceCount} fatura)`);
+      }
     } catch (error) {
-      console.error("Error exporting Excel:", error);
-      toast.error("Gabim në eksportimin e Excel");
+      console.error("Error sending Excel:", error);
+      const errorMsg = error.response?.data?.detail || "Gabim në dërgimin e Excel";
+      toast.error(errorMsg);
+    } finally {
+      setIsSendingExcel(false);
+    }
+  };
+
+  // Save accountant email
+  const handleSaveAccountantEmail = async () => {
+    if (!accountantEmail || !accountantEmail.includes('@')) {
+      toast.error("Ju lutem vendosni një email të vlefshëm");
+      return;
+    }
+
+    try {
+      await axios.post(`${API}/accountant-email`, {
+        email: accountantEmail
+      });
+
+      toast.success("Email-i u ruajt me sukses");
+      setShowEmailModal(false);
+
+      // Now send Excel
+      setTimeout(() => {
+        handleSendToAccountant();
+      }, 500);
+    } catch (error) {
+      console.error("Error saving email:", error);
+      toast.error("Gabim në ruajtjen e email-it");
     }
   };
 
