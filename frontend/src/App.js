@@ -604,6 +604,9 @@ const HomeContent = () => {
               <Link to="/" className="text-sm font-medium">
                 Kryefaqja
               </Link>
+              <Link to="/dashboard" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                Dashboard
+              </Link>
               <Link to="/pricing" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
                 Çmimet
               </Link>
