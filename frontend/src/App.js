@@ -455,8 +455,15 @@ function App() {
                   accept=".jpg,.jpeg,.png,.pdf"
                   onChange={handleFileChange}
                   data-testid="file-input"
+                  disabled={isOcrProcessing}
                 />
-                {selectedFile && (
+                {isOcrProcessing && (
+                  <p className="text-sm text-blue-600 flex items-center gap-2">
+                    <span className="animate-spin">⏳</span>
+                    Po lexojmë faturën automatikisht…
+                  </p>
+                )}
+                {selectedFile && !isOcrProcessing && (
                   <p className="text-sm text-gray-600">Zgjedhur: {selectedFile.name}</p>
                 )}
               </div>
