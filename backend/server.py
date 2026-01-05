@@ -203,6 +203,77 @@ async def create_invoice(
     category: str = Form(...),
     file: Optional[UploadFile] = File(None)
 ):
+    # Convert date from DD.MM.YYYY to YYYY-MM-DD for storage
+    def convert_date_to_iso(date_str):
+        if not date_str:
+            return ""
+        # If already in ISO format, return as is
+        if '-' in date_str:
+            return date_str
+        # Convert DD.MM.YYYY to YYYY-MM-DD
+        parts = date_str.split('.')
+        if len(parts) == 3:
+            return f"{parts[2]}-{parts[1]}-{parts[0]}"
+        return date_str
+    
+    iso_date = convert_date_to_iso(invoiceDate)
+    
+    # VAT validation
+    vat_valid = True
+    if vatAmount < 0 or vatAmount > totalAmount:
+        vat_valid = False
+    
+    # Validate required fields
+    required_fields_present = all([
+        supplierName,
+        iso_date,
+        totalAmount >= 0,
+        vatAmount >= 0,
+        category
+    ])
+    
+    # Determine initial status
+    if not required_fields_present or not vat_valid:
+        initial_status = "Me Probleme"
+    else:
+        initial_status = "Në Pritje"
+    
+    # Check for duplicates
+    is_duplicate = False
+    if supplierName and invoiceNumber:
+        # Check for exact match on supplier + invoice number
+        existing = await db.invoices.find_one({
+            "supplierName": supplierName,
+            "invoiceNumber": invoiceNumber
+        })
+        if existing:
+            is_duplicate = True
+    
+    if not is_duplicate and totalAmount and iso_date:
+        # Check for similar amount and date within 3 days
+        from datetime import datetime, timedelta
+        try:
+            invoice_date_obj = datetime.strptime(iso_date, "%Y-%m-%d")
+            date_range_start = (invoice_date_obj - timedelta(days=3)).strftime("%Y-%m-%d")
+            date_range_end = (invoice_date_obj + timedelta(days=3)).strftime("%Y-%m-%d")
+            
+            similar = await db.invoices.find({
+                "totalAmount": totalAmount,
+                "invoiceDate": {
+                    "$gte": date_range_start,
+                    "$lte": date_range_end
+                }
+            }).to_list(10)
+            
+            if similar:
+                is_duplicate = True
+        except:
+            pass
+    
+    # If duplicate detected, flag as problematic
+    if is_duplicate:
+        initial_status = "Me Probleme"
+    
     # Validate file type if provided
     if file:
         allowed_extensions = [".jpg", ".jpeg", ".png", ".pdf"]
@@ -227,20 +298,23 @@ async def create_invoice(
     else:
         file_url = None
     
-    # Create invoice
+    # Create invoice with ISO date and determined status
     invoice = Invoice(
         supplierName=supplierName,
         invoiceNumber=invoiceNumber,
-        invoiceDate=invoiceDate,
+        invoiceDate=iso_date,
         totalAmount=totalAmount,
         vatAmount=vatAmount,
         category=category,
+        status=initial_status,
         fileUrl=file_url
     )
     
     # Save to database
     doc = invoice.model_dump()
     doc['createdAt'] = doc['createdAt'].isoformat()
+    doc['isDuplicate'] = is_duplicate
+    doc['vatValid'] = vat_valid
     
     await db.invoices.insert_one(doc)
     
