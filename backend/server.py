@@ -81,20 +81,27 @@ async def root():
 @api_router.post("/ocr", response_model=OCRResponse)
 async def extract_invoice_data(file: UploadFile = File(...)):
     """
-    Extract invoice data from uploaded image/PDF using OCR
+    Extract invoice data from uploaded image using OCR
     """
     try:
-        # Validate file type
-        allowed_extensions = [".jpg", ".jpeg", ".png", ".pdf"]
+        # Validate file type - only images supported for OCR
+        allowed_extensions = [".jpg", ".jpeg", ".png"]
         file_ext = os.path.splitext(file.filename)[1].lower()
         if file_ext not in allowed_extensions:
             return OCRResponse(
                 success=False,
-                message="Lloji i skedarit nuk lejohet. Vetëm JPG, PNG, PDF."
+                message="Për OCR, ju lutem ngarkoni foto (JPG ose PNG)."
             )
         
         # Read file content
         file_content = await file.read()
+        
+        # Validate file size (5MB max for vision API)
+        if len(file_content) > 5 * 1024 * 1024:
+            return OCRResponse(
+                success=False,
+                message="Skedari është shumë i madh për OCR. Maksimumi 5MB."
+            )
         
         # Convert to base64
         base64_image = base64.b64encode(file_content).decode('utf-8')
