@@ -407,8 +407,8 @@ function App() {
               className="bg-blue-600 hover:bg-blue-700 text-sm sm:text-base"
               data-testid="upload-invoice-button"
             >
-              <Upload className="mr-2 h-4 w-4" />
-              <span className="hidden sm:inline">Ngarko Faturë të Re</span>
+              <FileText className="mr-2 h-4 w-4" />
+              <span className="hidden sm:inline">Ngarko Faturë (Foto / PDF)</span>
               <span className="sm:hidden">Ngarko</span>
             </Button>
           </div>
