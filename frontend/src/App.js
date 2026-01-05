@@ -417,14 +417,15 @@ function App() {
           </Card>
         </div>
 
-        {/* Invoices Table */}
+        {/* Invoices Table/Cards */}
         <Card>
           <CardHeader>
             <CardTitle>Lista e Faturave</CardTitle>
             <CardDescription>Menaxhoni dhe shikoni të gjitha faturat tuaja</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="rounded-md border">
+            {/* Desktop Table View (hidden on mobile) */}
+            <div className="hidden md:block rounded-md border">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -475,6 +476,78 @@ function App() {
                   )}
                 </TableBody>
               </Table>
+            </div>
+
+            {/* Mobile Card View (hidden on desktop) */}
+            <div className="md:hidden space-y-4">
+              {invoices.length === 0 ? (
+                <div className="text-center text-gray-500 py-8">
+                  Nuk ka fatura. Klikoni "Ngarko Faturë të Re" për të shtuar.
+                </div>
+              ) : (
+                invoices.map((invoice) => (
+                  <div key={invoice.id} className="border rounded-lg p-4 space-y-3 bg-white shadow-sm">
+                    {/* Supplier Name - Prominent */}
+                    <div className="font-semibold text-base text-gray-900">
+                      {invoice.supplierName}
+                    </div>
+                    
+                    {/* Invoice Number */}
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-gray-600">Numri:</span>
+                      <span className="font-medium">{invoice.invoiceNumber || "-"}</span>
+                    </div>
+                    
+                    {/* Date and Category */}
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-gray-600">Data:</span>
+                      <span className="font-medium">{formatDateToKosovo(invoice.invoiceDate)}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-gray-600">Kategoria:</span>
+                      <span className="font-medium">{invoice.category}</span>
+                    </div>
+                    
+                    {/* Amounts - Highlighted */}
+                    <div className="border-t pt-3 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm text-gray-600">Shuma Totale:</span>
+                        <span className="text-base font-bold text-gray-900">€{invoice.totalAmount.toFixed(2)}</span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm text-gray-600">TVSH:</span>
+                        <span className="text-sm font-semibold text-gray-700">€{invoice.vatAmount.toFixed(2)}</span>
+                      </div>
+                    </div>
+                    
+                    {/* Status Badge */}
+                    <div className="border-t pt-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm text-gray-600">Statusi:</span>
+                        {getStatusBadge(invoice.status)}
+                      </div>
+                    </div>
+                    
+                    {/* Status Update Dropdown */}
+                    <div className="border-t pt-3">
+                      <label className="text-xs text-gray-500 mb-1 block">Ndrysho statusin:</label>
+                      <Select 
+                        defaultValue={invoice.status} 
+                        onValueChange={(value) => handleStatusUpdate(invoice.id, value)}
+                      >
+                        <SelectTrigger className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="Në Pritje">Në Pritje</SelectItem>
+                          <SelectItem value="Aprovuar">Aprovuar</SelectItem>
+                          <SelectItem value="Me Probleme">Me Probleme</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
           </CardContent>
         </Card>
