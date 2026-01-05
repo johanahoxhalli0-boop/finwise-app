@@ -33,6 +33,8 @@ function App() {
   const [isOcrProcessing, setIsOcrProcessing] = useState(false);
   const [vatError, setVatError] = useState("");
   const [duplicateWarning, setDuplicateWarning] = useState("");
+  const [editingInvoice, setEditingInvoice] = useState(null);
+  const [problemReason, setProblemReason] = useState("");
 
   // Fetch stats and invoices
   const fetchData = async () => {
