@@ -403,6 +403,12 @@ function App() {
 
   // Handle send Excel to accountant
   const handleSendToAccountant = async () => {
+    // Check if user has Pro plan
+    if (userPlan !== "Pro") {
+      setShowUpgradeModal(true);
+      return;
+    }
+
     // Check if email is saved
     if (!accountantEmail) {
       setShowEmailModal(true);
