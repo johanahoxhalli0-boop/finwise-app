@@ -375,13 +375,13 @@ const CheckoutPage = () => {
                   className={`w-full bg-gradient-to-r ${plan.color} hover:opacity-90 text-white`}
                   size="lg"
                   onClick={handleCheckout}
-                  disabled={isProcessing}
+                  disabled={isProcessing || stripeConfigured === false}
                   data-testid="checkout-btn"
                 >
                   {isProcessing ? (
                     <>
-                      <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin mr-2" />
-                      Duke procesuar...
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      Duke u ridrejtuar te Stripe...
                     </>
                   ) : (
                     <>
@@ -396,6 +396,7 @@ const CheckoutPage = () => {
                   variant="outline" 
                   className="w-full"
                   onClick={handleCancel}
+                  disabled={isProcessing}
                   data-testid="cancel-btn"
                 >
                   Anulo
@@ -405,6 +406,12 @@ const CheckoutPage = () => {
                 <p className="text-xs text-center text-muted-foreground">
                   Pa kontratë. Mund ta anuloni kur të doni.
                 </p>
+
+                {/* Stripe Badge */}
+                <div className="pt-2 flex items-center justify-center gap-2 text-xs text-muted-foreground">
+                  <span>Pagesa e sigurt me</span>
+                  <span className="font-semibold text-[#635bff]">Stripe</span>
+                </div>
 
                 {/* Security Badges */}
                 <div className="pt-4 space-y-3">
