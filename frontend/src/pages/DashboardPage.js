@@ -1,0 +1,396 @@
+import React, { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { 
+  Receipt, FileSpreadsheet, Send, Mail, Building2, 
+  BarChart3, Code, Lock, Sparkles, Upload, CheckCircle2,
+  Clock, AlertTriangle
+} from 'lucide-react';
+import { useTrialContext, FEATURES, getPlanDisplayName } from '@/context/TrialContext';
+import FeatureGate, { useFeatureAccess } from '@/components/FeatureGate';
+import TrialBanner from '@/components/TrialBanner';
+import TrialExpiredModal from '@/components/TrialExpiredModal';
+
+const DashboardPage = () => {
+  const navigate = useNavigate();
+  const { 
+    currentPlan, 
+    hasFullAccess, 
+    isTrialActive, 
+    daysRemaining,
+    isTrialExpired,
+    canAccessFeature 
+  } = useTrialContext();
+  const { checkAccess, FeatureModal } = useFeatureAccess();
+  const [showExpiredModal, setShowExpiredModal] = useState(false);
+
+  // Demo invoice data
+  const demoInvoices = [
+    { id: 1, name: 'Fatura #001', amount: '250.00€', status: 'Aprovuar', date: '2025-01-05' },
+    { id: 2, name: 'Fatura #002', amount: '180.50€', status: 'Në Pritje', date: '2025-01-04' },
+    { id: 3, name: 'Fatura #003', amount: '420.00€', status: 'Me Probleme', date: '2025-01-03' },
+  ];
+
+  // Handle feature click with access check
+  const handleExportExcel = () => {
+    if (checkAccess(FEATURES.MANUAL_EXCEL_EXPORT)) {
+      alert('Duke eksportuar Excel... (demo)');
+    }
+  };
+
+  const handleSendToAccountant = () => {
+    if (checkAccess(FEATURES.SEND_EXCEL_TO_ACCOUNTANT)) {
+      alert('Duke dërguar te kontabilisti... (demo)');
+    }
+  };
+
+  const handleAutoSend = () => {
+    if (checkAccess(FEATURES.AUTO_EXCEL_SENDING)) {
+      alert('Duke konfiguruar dërgimin automatik... (demo)');
+    }
+  };
+
+  const handleViewReports = () => {
+    if (checkAccess(FEATURES.ADVANCED_REPORTS)) {
+      alert('Duke hapur raportet... (demo)');
+    }
+  };
+
+  const handleApiAccess = () => {
+    if (checkAccess(FEATURES.API_ACCESS)) {
+      alert('Duke hapur API settings... (demo)');
+    }
+  };
+
+  const handleMultiBusiness = () => {
+    if (checkAccess(FEATURES.MULTI_BUSINESS)) {
+      alert('Duke hapur multi-business... (demo)');
+    }
+  };
+
+  // Check if expired on mount
+  React.useEffect(() => {
+    if (isTrialExpired) {
+      setShowExpiredModal(true);
+    }
+  }, [isTrialExpired]);
+
+  const getStatusColor = (status) => {
+    switch (status) {
+      case 'Aprovuar': return 'bg-emerald-100 text-emerald-700';
+      case 'Në Pritje': return 'bg-amber-100 text-amber-700';
+      case 'Me Probleme': return 'bg-red-100 text-red-700';
+      default: return 'bg-gray-100 text-gray-700';
+    }
+  };
+
+  // Feature button with lock state
+  const FeatureButton = ({ feature, icon: Icon, children, onClick, variant = 'outline' }) => {
+    const hasAccess = canAccessFeature(feature);
+    const tooltipText = `🔒 E disponueshme vetëm në planin ${getPlanDisplayName(feature.requiredPlan)}`;
+
+    return (
+      <TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant={variant}
+              onClick={onClick}
+              className={`relative ${!hasAccess ? 'opacity-70' : ''}`}
+              data-testid={`feature-btn-${feature.id}`}
+            >
+              {!hasAccess && <Lock className="w-4 h-4 mr-2 text-amber-500" />}
+              {hasAccess && Icon && <Icon className="w-4 h-4 mr-2" />}
+              {children}
+            </Button>
+          </TooltipTrigger>
+          {!hasAccess && (
+            <TooltipContent side="top" className="flex items-center gap-1.5 max-w-xs">
+              <Lock className="w-3 h-3 flex-shrink-0" />
+              <span>{tooltipText}</span>
+            </TooltipContent>
+          )}
+        </Tooltip>
+      </TooltipProvider>
+    );
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-background to-muted/30">
+      {/* Trial Banner */}
+      <TrialBanner onUpgradeClick={() => navigate('/pricing')} />
+
+      {/* Navigation */}
+      <nav className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-50">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-16">
+            <Link to="/" className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-emerald-600 flex items-center justify-center">
+                <Receipt className="w-5 h-5 text-white" />
+              </div>
+              <span className="font-bold text-xl">FinWise</span>
+            </Link>
+            <div className="flex items-center gap-4">
+              <Link to="/" className="text-sm text-muted-foreground hover:text-foreground">
+                Kryefaqja
+              </Link>
+              <Link to="/dashboard" className="text-sm font-medium">
+                Dashboard
+              </Link>
+              <Link to="/pricing" className="text-sm text-muted-foreground hover:text-foreground">
+                Çmimet
+              </Link>
+              <Button size="sm" variant="outline">Demo User</Button>
+            </div>
+          </div>
+        </div>
+      </nav>
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Header */}
+        <div className="flex items-center justify-between mb-8">
+          <div>
+            <h1 className="text-3xl font-bold">Dashboard</h1>
+            <p className="text-muted-foreground mt-1">Menaxhoni faturat tuaja</p>
+          </div>
+          <div className="flex items-center gap-3">
+            {/* Plan Badge */}
+            <Badge 
+              variant="secondary" 
+              className={`px-3 py-1 ${
+                currentPlan === 'kontabilist' ? 'bg-violet-100 text-violet-700' :
+                currentPlan === 'biznes' ? 'bg-emerald-100 text-emerald-700' :
+                currentPlan === 'fillestar' ? 'bg-blue-100 text-blue-700' :
+                'bg-gray-100 text-gray-700'
+              }`}
+              data-testid="current-plan-badge"
+            >
+              <Sparkles className="w-3 h-3 mr-1" />
+              {hasFullAccess ? getPlanDisplayName(currentPlan) : 'Pa Plan'}
+              {isTrialActive && ` (Trial: ${daysRemaining} ditë)`}
+            </Badge>
+          </div>
+        </div>
+
+        {/* Quick Stats */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+          <Card>
+            <CardContent className="p-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center">
+                  <Receipt className="w-5 h-5 text-blue-600" />
+                </div>
+                <div>
+                  <p className="text-2xl font-bold">24</p>
+                  <p className="text-xs text-muted-foreground">Fatura Totale</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-lg bg-emerald-100 flex items-center justify-center">
+                  <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                </div>
+                <div>
+                  <p className="text-2xl font-bold">18</p>
+                  <p className="text-xs text-muted-foreground">Aprovuara</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-lg bg-amber-100 flex items-center justify-center">
+                  <Clock className="w-5 h-5 text-amber-600" />
+                </div>
+                <div>
+                  <p className="text-2xl font-bold">4</p>
+                  <p className="text-xs text-muted-foreground">Në Pritje</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-lg bg-red-100 flex items-center justify-center">
+                  <AlertTriangle className="w-5 h-5 text-red-600" />
+                </div>
+                <div>
+                  <p className="text-2xl font-bold">2</p>
+                  <p className="text-xs text-muted-foreground">Me Probleme</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Invoices List */}
+          <div className="lg:col-span-2">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle>Faturat e Fundit</CardTitle>
+                  <CardDescription>Lista e faturave të skanuara</CardDescription>
+                </div>
+                <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700">
+                  <Upload className="w-4 h-4 mr-2" />
+                  Ngarko Faturë
+                </Button>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-3">
+                  {demoInvoices.map((invoice) => (
+                    <div 
+                      key={invoice.id}
+                      className="flex items-center justify-between p-3 bg-muted/50 rounded-lg"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-lg bg-background flex items-center justify-center border">
+                          <Receipt className="w-5 h-5 text-muted-foreground" />
+                        </div>
+                        <div>
+                          <p className="font-medium">{invoice.name}</p>
+                          <p className="text-xs text-muted-foreground">{invoice.date}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className="font-semibold">{invoice.amount}</span>
+                        <Badge className={getStatusColor(invoice.status)}>
+                          {invoice.status}
+                        </Badge>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Actions Panel */}
+          <div className="space-y-6">
+            {/* Export Actions */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">Eksport & Dërgim</CardTitle>
+                <CardDescription>Veprime për faturat</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {/* Fillestar Feature */}
+                <FeatureButton
+                  feature={FEATURES.MANUAL_EXCEL_EXPORT}
+                  icon={FileSpreadsheet}
+                  onClick={handleExportExcel}
+                  variant="outline"
+                >
+                  Eksport Excel
+                </FeatureButton>
+
+                {/* Biznes Feature */}
+                <FeatureButton
+                  feature={FEATURES.SEND_EXCEL_TO_ACCOUNTANT}
+                  icon={Send}
+                  onClick={handleSendToAccountant}
+                  variant="outline"
+                >
+                  Dërgo te Kontabilisti
+                </FeatureButton>
+
+                {/* Kontabilist Feature */}
+                <FeatureButton
+                  feature={FEATURES.AUTO_EXCEL_SENDING}
+                  icon={Mail}
+                  onClick={handleAutoSend}
+                  variant="outline"
+                >
+                  Dërgim Automatik
+                </FeatureButton>
+              </CardContent>
+            </Card>
+
+            {/* Advanced Features */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">Veçori të Avancuara</CardTitle>
+                <CardDescription>Funksione shtesë</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {/* Biznes Feature */}
+                <FeatureButton
+                  feature={FEATURES.ADVANCED_REPORTS}
+                  icon={BarChart3}
+                  onClick={handleViewReports}
+                  variant="outline"
+                >
+                  Raporte të Avancuara
+                </FeatureButton>
+
+                {/* Biznes Feature */}
+                <FeatureButton
+                  feature={FEATURES.API_ACCESS}
+                  icon={Code}
+                  onClick={handleApiAccess}
+                  variant="outline"
+                >
+                  API Akses
+                </FeatureButton>
+
+                {/* Kontabilist Feature */}
+                <FeatureButton
+                  feature={FEATURES.MULTI_BUSINESS}
+                  icon={Building2}
+                  onClick={handleMultiBusiness}
+                  variant="outline"
+                >
+                  Multi-Biznes
+                </FeatureButton>
+              </CardContent>
+            </Card>
+
+            {/* Plan Info */}
+            {!hasFullAccess && (
+              <Card className="border-amber-200 bg-amber-50/50">
+                <CardContent className="p-4">
+                  <div className="flex items-start gap-3">
+                    <Lock className="w-5 h-5 text-amber-600 mt-0.5" />
+                    <div>
+                      <p className="font-medium text-amber-900">Disa veçori janë të bllokuara</p>
+                      <p className="text-sm text-amber-700 mt-1">
+                        Filloni një trial falas për të zhbllokuar të gjitha funksionet.
+                      </p>
+                      <Button 
+                        size="sm" 
+                        className="mt-3 bg-amber-600 hover:bg-amber-700"
+                        onClick={() => navigate('/pricing')}
+                      >
+                        Shiko Planet
+                      </Button>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Feature Modal */}
+      <FeatureModal />
+
+      {/* Trial Expired Modal */}
+      <TrialExpiredModal
+        isOpen={showExpiredModal}
+        onClose={() => setShowExpiredModal(false)}
+      />
+    </div>
+  );
+};
+
+export default DashboardPage;
