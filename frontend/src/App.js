@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import "@/App.css";
 import { BrowserRouter, Routes, Route, Link, useNavigate } from "react-router-dom";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -6,7 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Check, X, Zap, Shield, FileSpreadsheet, Receipt, Users, Clock, Crown, Lock, Sparkles, ArrowRight, Building2, Calculator, ChevronRight } from "lucide-react";
+import { Check, X, Zap, Shield, FileSpreadsheet, Receipt, Users, Clock, Crown, Lock, Sparkles, ArrowRight, Building2, Calculator, ChevronRight, AlertCircle, Loader2 } from "lucide-react";
+import { TrialProvider, useTrialContext } from "@/context/TrialContext";
+import TrialBanner from "@/components/TrialBanner";
+import TrialExpiredModal from "@/components/TrialExpiredModal";
 
 // Pricing data
 const pricingPlans = [
@@ -30,6 +33,7 @@ const pricingPlans = [
       { name: "Integrimi me kontabilitet", included: false, locked: true },
     ],
     cta: "Fillo Provën Falas",
+    ctaActive: "Plani Aktual",
     trial: "14 ditë provë falas"
   },
   {
@@ -52,6 +56,7 @@ const pricingPlans = [
       { name: "Integrimi me kontabilitet", included: false, locked: true },
     ],
     cta: "Fillo Provën Falas",
+    ctaActive: "Plani Aktual",
     trial: "14 ditë provë falas"
   },
   {
@@ -74,6 +79,7 @@ const pricingPlans = [
       { name: "Integrimi me kontabilitet", included: true },
     ],
     cta: "Fillo Provën Falas",
+    ctaActive: "Plani Aktual",
     trial: "14 ditë provë falas"
   }
 ];
@@ -144,27 +150,124 @@ const UpgradeModal = ({ isOpen, onClose, featureName, currentPlan }) => {
   );
 };
 
-// Pricing Card Component
-const PricingCard = ({ plan, isYearly, onLockedFeatureClick }) => {
+// Trial Start Success Modal
+const TrialStartedModal = ({ isOpen, onClose, planName, daysRemaining }) => {
+  const navigate = useNavigate();
+  
+  return (
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-md" data-testid="trial-started-modal">
+        <DialogHeader>
+          <div className="mx-auto w-16 h-16 rounded-full bg-gradient-to-br from-emerald-100 to-green-100 dark:from-emerald-900/30 dark:to-green-900/30 flex items-center justify-center mb-4">
+            <Check className="w-8 h-8 text-emerald-500" />
+          </div>
+          <DialogTitle className="text-center text-2xl">Trial filloi me sukses!</DialogTitle>
+          <DialogDescription className="text-center text-base mt-2">
+            Keni filluar trial-in 14-ditor për planin <strong>{planName}</strong>.
+            <br />
+            Gëzoni akses të plotë në të gjitha funksionet!
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="py-4">
+          <div className="bg-gradient-to-br from-emerald-50 to-green-50 dark:from-emerald-950/30 dark:to-green-950/30 rounded-xl p-4 border border-emerald-200 dark:border-emerald-800">
+            <div className="flex items-center justify-center gap-2 mb-3">
+              <Clock className="w-5 h-5 text-emerald-600" />
+              <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                {daysRemaining} ditë të mbetura
+              </span>
+            </div>
+            <ul className="space-y-2 text-sm">
+              <li className="flex items-center gap-2">
+                <Check className="w-4 h-4 text-emerald-500" />
+                <span>Nuk kërkohet kartë krediti</span>
+              </li>
+              <li className="flex items-center gap-2">
+                <Check className="w-4 h-4 text-emerald-500" />
+                <span>Akses i plotë në funksione</span>
+              </li>
+              <li className="flex items-center gap-2">
+                <Check className="w-4 h-4 text-emerald-500" />
+                <span>Anulo në çdo kohë</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <DialogFooter className="flex-col sm:flex-col gap-2">
+          <Button 
+            className="w-full bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700"
+            onClick={() => {
+              onClose();
+              navigate('/');
+            }}
+            data-testid="start-using-btn"
+          >
+            <Sparkles className="w-4 h-4 mr-2" />
+            Fillo Përdorimin
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+// Pricing Card Component with Trial Logic
+const PricingCard = ({ plan, isYearly, onLockedFeatureClick, onStartTrial }) => {
+  const { currentPlan, isTrialActive, hasFullAccess, trialStatus, loading } = useTrialContext();
+  const [startingTrial, setStartingTrial] = useState(false);
+  
   const price = isYearly ? plan.yearlyPrice : plan.monthlyPrice;
   const monthlyEquivalent = isYearly ? Math.round(plan.yearlyPrice / 12) : plan.monthlyPrice;
   const savings = isYearly ? (plan.monthlyPrice * 12) - plan.yearlyPrice : 0;
   const Icon = plan.icon;
+  
+  const isCurrentPlan = currentPlan === plan.id;
+  const isTrialUsed = trialStatus.is_trial_used;
+  
+  const handleStartTrial = async () => {
+    setStartingTrial(true);
+    await onStartTrial(plan.id);
+    setStartingTrial(false);
+  };
+
+  const getButtonText = () => {
+    if (startingTrial) return "Duke filluar...";
+    if (isCurrentPlan && isTrialActive) return `Trial Aktiv (${trialStatus.days_remaining} ditë)`;
+    if (isCurrentPlan && hasFullAccess) return plan.ctaActive;
+    if (isTrialUsed && !hasFullAccess) return "Aktivizo Planin";
+    return plan.cta;
+  };
+
+  const isButtonDisabled = () => {
+    return startingTrial || (isCurrentPlan && (isTrialActive || hasFullAccess));
+  };
 
   return (
     <Card 
       className={`relative flex flex-col h-full transition-all duration-300 hover:shadow-xl ${
         plan.popular 
           ? 'border-2 border-emerald-500 shadow-lg shadow-emerald-500/10 scale-[1.02]' 
-          : 'border border-border hover:border-muted-foreground/30'
+          : isCurrentPlan && isTrialActive
+            ? 'border-2 border-blue-500 shadow-lg shadow-blue-500/10'
+            : 'border border-border hover:border-muted-foreground/30'
       }`}
       data-testid={`pricing-card-${plan.id}`}
     >
-      {plan.popular && (
+      {plan.popular && !isCurrentPlan && (
         <div className="absolute -top-3 left-1/2 -translate-x-1/2">
           <Badge className="bg-gradient-to-r from-emerald-500 to-emerald-600 text-white border-0 px-4 py-1">
             <Sparkles className="w-3 h-3 mr-1" />
             Më Popullorja
+          </Badge>
+        </div>
+      )}
+      
+      {isCurrentPlan && isTrialActive && (
+        <div className="absolute -top-3 left-1/2 -translate-x-1/2">
+          <Badge className="bg-gradient-to-r from-blue-500 to-blue-600 text-white border-0 px-4 py-1">
+            <Clock className="w-3 h-3 mr-1" />
+            Trial Aktiv
           </Badge>
         </div>
       )}
@@ -232,20 +335,25 @@ const PricingCard = ({ plan, isYearly, onLockedFeatureClick }) => {
       <CardFooter className="flex flex-col gap-3 pt-6">
         <Button 
           className={`w-full ${
-            plan.popular 
-              ? 'bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white' 
-              : ''
+            isCurrentPlan && isTrialActive
+              ? 'bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white'
+              : plan.popular 
+                ? 'bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white' 
+                : ''
           }`}
-          variant={plan.popular ? 'default' : 'outline'}
+          variant={plan.popular || (isCurrentPlan && isTrialActive) ? 'default' : 'outline'}
           size="lg"
+          onClick={handleStartTrial}
+          disabled={isButtonDisabled()}
           data-testid={`cta-btn-${plan.id}`}
         >
-          {plan.cta}
-          <ArrowRight className="w-4 h-4 ml-2" />
+          {startingTrial && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+          {getButtonText()}
+          {!isButtonDisabled() && !startingTrial && <ArrowRight className="w-4 h-4 ml-2" />}
         </Button>
         <p className="text-xs text-muted-foreground text-center flex items-center justify-center gap-1">
           <Clock className="w-3 h-3" />
-          {plan.trial}
+          {isTrialUsed ? "Pa kartë krediti" : plan.trial}
         </p>
       </CardFooter>
     </Card>
@@ -253,16 +361,43 @@ const PricingCard = ({ plan, isYearly, onLockedFeatureClick }) => {
 };
 
 // Main Pricing Page Component
-const PricingPage = () => {
+const PricingPageContent = () => {
   const [isYearly, setIsYearly] = useState(false);
   const [upgradeModal, setUpgradeModal] = useState({ isOpen: false, featureName: '', currentPlan: '' });
+  const [trialStartedModal, setTrialStartedModal] = useState({ isOpen: false, planName: '', daysRemaining: 0 });
+  const [showExpiredModal, setShowExpiredModal] = useState(false);
+  const navigate = useNavigate();
+  
+  const { startTrial, isTrialExpired, fetchTrialStatus, trialStatus } = useTrialContext();
+
+  // Check for expired trial on mount
+  useEffect(() => {
+    if (isTrialExpired) {
+      setShowExpiredModal(true);
+    }
+  }, [isTrialExpired]);
 
   const handleLockedFeatureClick = (featureName, planId) => {
     setUpgradeModal({ isOpen: true, featureName, currentPlan: planId });
   };
 
+  const handleStartTrial = async (planId) => {
+    const result = await startTrial(planId);
+    if (result.success) {
+      const planName = pricingPlans.find(p => p.id === planId)?.name || planId;
+      setTrialStartedModal({ 
+        isOpen: true, 
+        planName, 
+        daysRemaining: result.data.days_remaining 
+      });
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-b from-background to-muted/30">
+      {/* Trial Banner */}
+      <TrialBanner onUpgradeClick={() => navigate('/pricing')} />
+      
       {/* Navigation */}
       <nav className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -331,8 +466,19 @@ const PricingPage = () => {
               plan={plan} 
               isYearly={isYearly}
               onLockedFeatureClick={handleLockedFeatureClick}
+              onStartTrial={handleStartTrial}
             />
           ))}
+        </div>
+
+        {/* No Credit Card Notice */}
+        <div className="mt-8 text-center">
+          <div className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-50 dark:bg-emerald-950/30 rounded-full">
+            <AlertCircle className="w-4 h-4 text-emerald-600" />
+            <span className="text-sm text-emerald-700 dark:text-emerald-400 font-medium">
+              Nuk kërkohet kartë krediti për të filluar trial-in
+            </span>
+          </div>
         </div>
 
         {/* FAQ Section */}
@@ -399,21 +545,51 @@ const PricingPage = () => {
         </div>
       </footer>
 
-      {/* Upgrade Modal */}
+      {/* Modals */}
       <UpgradeModal 
         isOpen={upgradeModal.isOpen}
         onClose={() => setUpgradeModal({ isOpen: false, featureName: '', currentPlan: '' })}
         featureName={upgradeModal.featureName}
         currentPlan={upgradeModal.currentPlan}
       />
+      
+      <TrialStartedModal
+        isOpen={trialStartedModal.isOpen}
+        onClose={() => setTrialStartedModal({ isOpen: false, planName: '', daysRemaining: 0 })}
+        planName={trialStartedModal.planName}
+        daysRemaining={trialStartedModal.daysRemaining}
+      />
+      
+      <TrialExpiredModal
+        isOpen={showExpiredModal}
+        onClose={() => setShowExpiredModal(false)}
+      />
     </div>
   );
 };
 
+// Wrapper for PricingPage with context
+const PricingPage = () => (
+  <PricingPageContent />
+);
+
 // Home Page Component
-const Home = () => {
+const HomeContent = () => {
+  const { isTrialActive, isTrialExpired } = useTrialContext();
+  const [showExpiredModal, setShowExpiredModal] = useState(false);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (isTrialExpired) {
+      setShowExpiredModal(true);
+    }
+  }, [isTrialExpired]);
+
   return (
     <div className="min-h-screen bg-gradient-to-b from-background to-muted/30">
+      {/* Trial Banner */}
+      <TrialBanner onUpgradeClick={() => navigate('/pricing')} />
+      
       {/* Navigation */}
       <nav className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -513,18 +689,31 @@ const Home = () => {
           </div>
         </div>
       </footer>
+
+      {/* Trial Expired Modal */}
+      <TrialExpiredModal
+        isOpen={showExpiredModal}
+        onClose={() => setShowExpiredModal(false)}
+      />
     </div>
   );
 };
+
+// Wrapper for Home with context
+const Home = () => (
+  <HomeContent />
+);
 
 function App() {
   return (
     <div className="App">
       <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/pricing" element={<PricingPage />} />
-        </Routes>
+        <TrialProvider>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/pricing" element={<PricingPage />} />
+          </Routes>
+        </TrialProvider>
       </BrowserRouter>
     </div>
   );
