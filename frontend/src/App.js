@@ -214,6 +214,7 @@ const TrialStartedModal = ({ isOpen, onClose, planName, daysRemaining }) => {
 
 // Pricing Card Component with Trial Logic
 const PricingCard = ({ plan, isYearly, onLockedFeatureClick, onStartTrial }) => {
+  const navigate = useNavigate();
   const { currentPlan, isTrialActive, hasFullAccess, trialStatus, loading } = useTrialContext();
   const [startingTrial, setStartingTrial] = useState(false);
   
@@ -226,6 +227,12 @@ const PricingCard = ({ plan, isYearly, onLockedFeatureClick, onStartTrial }) => 
   const isTrialUsed = trialStatus.is_trial_used;
   
   const handleStartTrial = async () => {
+    // If trial already used, go to checkout
+    if (isTrialUsed && !hasFullAccess) {
+      navigate(`/checkout?plan=${plan.id}&billing=${isYearly ? 'yearly' : 'monthly'}`);
+      return;
+    }
+    // Otherwise start trial
     setStartingTrial(true);
     await onStartTrial(plan.id);
     setStartingTrial(false);
