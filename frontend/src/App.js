@@ -94,6 +94,25 @@ function App() {
         setVatError("");
       }
     }
+    
+    // Category suggestion when supplier name changes
+    if (name === "supplierName" && value.length > 3 && !formData.category) {
+      suggestCategory(value);
+    }
+  };
+
+  // Suggest category based on supplier name
+  const suggestCategory = async (supplierName) => {
+    try {
+      const response = await axios.get(`${API}/suggest-category`, {
+        params: { supplierName }
+      });
+      if (response.data.suggestedCategory && response.data.suggestedCategory !== "Të tjera") {
+        setFormData((prev) => ({ ...prev, category: response.data.suggestedCategory }));
+      }
+    } catch (error) {
+      console.error("Category suggestion error:", error);
+    }
   };
 
   // Handle category select
