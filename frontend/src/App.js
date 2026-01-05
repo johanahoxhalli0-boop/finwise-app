@@ -206,6 +206,19 @@ function App() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     
+    // Validate required fields before submission
+    const errors = [];
+    if (!formData.supplierName) errors.push("Emri i furnitorit");
+    if (!formData.invoiceDate) errors.push("Data e faturës");
+    if (!formData.totalAmount || parseFloat(formData.totalAmount) <= 0) errors.push("Shuma totale");
+    if (!formData.vatAmount || parseFloat(formData.vatAmount) < 0) errors.push("TVSH");
+    if (!formData.category) errors.push("Kategoria");
+    
+    if (errors.length > 0) {
+      toast.error(`Fushat e kërkuara mungojnë: ${errors.join(", ")}`);
+      return;
+    }
+    
     // Final VAT validation
     if (vatError) {
       toast.error("Ju lutem korrigoni TVSH para se të vazhdoni");
@@ -218,16 +231,28 @@ function App() {
       // Create FormData
       const formDataToSend = new FormData();
       formDataToSend.append("supplierName", formData.supplierName);
-      formDataToSend.append("invoiceNumber", formData.invoiceNumber);
-      // Convert date from YYYY-MM-DD (input format) to DD.MM.YYYY before sending
-      const kosovoDate = formatDateToKosovo(formData.invoiceDate);
-      formDataToSend.append("invoiceDate", kosovoDate);
+      formDataToSend.append("invoiceNumber", formData.invoiceNumber || "");
+      
+      // Send date in YYYY-MM-DD ISO format (backend will handle conversion)
+      const isoDate = formData.invoiceDate; // Already in YYYY-MM-DD from date input
+      formDataToSend.append("invoiceDate", isoDate);
+      
       formDataToSend.append("totalAmount", parseFloat(formData.totalAmount));
       formDataToSend.append("vatAmount", parseFloat(formData.vatAmount));
       formDataToSend.append("category", formData.category);
+      
       if (selectedFile) {
         formDataToSend.append("file", selectedFile);
       }
+
+      console.log("=== SUBMITTING INVOICE ===");
+      console.log("Supplier:", formData.supplierName);
+      console.log("Invoice Number:", formData.invoiceNumber || "(empty)");
+      console.log("Date (ISO):", isoDate);
+      console.log("Total Amount:", formData.totalAmount);
+      console.log("VAT Amount:", formData.vatAmount);
+      console.log("Category:", formData.category);
+      console.log("File:", selectedFile ? selectedFile.name : "(none)");
 
       // Submit to API (backend will auto-flag if problematic)
       const response = await axios.post(`${API}/invoices`, formDataToSend, {
@@ -235,6 +260,10 @@ function App() {
           "Content-Type": "multipart/form-data",
         },
       });
+
+      console.log("=== INVOICE CREATED ===");
+      console.log("Status Code:", 200);
+      console.log("Response:", response.data);
 
       // Check if it was flagged as problematic
       if (response.data.status === "Me Probleme") {
@@ -260,8 +289,28 @@ function App() {
       // Refresh data without page reload
       await fetchData();
     } catch (error) {
-      console.error("Error creating invoice:", error);
-      toast.error(error.response?.data?.detail || "Gabim në ngarkimin e faturës");
+      console.error("=== INVOICE SUBMISSION ERROR ===");
+      console.error("Error object:", error);
+      
+      if (error.response) {
+        // Server responded with error
+        console.error("Status Code:", error.response.status);
+        console.error("Response Data:", error.response.data);
+        console.error("Response Headers:", error.response.headers);
+        
+        // Show user-friendly Albanian error message
+        const errorMessage = error.response.data?.detail || error.response.data?.message || "Gabim në ngarkimin e faturës";
+        toast.error(`Gabim: ${errorMessage}`);
+      } else if (error.request) {
+        // Request made but no response
+        console.error("No response received");
+        console.error("Request:", error.request);
+        toast.error("Nuk u mor përgjigje nga serveri. Kontrolloni lidhjen me internetin.");
+      } else {
+        // Error in request setup
+        console.error("Error message:", error.message);
+        toast.error(`Gabim: ${error.message}`);
+      }
     } finally {
       setIsSubmitting(false);
     }
