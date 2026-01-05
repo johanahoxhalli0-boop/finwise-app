@@ -77,6 +77,12 @@ class OCRResponse(BaseModel):
     success: bool = True
     message: Optional[str] = None
 
+class AccountantEmail(BaseModel):
+    email: EmailStr
+
+class SendExcelRequest(BaseModel):
+    accountantEmail: EmailStr
+
 
 # Routes
 @api_router.get("/")
