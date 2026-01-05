@@ -409,7 +409,7 @@ function App() {
             >
               <FileText className="mr-2 h-4 w-4" />
               <span className="hidden sm:inline">Ngarko Faturë (Foto / PDF)</span>
-              <span className="sm:hidden">Ngarko</span>
+              <span className="sm:hidden">Shto Faturë</span>
             </Button>
           </div>
         </div>
