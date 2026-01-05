@@ -120,6 +120,226 @@ async def get_status_checks():
     
     return status_checks
 
+
+# ============================================
+# Trial & Subscription Management Endpoints
+# ============================================
+
+def calculate_trial_status(subscription: dict) -> dict:
+    """Calculate current trial status and days remaining"""
+    now = datetime.now(timezone.utc)
+    
+    if not subscription:
+        return {
+            "is_trial_active": False,
+            "days_remaining": 0,
+            "has_full_access": False,
+            "status": SubscriptionStatus.EXPIRED
+        }
+    
+    status = subscription.get("status", SubscriptionStatus.EXPIRED)
+    trial_end_date = subscription.get("trial_end_date")
+    
+    # Parse trial_end_date if it's a string
+    if trial_end_date and isinstance(trial_end_date, str):
+        trial_end_date = datetime.fromisoformat(trial_end_date.replace('Z', '+00:00'))
+    
+    # Check if trial is still active
+    if status == SubscriptionStatus.TRIAL and trial_end_date:
+        if now < trial_end_date:
+            days_remaining = (trial_end_date - now).days
+            return {
+                "is_trial_active": True,
+                "days_remaining": max(0, days_remaining),
+                "has_full_access": True,
+                "status": SubscriptionStatus.TRIAL
+            }
+        else:
+            return {
+                "is_trial_active": False,
+                "days_remaining": 0,
+                "has_full_access": False,
+                "status": SubscriptionStatus.EXPIRED
+            }
+    
+    # Check if subscription is active
+    if status == SubscriptionStatus.ACTIVE:
+        return {
+            "is_trial_active": False,
+            "days_remaining": 0,
+            "has_full_access": True,
+            "status": SubscriptionStatus.ACTIVE
+        }
+    
+    return {
+        "is_trial_active": False,
+        "days_remaining": 0,
+        "has_full_access": False,
+        "status": status
+    }
+
+
+@api_router.post("/trial/start", response_model=TrialStatusResponse)
+async def start_trial(request: StartTrialRequest):
+    """Start a 14-day free trial for a user"""
+    
+    # Check if user already has a subscription
+    existing = await db.subscriptions.find_one({"user_id": request.user_id}, {"_id": 0})
+    
+    if existing and existing.get("is_trial_used"):
+        raise HTTPException(
+            status_code=400, 
+            detail="Trial-i tashmë është përdorur për këtë llogari."
+        )
+    
+    now = datetime.now(timezone.utc)
+    trial_end = now + timedelta(days=TRIAL_DURATION_DAYS)
+    
+    subscription = UserSubscription(
+        user_id=request.user_id,
+        plan_id=request.plan_id,
+        status=SubscriptionStatus.TRIAL,
+        trial_start_date=now,
+        trial_end_date=trial_end,
+        is_trial_used=True,
+        created_at=now,
+        updated_at=now
+    )
+    
+    doc = subscription.model_dump()
+    # Convert datetimes to ISO strings for MongoDB
+    for key in ['trial_start_date', 'trial_end_date', 'created_at', 'updated_at']:
+        if doc.get(key):
+            doc[key] = doc[key].isoformat()
+    
+    if existing:
+        # Update existing subscription
+        await db.subscriptions.update_one(
+            {"user_id": request.user_id},
+            {"$set": doc}
+        )
+    else:
+        # Create new subscription
+        await db.subscriptions.insert_one(doc)
+    
+    return TrialStatusResponse(
+        user_id=request.user_id,
+        plan_id=request.plan_id,
+        status=SubscriptionStatus.TRIAL,
+        is_trial_active=True,
+        trial_start_date=now.isoformat(),
+        trial_end_date=trial_end.isoformat(),
+        days_remaining=TRIAL_DURATION_DAYS,
+        has_full_access=True,
+        is_trial_used=True
+    )
+
+
+@api_router.get("/trial/status/{user_id}", response_model=TrialStatusResponse)
+async def get_trial_status(user_id: str):
+    """Get current trial/subscription status for a user"""
+    
+    subscription = await db.subscriptions.find_one({"user_id": user_id}, {"_id": 0})
+    
+    if not subscription:
+        return TrialStatusResponse(
+            user_id=user_id,
+            plan_id=PlanType.FREE,
+            status=SubscriptionStatus.EXPIRED,
+            is_trial_active=False,
+            days_remaining=0,
+            has_full_access=False,
+            is_trial_used=False
+        )
+    
+    trial_status = calculate_trial_status(subscription)
+    
+    # If trial expired, update status in DB
+    if subscription.get("status") == SubscriptionStatus.TRIAL and trial_status["status"] == SubscriptionStatus.EXPIRED:
+        await db.subscriptions.update_one(
+            {"user_id": user_id},
+            {"$set": {"status": SubscriptionStatus.EXPIRED, "updated_at": datetime.now(timezone.utc).isoformat()}}
+        )
+    
+    return TrialStatusResponse(
+        user_id=user_id,
+        plan_id=subscription.get("plan_id", PlanType.FREE),
+        status=trial_status["status"],
+        is_trial_active=trial_status["is_trial_active"],
+        trial_start_date=subscription.get("trial_start_date"),
+        trial_end_date=subscription.get("trial_end_date"),
+        days_remaining=trial_status["days_remaining"],
+        has_full_access=trial_status["has_full_access"],
+        is_trial_used=subscription.get("is_trial_used", False)
+    )
+
+
+@api_router.post("/subscription/activate", response_model=TrialStatusResponse)
+async def activate_subscription(request: ActivatePlanRequest):
+    """Activate a paid subscription (after trial or directly)"""
+    
+    now = datetime.now(timezone.utc)
+    
+    # Calculate subscription end date based on billing cycle
+    if request.billing_cycle == "yearly":
+        subscription_end = now + timedelta(days=365)
+    else:
+        subscription_end = now + timedelta(days=30)
+    
+    existing = await db.subscriptions.find_one({"user_id": request.user_id}, {"_id": 0})
+    
+    update_data = {
+        "plan_id": request.plan_id,
+        "status": SubscriptionStatus.ACTIVE,
+        "subscription_start_date": now.isoformat(),
+        "subscription_end_date": subscription_end.isoformat(),
+        "updated_at": now.isoformat()
+    }
+    
+    if existing:
+        await db.subscriptions.update_one(
+            {"user_id": request.user_id},
+            {"$set": update_data}
+        )
+    else:
+        subscription = UserSubscription(
+            user_id=request.user_id,
+            plan_id=request.plan_id,
+            status=SubscriptionStatus.ACTIVE,
+            subscription_start_date=now,
+            subscription_end_date=subscription_end,
+            is_trial_used=True,
+            created_at=now,
+            updated_at=now
+        )
+        doc = subscription.model_dump()
+        for key in ['trial_start_date', 'trial_end_date', 'subscription_start_date', 'subscription_end_date', 'created_at', 'updated_at']:
+            if doc.get(key):
+                doc[key] = doc[key].isoformat()
+        await db.subscriptions.insert_one(doc)
+    
+    return TrialStatusResponse(
+        user_id=request.user_id,
+        plan_id=request.plan_id,
+        status=SubscriptionStatus.ACTIVE,
+        is_trial_active=False,
+        days_remaining=0,
+        has_full_access=True,
+        is_trial_used=True
+    )
+
+
+@api_router.delete("/subscription/{user_id}")
+async def cancel_subscription(user_id: str):
+    """Cancel/reset subscription (for testing purposes)"""
+    
+    result = await db.subscriptions.delete_one({"user_id": user_id})
+    
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Subscription not found")
+    
+    return {"message": "Subscription cancelled successfully"}
+
 # Include the router in the main app
 app.include_router(api_router)
 
