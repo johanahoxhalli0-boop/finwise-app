@@ -127,11 +127,17 @@ function App() {
 
       if (response.data.success) {
         // Auto-fill extracted data
+        // If date is in DD.MM.YYYY format, convert to YYYY-MM-DD for the date input
+        let dateValue = response.data.invoiceDate || formData.invoiceDate;
+        if (dateValue && dateValue.includes('.')) {
+          dateValue = formatDateToISO(dateValue);
+        }
+        
         setFormData((prev) => ({
           ...prev,
           supplierName: response.data.supplierName || prev.supplierName,
           invoiceNumber: response.data.invoiceNumber || prev.invoiceNumber,
-          invoiceDate: response.data.invoiceDate || prev.invoiceDate,
+          invoiceDate: dateValue,
           totalAmount: response.data.totalAmount ? String(response.data.totalAmount) : prev.totalAmount,
           vatAmount: response.data.vatAmount ? String(response.data.vatAmount) : prev.vatAmount,
         }));
