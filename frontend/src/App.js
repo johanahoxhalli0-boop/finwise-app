@@ -205,17 +205,16 @@ function App() {
   // Handle form submission
   const handleSubmit = async (e) => {
     e.preventDefault();
+    
+    // Final VAT validation
+    if (vatError) {
+      toast.error("Ju lutem korrigoni TVSH para se të vazhdoni");
+      return;
+    }
+    
     setIsSubmitting(true);
 
     try {
-      // Check if required fields are present
-      const hasRequiredFields = 
-        formData.supplierName && 
-        formData.invoiceDate && 
-        formData.totalAmount && 
-        formData.vatAmount &&
-        formData.category;
-
       // Create FormData
       const formDataToSend = new FormData();
       formDataToSend.append("supplierName", formData.supplierName);
@@ -230,19 +229,16 @@ function App() {
         formDataToSend.append("file", selectedFile);
       }
 
-      // Submit to API
+      // Submit to API (backend will auto-flag if problematic)
       const response = await axios.post(`${API}/invoices`, formDataToSend, {
         headers: {
           "Content-Type": "multipart/form-data",
         },
       });
 
-      // If required fields are missing, update status to "Me Probleme"
-      if (!hasRequiredFields) {
-        await axios.patch(`${API}/invoices/${response.data.id}`, {
-          status: "Me Probleme",
-        });
-        toast.warning("Fatura u ruajt si 'Me Probleme' - plotësoni të dhënat");
+      // Check if it was flagged as problematic
+      if (response.data.status === "Me Probleme") {
+        toast.warning("Fatura u ruajt si 'Me Probleme' - kontrolloni të dhënat");
       } else {
         toast.success("Fatura u ngarkua me sukses");
       }
@@ -258,6 +254,8 @@ function App() {
         category: "",
       });
       setSelectedFile(null);
+      setVatError("");
+      setDuplicateWarning("");
 
       // Refresh data without page reload
       await fetchData();
