@@ -80,7 +80,20 @@ function App() {
 
   useEffect(() => {
     fetchData();
+    fetchAccountantEmail();
   }, []);
+
+  // Fetch accountant email
+  const fetchAccountantEmail = async () => {
+    try {
+      const response = await axios.get(`${API}/accountant-email`);
+      if (response.data.email) {
+        setAccountantEmail(response.data.email);
+      }
+    } catch (error) {
+      console.error("Error fetching accountant email:", error);
+    }
+  };
 
   // Handle form input changes
   const handleInputChange = (e) => {
