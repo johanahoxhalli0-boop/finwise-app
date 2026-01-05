@@ -78,6 +78,114 @@ async def root():
     return {"message": "FinWise API"}
 
 
+@api_router.post("/ocr", response_model=OCRResponse)
+async def extract_invoice_data(file: UploadFile = File(...)):
+    """
+    Extract invoice data from uploaded image/PDF using OCR
+    """
+    try:
+        # Validate file type
+        allowed_extensions = [".jpg", ".jpeg", ".png", ".pdf"]
+        file_ext = os.path.splitext(file.filename)[1].lower()
+        if file_ext not in allowed_extensions:
+            return OCRResponse(
+                success=False,
+                message="Lloji i skedarit nuk lejohet. Vetëm JPG, PNG, PDF."
+            )
+        
+        # Read file content
+        file_content = await file.read()
+        
+        # Convert to base64
+        base64_image = base64.b64encode(file_content).decode('utf-8')
+        
+        # Get API key
+        api_key = os.environ.get('EMERGENT_LLM_KEY')
+        if not api_key:
+            logger.error("EMERGENT_LLM_KEY not found")
+            return OCRResponse(
+                success=False,
+                message="Konfigurimi i OCR-së nuk është i plotë."
+            )
+        
+        # Initialize LLM chat with vision
+        chat = LlmChat(
+            api_key=api_key,
+            session_id=f"ocr-{uuid.uuid4()}",
+            system_message="You are an expert at extracting structured data from invoice images."
+        ).with_model("openai", "gpt-5.2")
+        
+        # Create image content
+        image_content = ImageContent(image_base64=base64_image)
+        
+        # Create prompt for extraction
+        prompt = """Analyze this invoice image and extract the following information in JSON format:
+{
+  "supplierName": "name of the supplier/vendor",
+  "invoiceNumber": "invoice number",
+  "invoiceDate": "invoice date in YYYY-MM-DD format",
+  "totalAmount": "total amount as a number (no currency symbols)",
+  "vatAmount": "VAT/tax amount as a number (no currency symbols)"
+}
+
+Rules:
+- Return ONLY valid JSON, no explanations
+- If a field is not found, use null
+- For dates, convert to YYYY-MM-DD format
+- For amounts, extract only numbers (remove currency symbols, commas)
+- Be precise and extract exact values from the invoice
+
+JSON response:"""
+        
+        # Send message with image
+        user_message = UserMessage(
+            text=prompt,
+            file_contents=[image_content]
+        )
+        
+        response = await chat.send_message(user_message)
+        
+        # Parse response
+        try:
+            # Extract JSON from response
+            response_text = response.strip()
+            
+            # Remove markdown code blocks if present
+            if response_text.startswith("```"):
+                response_text = response_text.split("```")[1]
+                if response_text.startswith("json"):
+                    response_text = response_text[4:]
+                response_text = response_text.strip()
+            
+            extracted_data = json.loads(response_text)
+            
+            # Create OCR response
+            return OCRResponse(
+                supplierName=extracted_data.get("supplierName"),
+                invoiceNumber=extracted_data.get("invoiceNumber"),
+                invoiceDate=extracted_data.get("invoiceDate"),
+                totalAmount=float(extracted_data.get("totalAmount")) if extracted_data.get("totalAmount") else None,
+                vatAmount=float(extracted_data.get("vatAmount")) if extracted_data.get("vatAmount") else None,
+                success=True,
+                message="Të dhënat u ekstraktuan me sukses"
+            )
+            
+        except json.JSONDecodeError as e:
+            logger.error(f"Failed to parse OCR response: {e}")
+            logger.error(f"Response was: {response}")
+            return OCRResponse(
+                success=False,
+                message="Nuk u arrit të lexoheshin të dhënat nga fatura."
+            )
+            
+    except Exception as e:
+        logger.error(f"OCR error: {str(e)}")
+        return OCRResponse(
+            success=False,
+            message="Gabim në leximin e faturës."
+        )
+
+
 @api_router.post("/invoices", response_model=Invoice)
 async def create_invoice(
     supplierName: str = Form(...),
