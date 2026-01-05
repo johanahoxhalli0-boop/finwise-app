@@ -366,22 +366,41 @@ async def send_excel_to_accountant(request: SendExcelRequest):
         sender_email = os.environ.get('SMTP_EMAIL', 'noreply@finwise.com')
         sender_password = os.environ.get('SMTP_PASSWORD', '')
         
+        # Get business name from settings or use default
+        business_setting = await db.settings.find_one({"key": "business_name"})
+        business_name = business_setting.get("value") if business_setting else "Biznesi Juaj"
+        
         # Create message
         msg = MIMEMultipart()
         msg['From'] = sender_email
         msg['To'] = request.accountantEmail
         msg['Subject'] = f"Faturat e Aproruara - {now.strftime('%B %Y')}"
         
-        # Email body
-        body = f"""
-Përshëndetje,
+        # Professional email body in Albanian
+        month_year = now.strftime('%B %Y')
+        body = f"""Përshëndetje,
 
-Ju dërgojmë faturat e aproruara për muajin {now.strftime('%B %Y')}.
+Ju lutemi gjeni të bashkangjitur Excel-in me faturat e aprovuara
+për periudhën {month_year} për biznesin {business_name}.
+
+Excel-i përmban:
+- Datën e faturës
+- Numrin e faturës
+- Furnitorin
+- Kategorinë
+- Shumën totale
+- TVSH
+- Shumën pa TVSH
+- Statusin
 
 Gjithsej {len(approved_invoices)} fatura të aproruara në këtë raport.
 
-Respekt,
-FinWise System
+Nëse keni ndonjë pyetje ose nevojë për sqarim shtesë,
+ju lutemi na kontaktoni.
+
+Me respekt,
+{business_name}
+Dërguar përmes FinWise
 """
         msg.attach(MIMEText(body, 'plain'))
         
