@@ -606,11 +606,45 @@ function App() {
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
         <DialogContent className="sm:max-w-[500px]" data-testid="upload-invoice-modal">
           <DialogHeader>
-            <DialogTitle>Ngarko Faturë të Re</DialogTitle>
+            <DialogTitle>{editingInvoice ? "Edito Faturën" : "Ngarko Faturë të Re"}</DialogTitle>
             <DialogDescription>
-              Plotësoni të gjitha fushat për të ngarkuar një faturë të re.
+              {editingInvoice ? "Përditëso të dhënat e faturës" : "Plotësoni të gjitha fushat për të ngarkuar një faturë të re."}
             </DialogDescription>
           </DialogHeader>
+          
+          {/* Problem Reason Banner */}
+          {problemReason && (
+            <div className="bg-red-50 border border-red-200 rounded-md p-3 mb-2">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="h-5 w-5 text-red-600 mt-0.5" />
+                <div>
+                  <p className="text-sm font-semibold text-red-800">Fatura ka probleme:</p>
+                  <p className="text-sm text-red-700">{problemReason}</p>
+                </div>
+              </div>
+            </div>
+          )}
+          
+          {/* Existing File Info */}
+          {editingInvoice && editingInvoice.fileUrl && (
+            <div className="bg-blue-50 border border-blue-200 rounded-md p-3 mb-2">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <FileText className="h-4 w-4 text-blue-600" />
+                  <span className="text-sm text-blue-800">Skedari ekzistues:</span>
+                </div>
+                <a 
+                  href={`${process.env.REACT_APP_BACKEND_URL}${editingInvoice.fileUrl}`} 
+                  target="_blank" 
+                  rel="noopener noreferrer"
+                  className="text-sm text-blue-600 hover:text-blue-800 underline"
+                >
+                  Shiko
+                </a>
+              </div>
+            </div>
+          )}
+          
           <form onSubmit={handleSubmit}>
             <div className="grid gap-4 py-4">
               <div className="grid gap-2">
