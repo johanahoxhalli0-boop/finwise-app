@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter, HTTPException
+from fastapi import FastAPI, APIRouter, HTTPException, Request, Header
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -10,6 +10,7 @@ from typing import List, Optional
 import uuid
 from datetime import datetime, timezone, timedelta
 from enum import Enum
+import stripe
 
 
 ROOT_DIR = Path(__file__).parent
@@ -19,6 +20,22 @@ load_dotenv(ROOT_DIR / '.env')
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
+
+# Stripe Configuration
+stripe.api_key = os.environ.get('STRIPE_SECRET_KEY', '')
+STRIPE_WEBHOOK_SECRET = os.environ.get('STRIPE_WEBHOOK_SECRET', '')
+FRONTEND_URL = os.environ.get('FRONTEND_URL', 'http://localhost:3000')
+
+# Stripe Price IDs - These will be created dynamically or you can set them manually
+# After running the app once, check logs for created price IDs and set them here
+STRIPE_PRICES = {
+    'fillestar_monthly': os.environ.get('STRIPE_PRICE_FILLESTAR_MONTHLY', ''),
+    'fillestar_yearly': os.environ.get('STRIPE_PRICE_FILLESTAR_YEARLY', ''),
+    'biznes_monthly': os.environ.get('STRIPE_PRICE_BIZNES_MONTHLY', ''),
+    'biznes_yearly': os.environ.get('STRIPE_PRICE_BIZNES_YEARLY', ''),
+    'kontabilist_monthly': os.environ.get('STRIPE_PRICE_KONTABILIST_MONTHLY', ''),
+    'kontabilist_yearly': os.environ.get('STRIPE_PRICE_KONTABILIST_YEARLY', ''),
+}
 
 # Create the main app without a prefix
 app = FastAPI()
@@ -65,6 +82,8 @@ class UserSubscription(BaseModel):
     subscription_start_date: Optional[datetime] = None
     subscription_end_date: Optional[datetime] = None
     is_trial_used: bool = False
+    stripe_customer_id: Optional[str] = None
+    stripe_subscription_id: Optional[str] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
@@ -87,6 +106,17 @@ class TrialStatusResponse(BaseModel):
     days_remaining: int = 0
     has_full_access: bool = False
     is_trial_used: bool = False
+    stripe_customer_id: Optional[str] = None
+
+# Stripe Models
+class CreateCheckoutRequest(BaseModel):
+    user_id: str
+    plan_id: str
+    billing_cycle: str = "monthly"  # monthly or yearly
+
+class CheckoutResponse(BaseModel):
+    checkout_url: str
+    session_id: str
 
 class StatusCheckCreate(BaseModel):
     client_name: str
