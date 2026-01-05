@@ -965,6 +965,67 @@ function App() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Upgrade to Pro Modal */}
+      <Dialog open={showUpgradeModal} onOpenChange={setShowUpgradeModal}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Lock className="h-5 w-5 text-blue-600" />
+              Kjo veçori është pjesë e planit Pro
+            </DialogTitle>
+            <DialogDescription>
+              Kjo veçori nuk është e përfshirë në planin tuaj aktual.
+              Me Pro, Excel-i dërgohet automatikisht te kontabilisti dhe ju kursen kohë çdo muaj.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="py-4">
+            <div className="bg-blue-50 rounded-lg p-4 space-y-3">
+              <h3 className="font-semibold text-blue-900">Përfitimet e planit Pro:</h3>
+              <ul className="space-y-2">
+                <li className="flex items-start gap-2 text-sm text-blue-800">
+                  <CheckCircle className="h-4 w-4 mt-0.5 text-blue-600" />
+                  <span>Excel shkon direkt te kontabilisti</span>
+                </li>
+                <li className="flex items-start gap-2 text-sm text-blue-800">
+                  <CheckCircle className="h-4 w-4 mt-0.5 text-blue-600" />
+                  <span>Vetëm faturat e aprovuara</span>
+                </li>
+                <li className="flex items-start gap-2 text-sm text-blue-800">
+                  <CheckCircle className="h-4 w-4 mt-0.5 text-blue-600" />
+                  <span>Dërgim automatik çdo muaj</span>
+                </li>
+                <li className="flex items-start gap-2 text-sm text-blue-800">
+                  <CheckCircle className="h-4 w-4 mt-0.5 text-blue-600" />
+                  <span>Më pak gabime, më pak stres</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <DialogFooter className="flex-col sm:flex-row gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setShowUpgradeModal(false)}
+              className="w-full sm:w-auto"
+            >
+              Vazhdo me planin aktual
+            </Button>
+            <Button
+              onClick={() => {
+                // In production, this would redirect to pricing/upgrade page
+                toast.info("Funksionaliteti i përditësimit do të aktivizohet së shpejti");
+                setShowUpgradeModal(false);
+              }}
+              className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700"
+            >
+              Kalo në Pro
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
