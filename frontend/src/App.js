@@ -513,8 +513,21 @@ function App() {
         {/* Invoices Table/Cards */}
         <Card>
           <CardHeader>
-            <CardTitle>Lista e Faturave</CardTitle>
-            <CardDescription>Menaxhoni dhe shikoni të gjitha faturat tuaja</CardDescription>
+            <div className="flex items-center justify-between flex-wrap gap-3">
+              <div>
+                <CardTitle>Lista e Faturave</CardTitle>
+                <CardDescription>Menaxhoni dhe shikoni të gjitha faturat tuaja</CardDescription>
+              </div>
+              <Button 
+                onClick={handleExportExcel}
+                variant="outline"
+                className="flex items-center gap-2"
+                disabled={invoices.length === 0}
+              >
+                <Download className="h-4 w-4" />
+                Eksporto Excel
+              </Button>
+            </div>
           </CardHeader>
           <CardContent>
             {/* Desktop Table View (hidden on mobile) */}
