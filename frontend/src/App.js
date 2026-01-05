@@ -499,7 +499,11 @@ function App() {
                   value={formData.vatAmount}
                   onChange={handleInputChange}
                   data-testid="vat-amount-input"
+                  className={vatError ? "border-red-500" : ""}
                 />
+                {vatError && (
+                  <p className="text-sm text-red-600">{vatError}</p>
+                )}
               </div>
 
               <div className="grid gap-2">
