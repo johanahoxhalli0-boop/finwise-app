@@ -171,7 +171,9 @@ function App() {
       const formDataToSend = new FormData();
       formDataToSend.append("supplierName", formData.supplierName);
       formDataToSend.append("invoiceNumber", formData.invoiceNumber);
-      formDataToSend.append("invoiceDate", formData.invoiceDate);
+      // Convert date from YYYY-MM-DD (input format) to DD.MM.YYYY before sending
+      const kosovoDate = formatDateToKosovo(formData.invoiceDate);
+      formDataToSend.append("invoiceDate", kosovoDate);
       formDataToSend.append("totalAmount", parseFloat(formData.totalAmount));
       formDataToSend.append("vatAmount", parseFloat(formData.vatAmount));
       formDataToSend.append("category", formData.category);
