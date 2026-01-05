@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -6,9 +6,10 @@ import os
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+from typing import List, Optional
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
+from enum import Enum
 
 
 ROOT_DIR = Path(__file__).parent
@@ -25,6 +26,23 @@ app = FastAPI()
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
+# Trial duration in days
+TRIAL_DURATION_DAYS = 14
+
+# Plan types enum
+class PlanType(str, Enum):
+    FREE = "free"
+    FILLESTAR = "fillestar"
+    BIZNES = "biznes"
+    KONTABILIST = "kontabilist"
+
+# Subscription status enum
+class SubscriptionStatus(str, Enum):
+    TRIAL = "trial"
+    ACTIVE = "active"
+    EXPIRED = "expired"
+    CANCELLED = "cancelled"
+
 
 # Define Models
 class StatusCheck(BaseModel):
@@ -33,6 +51,42 @@ class StatusCheck(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     client_name: str
     timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+# User Subscription Model
+class UserSubscription(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_id: str
+    plan_id: PlanType = PlanType.FREE
+    status: SubscriptionStatus = SubscriptionStatus.TRIAL
+    trial_start_date: Optional[datetime] = None
+    trial_end_date: Optional[datetime] = None
+    subscription_start_date: Optional[datetime] = None
+    subscription_end_date: Optional[datetime] = None
+    is_trial_used: bool = False
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class StartTrialRequest(BaseModel):
+    user_id: str
+    plan_id: PlanType
+
+class ActivatePlanRequest(BaseModel):
+    user_id: str
+    plan_id: PlanType
+    billing_cycle: str = "monthly"  # monthly or yearly
+
+class TrialStatusResponse(BaseModel):
+    user_id: str
+    plan_id: PlanType
+    status: SubscriptionStatus
+    is_trial_active: bool
+    trial_start_date: Optional[str] = None
+    trial_end_date: Optional[str] = None
+    days_remaining: int = 0
+    has_full_access: bool = False
+    is_trial_used: bool = False
 
 class StatusCheckCreate(BaseModel):
     client_name: str
