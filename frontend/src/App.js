@@ -330,6 +330,38 @@ function App() {
     }
   };
 
+  // Handle edit invoice
+  const handleEditInvoice = (invoice) => {
+    setEditingInvoice(invoice);
+    
+    // Determine problem reason
+    let reason = "";
+    if (invoice.status === "Me Probleme") {
+      if (!invoice.supplierName) reason = "Mungon emri i furnitorit";
+      else if (!invoice.invoiceDate) reason = "Mungon data e faturës";
+      else if (!invoice.totalAmount || invoice.totalAmount <= 0) reason = "Shuma totale nuk është e vlefshme";
+      else if (!invoice.vatAmount || invoice.vatAmount < 0) reason = "TVSH nuk është e vlefshme";
+      else if (invoice.vatAmount > invoice.totalAmount) reason = "TVSH më e madhe se shuma totale";
+      else if (!invoice.category) reason = "Mungon kategoria";
+      else if (!invoice.vatValid) reason = "TVSH nuk është e vlefshme";
+      else if (invoice.isDuplicate) reason = "Fatura e dyshimtë (duplikat)";
+      else reason = "Të dhënat e papërfunduara ose të gabuara";
+    }
+    setProblemReason(reason);
+    
+    // Pre-fill form
+    setFormData({
+      supplierName: invoice.supplierName || "",
+      invoiceNumber: invoice.invoiceNumber || "",
+      invoiceDate: invoice.invoiceDate ? formatDateToISO(invoice.invoiceDate) : "",
+      totalAmount: invoice.totalAmount ? String(invoice.totalAmount) : "",
+      vatAmount: invoice.vatAmount ? String(invoice.vatAmount) : "",
+      category: invoice.category || "",
+    });
+    
+    setIsModalOpen(true);
+  };
+
   // Get status badge
   const getStatusBadge = (status) => {
     switch (status) {
