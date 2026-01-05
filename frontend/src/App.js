@@ -377,6 +377,49 @@ function App() {
     setIsModalOpen(true);
   };
 
+  // Handle Excel export
+  const handleExportExcel = () => {
+    try {
+      // Prepare data for Excel
+      const excelData = invoices.map((invoice) => ({
+        "Data e Faturës": formatDateToKosovo(invoice.invoiceDate),
+        "Numri i Faturës": invoice.invoiceNumber || "",
+        "Emri i Furnitorit": invoice.supplierName || "",
+        "Kategoria": invoice.category || "",
+        "Shuma Totale (€)": parseFloat(invoice.totalAmount).toFixed(2),
+        "TVSH (€)": parseFloat(invoice.vatAmount).toFixed(2),
+        "Pa TVSH (€)": (parseFloat(invoice.totalAmount) - parseFloat(invoice.vatAmount)).toFixed(2),
+        "Statusi": invoice.status || ""
+      }));
+
+      // Create workbook and worksheet
+      const worksheet = XLSX.utils.json_to_sheet(excelData);
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, "Faturat");
+
+      // Set column widths for better readability
+      const columnWidths = [
+        { wch: 15 }, // Data e Faturës
+        { wch: 18 }, // Numri i Faturës
+        { wch: 30 }, // Emri i Furnitorit
+        { wch: 18 }, // Kategoria
+        { wch: 15 }, // Shuma Totale
+        { wch: 12 }, // TVSH
+        { wch: 12 }, // Pa TVSH
+        { wch: 15 }  // Statusi
+      ];
+      worksheet['!cols'] = columnWidths;
+
+      // Generate Excel file and trigger download
+      XLSX.writeFile(workbook, 'faturat.xlsx');
+      
+      toast.success("Excel u eksportua me sukses!");
+    } catch (error) {
+      console.error("Error exporting Excel:", error);
+      toast.error("Gabim në eksportimin e Excel");
+    }
+  };
+
   // Get status badge
   const getStatusBadge = (status) => {
     switch (status) {
