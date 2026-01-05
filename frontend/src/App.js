@@ -704,15 +704,21 @@ const Home = () => (
   <HomeContent />
 );
 
+// Import Dashboard lazily
+const DashboardPage = React.lazy(() => import('@/pages/DashboardPage'));
+
 function App() {
   return (
     <div className="App">
       <BrowserRouter>
         <TrialProvider>
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/pricing" element={<PricingPage />} />
-          </Routes>
+          <React.Suspense fallback={<div className="min-h-screen flex items-center justify-center">Duke u ngarkuar...</div>}>
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="/pricing" element={<PricingPage />} />
+              <Route path="/dashboard" element={<DashboardPage />} />
+            </Routes>
+          </React.Suspense>
         </TrialProvider>
       </BrowserRouter>
     </div>
