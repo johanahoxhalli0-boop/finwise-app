@@ -7,6 +7,98 @@ const API = `${BACKEND_URL}/api`;
 // Default demo user ID (in real app, this would come from auth)
 const DEMO_USER_ID = 'demo-user-123';
 
+// Plan hierarchy (higher index = more features)
+const PLAN_HIERARCHY = {
+  free: 0,
+  fillestar: 1,
+  biznes: 2,
+  kontabilist: 3,
+};
+
+// Feature definitions with required plan
+export const FEATURES = {
+  // Fillestar features (available to all paid plans)
+  MANUAL_EXCEL_EXPORT: {
+    id: 'manual_excel_export',
+    name: 'Eksport Excel Manual',
+    requiredPlan: 'fillestar',
+    description: 'Eksportoni faturat në Excel manualisht',
+  },
+  INVOICE_OCR: {
+    id: 'invoice_ocr',
+    name: 'Skanim OCR Faturash',
+    requiredPlan: 'fillestar',
+    description: 'Skanoni faturat me teknologji OCR',
+  },
+  
+  // Biznes features
+  SEND_EXCEL_TO_ACCOUNTANT: {
+    id: 'send_excel_to_accountant',
+    name: 'Dërgo Excel te Kontabilisti',
+    requiredPlan: 'biznes',
+    description: 'Dërgoni Excel manualisht te kontabilisti',
+  },
+  ADVANCED_REPORTS: {
+    id: 'advanced_reports',
+    name: 'Raporte të Avancuara',
+    requiredPlan: 'biznes',
+    description: 'Raporte dhe analiza të detajuara',
+  },
+  API_ACCESS: {
+    id: 'api_access',
+    name: 'API Akses',
+    requiredPlan: 'biznes',
+    description: 'Akses në API për integrime',
+  },
+  
+  // Kontabilist features
+  AUTO_EXCEL_SENDING: {
+    id: 'auto_excel_sending',
+    name: 'Dërgim Automatik Excel',
+    requiredPlan: 'kontabilist',
+    description: 'Dërgim automatik i Excel-it via email',
+  },
+  MULTI_BUSINESS: {
+    id: 'multi_business',
+    name: 'Multi-Biznes',
+    requiredPlan: 'kontabilist',
+    description: 'Menaxhoni shumë biznese në një llogari',
+  },
+  PRIORITY_SUPPORT: {
+    id: 'priority_support',
+    name: 'Suport Prioritar 24/7',
+    requiredPlan: 'kontabilist',
+    description: 'Suport i dedikuar me prioritet',
+  },
+  ACCOUNTING_INTEGRATION: {
+    id: 'accounting_integration',
+    name: 'Integrimi me Kontabilitet',
+    requiredPlan: 'kontabilist',
+    description: 'Integrim direkt me softuerin e kontabilitetit',
+  },
+};
+
+// Get plan display name
+export const getPlanDisplayName = (planId) => {
+  switch (planId) {
+    case 'fillestar': return 'Fillestar';
+    case 'biznes': return 'Biznes';
+    case 'kontabilist': return 'Kontabilist PRO';
+    default: return planId;
+  }
+};
+
+// Get plan price
+export const getPlanPrice = (planId, yearly = false) => {
+  const prices = {
+    fillestar: { monthly: 15, yearly: 150 },
+    biznes: { monthly: 25, yearly: 250 },
+    kontabilist: { monthly: 49, yearly: 490 },
+  };
+  const plan = prices[planId] || { monthly: 0, yearly: 0 };
+  return yearly ? plan.yearly : plan.monthly;
+};
+
 const TrialContext = createContext(null);
 
 export const useTrialContext = () => {
@@ -116,10 +208,41 @@ export const TrialProvider = ({ children }) => {
     }
   };
 
-  // Check if a specific feature is accessible
-  const hasFeatureAccess = (featureLocked) => {
-    if (!featureLocked) return true;
-    return trialStatus.has_full_access;
+  // Check if user has access to a specific feature based on their plan
+  const canAccessFeature = (feature) => {
+    // If no trial/subscription is active, no access to paid features
+    if (!trialStatus.has_full_access) {
+      return false;
+    }
+    
+    const currentPlanLevel = PLAN_HIERARCHY[trialStatus.plan_id] || 0;
+    const requiredPlanLevel = PLAN_HIERARCHY[feature.requiredPlan] || 0;
+    
+    return currentPlanLevel >= requiredPlanLevel;
+  };
+
+  // Check if a feature is locked for the current plan
+  const isFeatureLocked = (feature) => {
+    return !canAccessFeature(feature);
+  };
+
+  // Get the minimum plan required for a feature
+  const getRequiredPlanForFeature = (feature) => {
+    return feature.requiredPlan;
+  };
+
+  // Get all features available for a specific plan
+  const getFeaturesForPlan = (planId) => {
+    const planLevel = PLAN_HIERARCHY[planId] || 0;
+    return Object.values(FEATURES).filter(feature => {
+      const featureLevel = PLAN_HIERARCHY[feature.requiredPlan] || 0;
+      return featureLevel <= planLevel;
+    });
+  };
+
+  // Get all locked features for current plan
+  const getLockedFeatures = () => {
+    return Object.values(FEATURES).filter(feature => isFeatureLocked(feature));
   };
 
   // Format trial end date for display
@@ -146,13 +269,20 @@ export const TrialProvider = ({ children }) => {
     activatePlan,
     cancelSubscription,
     fetchTrialStatus,
-    hasFeatureAccess,
     getTrialEndDateFormatted,
+    // Plan-based access
+    canAccessFeature,
+    isFeatureLocked,
+    getRequiredPlanForFeature,
+    getFeaturesForPlan,
+    getLockedFeatures,
+    // Convenience getters
     isTrialExpired: trialStatus.status === 'expired' && trialStatus.is_trial_used,
     isTrialActive: trialStatus.is_trial_active,
     hasFullAccess: trialStatus.has_full_access,
     daysRemaining: trialStatus.days_remaining,
     currentPlan: trialStatus.plan_id,
+    currentPlanLevel: PLAN_HIERARCHY[trialStatus.plan_id] || 0,
   };
 
   return (
