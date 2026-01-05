@@ -360,7 +360,7 @@ function App() {
                       <TableRow key={invoice.id}>
                         <TableCell className="font-medium">{invoice.supplierName}</TableCell>
                         <TableCell>{invoice.invoiceNumber || "-"}</TableCell>
-                        <TableCell>{new Date(invoice.invoiceDate).toLocaleDateString("sq-AL")}</TableCell>
+                        <TableCell>{invoice.invoiceDate}</TableCell>
                         <TableCell>{invoice.category}</TableCell>
                         <TableCell>€{invoice.totalAmount.toFixed(2)}</TableCell>
                         <TableCell>€{invoice.vatAmount.toFixed(2)}</TableCell>
