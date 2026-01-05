@@ -193,6 +193,42 @@ JSON response:"""
         )
 
 
+@api_router.get("/suggest-category")
+async def suggest_category(supplierName: str):
+    """
+    Suggest category based on supplier name keywords
+    """
+    supplier_lower = supplierName.lower()
+    
+    # Category keywords mapping
+    category_keywords = {
+        "Ushqim dhe Pije": ["market", "supermarket", "food", "restaurant", "kafene", "cafe", "bar", "ushqim", "pije", "bakery", "furre"],
+        "Transport": ["transport", "taxi", "uber", "bus", "autobuz", "karburant", "fuel", "benzinë", "gas", "automjet"],
+        "Shërbime": ["shërbim", "service", "konsulencë", "consulting", "IT", "web", "software", "teknologji", "tech"],
+        "Pajisje": ["pajisje", "equipment", "kompjuter", "computer", "laptop", "telefon", "phone", "elektronikë", "electronics"],
+        "Marketing": ["marketing", "advertising", "reklamë", "media", "social", "facebook", "google", "promovim"],
+        "Të tjera": []
+    }
+    
+    suggested_category = "Të tjera"
+    
+    for category, keywords in category_keywords.items():
+        for keyword in keywords:
+            if keyword in supplier_lower:
+                suggested_category = category
+                break
+        if suggested_category != "Të tjera":
+            break
+    
+    # Special cases for common Kosovo suppliers
+    if any(word in supplier_lower for word in ["vala", "ipko", "kujtesa"]):
+        suggested_category = "Shërbime"
+    elif any(word in supplier_lower for word in ["neptun", "eurofarm", "vitality"]):
+        suggested_category = "Ushqim dhe Pije"
+    
+    return {"suggestedCategory": suggested_category}
+
+
 @api_router.post("/invoices", response_model=Invoice)
 async def create_invoice(
     supplierName: str = Form(...),
