@@ -42,6 +42,8 @@ function App() {
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const [showCheckoutModal, setShowCheckoutModal] = useState(false);
   const [userPlan, setUserPlan] = useState("Fillestar"); // Plans: Fillestar, Biznes, Pro
+  const [showPricingPage, setShowPricingPage] = useState(false);
+  const [billingCycle, setBillingCycle] = useState("monthly"); // monthly or yearly
 
   // Fetch stats and invoices
   const fetchData = async () => {
