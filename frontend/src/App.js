@@ -983,23 +983,23 @@ function App() {
           
           <div className="py-4">
             <div className="bg-blue-50 rounded-lg p-4 space-y-3">
-              <h3 className="font-semibold text-blue-900">Përfitimet e planit Pro:</h3>
+              <h3 className="font-semibold text-blue-900">Me Planin Kontabilist:</h3>
               <ul className="space-y-2">
                 <li className="flex items-start gap-2 text-sm text-blue-800">
                   <CheckCircle className="h-4 w-4 mt-0.5 text-blue-600" />
-                  <span>Excel shkon direkt te kontabilisti</span>
+                  <span>Excel u dërgohet klientëve automatikisht</span>
                 </li>
                 <li className="flex items-start gap-2 text-sm text-blue-800">
                   <CheckCircle className="h-4 w-4 mt-0.5 text-blue-600" />
-                  <span>Vetëm faturat e aprovuara</span>
+                  <span>Pa shkarkime, pa gabime</span>
                 </li>
                 <li className="flex items-start gap-2 text-sm text-blue-800">
                   <CheckCircle className="h-4 w-4 mt-0.5 text-blue-600" />
-                  <span>Dërgim automatik çdo muaj</span>
+                  <span>Gati për deklarim fiskal</span>
                 </li>
                 <li className="flex items-start gap-2 text-sm text-blue-800">
                   <CheckCircle className="h-4 w-4 mt-0.5 text-blue-600" />
-                  <span>Më pak gabime, më pak stres</span>
+                  <span>Kursen orë pune çdo muaj</span>
                 </li>
               </ul>
             </div>
