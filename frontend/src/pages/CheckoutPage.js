@@ -5,12 +5,17 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { 
   Receipt, Check, Shield, CreditCard, Lock, Sparkles, 
-  ArrowLeft, Zap, Building2, Calculator, Clock, X
+  ArrowLeft, Zap, Building2, Calculator, Clock, X, AlertCircle, Loader2
 } from 'lucide-react';
 import { useTrialContext, getPlanDisplayName, getPlanPrice } from '@/context/TrialContext';
 import TrialBanner from '@/components/TrialBanner';
+import axios from 'axios';
+
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const API = `${BACKEND_URL}/api`;
 
 // Plan details with features
 const planDetails = {
