@@ -776,7 +776,22 @@ function App() {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setIsModalOpen(false)}
+                onClick={() => {
+                  setIsModalOpen(false);
+                  setEditingInvoice(null);
+                  setProblemReason("");
+                  setFormData({
+                    supplierName: "",
+                    invoiceNumber: "",
+                    invoiceDate: "",
+                    totalAmount: "",
+                    vatAmount: "",
+                    category: "",
+                  });
+                  setSelectedFile(null);
+                  setVatError("");
+                  setDuplicateWarning("");
+                }}
                 disabled={isSubmitting}
               >
                 Anulo
