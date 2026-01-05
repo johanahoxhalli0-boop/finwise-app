@@ -379,6 +379,458 @@ async def cancel_subscription(user_id: str):
     
     return {"message": "Subscription cancelled successfully"}
 
+
+# ============================================
+# Stripe Integration Endpoints
+# ============================================
+
+# Plan configurations with prices in cents (EUR)
+PLAN_CONFIG = {
+    'fillestar': {
+        'name': 'Fillestar',
+        'monthly_price': 1500,  # 15€ in cents
+        'yearly_price': 15000,  # 150€ in cents
+        'description': 'Perfekt për bizneset e vogla dhe freelancers',
+    },
+    'biznes': {
+        'name': 'Biznes',
+        'monthly_price': 2500,  # 25€ in cents
+        'yearly_price': 25000,  # 250€ in cents
+        'description': 'Ideale për kompani në rritje me volum më të lartë',
+    },
+    'kontabilist': {
+        'name': 'Kontabilist PRO',
+        'monthly_price': 4900,  # 49€ in cents
+        'yearly_price': 49000,  # 490€ in cents
+        'description': 'Zgjidhje e plotë për kontabilistë dhe studio',
+    },
+}
+
+
+async def get_or_create_stripe_customer(user_id: str, email: str = None) -> str:
+    """Get existing Stripe customer or create a new one"""
+    
+    # Check if user already has a Stripe customer ID
+    subscription = await db.subscriptions.find_one({"user_id": user_id}, {"_id": 0})
+    
+    if subscription and subscription.get("stripe_customer_id"):
+        return subscription["stripe_customer_id"]
+    
+    # Create new Stripe customer
+    try:
+        customer = stripe.Customer.create(
+            metadata={"user_id": user_id},
+            email=email or f"{user_id}@finwise.app",
+        )
+        
+        # Save customer ID to database
+        if subscription:
+            await db.subscriptions.update_one(
+                {"user_id": user_id},
+                {"$set": {"stripe_customer_id": customer.id, "updated_at": datetime.now(timezone.utc).isoformat()}}
+            )
+        else:
+            # Create subscription record with customer ID
+            new_sub = {
+                "id": str(uuid.uuid4()),
+                "user_id": user_id,
+                "plan_id": "free",
+                "status": "expired",
+                "stripe_customer_id": customer.id,
+                "is_trial_used": False,
+                "created_at": datetime.now(timezone.utc).isoformat(),
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            }
+            await db.subscriptions.insert_one(new_sub)
+        
+        return customer.id
+    except stripe.error.StripeError as e:
+        logger.error(f"Stripe customer creation error: {e}")
+        raise HTTPException(status_code=500, detail=f"Gabim në krijimin e klientit Stripe: {str(e)}")
+
+
+async def get_or_create_stripe_price(plan_id: str, billing_cycle: str) -> str:
+    """Get or create Stripe price for a plan"""
+    
+    price_key = f"{plan_id}_{billing_cycle}"
+    
+    # Check if we have a stored price ID
+    if STRIPE_PRICES.get(price_key):
+        return STRIPE_PRICES[price_key]
+    
+    plan = PLAN_CONFIG.get(plan_id)
+    if not plan:
+        raise HTTPException(status_code=400, detail=f"Plani i panjohur: {plan_id}")
+    
+    try:
+        # First, get or create product
+        products = stripe.Product.list(limit=100)
+        product = None
+        
+        for p in products.data:
+            if p.metadata.get("plan_id") == plan_id:
+                product = p
+                break
+        
+        if not product:
+            product = stripe.Product.create(
+                name=f"FinWise {plan['name']}",
+                description=plan['description'],
+                metadata={"plan_id": plan_id},
+            )
+            logger.info(f"Created Stripe product: {product.id} for plan {plan_id}")
+        
+        # Check for existing price
+        prices = stripe.Price.list(product=product.id, active=True, limit=100)
+        
+        is_yearly = billing_cycle == "yearly"
+        target_amount = plan['yearly_price'] if is_yearly else plan['monthly_price']
+        target_interval = "year" if is_yearly else "month"
+        
+        for price in prices.data:
+            if (price.unit_amount == target_amount and 
+                price.recurring and 
+                price.recurring.interval == target_interval):
+                logger.info(f"Found existing price: {price.id}")
+                return price.id
+        
+        # Create new price
+        price = stripe.Price.create(
+            product=product.id,
+            unit_amount=target_amount,
+            currency="eur",
+            recurring={"interval": target_interval},
+            metadata={
+                "plan_id": plan_id,
+                "billing_cycle": billing_cycle,
+            },
+        )
+        
+        logger.info(f"Created Stripe price: {price.id} for {plan_id} {billing_cycle}")
+        return price.id
+        
+    except stripe.error.StripeError as e:
+        logger.error(f"Stripe price error: {e}")
+        raise HTTPException(status_code=500, detail=f"Gabim Stripe: {str(e)}")
+
+
+@api_router.post("/stripe/create-checkout-session", response_model=CheckoutResponse)
+async def create_checkout_session(request: CreateCheckoutRequest):
+    """Create a Stripe Checkout session for subscription"""
+    
+    if not stripe.api_key or stripe.api_key.startswith("sk_test_YOUR"):
+        raise HTTPException(
+            status_code=500, 
+            detail="Stripe API key nuk është konfiguruar. Ju lutem shtoni STRIPE_SECRET_KEY në .env file."
+        )
+    
+    plan_id = request.plan_id.lower()
+    if plan_id not in PLAN_CONFIG:
+        raise HTTPException(status_code=400, detail=f"Plani i panjohur: {plan_id}")
+    
+    try:
+        # Get or create Stripe customer
+        customer_id = await get_or_create_stripe_customer(request.user_id)
+        
+        # Get or create price
+        price_id = await get_or_create_stripe_price(plan_id, request.billing_cycle)
+        
+        # Create checkout session
+        checkout_session = stripe.checkout.Session.create(
+            customer=customer_id,
+            payment_method_types=["card"],
+            line_items=[{
+                "price": price_id,
+                "quantity": 1,
+            }],
+            mode="subscription",
+            success_url=f"{FRONTEND_URL}/checkout/success?session_id={{CHECKOUT_SESSION_ID}}",
+            cancel_url=f"{FRONTEND_URL}/checkout/cancel",
+            metadata={
+                "user_id": request.user_id,
+                "plan_id": plan_id,
+                "billing_cycle": request.billing_cycle,
+            },
+            subscription_data={
+                "metadata": {
+                    "user_id": request.user_id,
+                    "plan_id": plan_id,
+                },
+            },
+            locale="sq",  # Albanian locale if supported, otherwise defaults
+            allow_promotion_codes=True,
+        )
+        
+        logger.info(f"Created checkout session: {checkout_session.id} for user {request.user_id}")
+        
+        return CheckoutResponse(
+            checkout_url=checkout_session.url,
+            session_id=checkout_session.id,
+        )
+        
+    except stripe.error.StripeError as e:
+        logger.error(f"Stripe checkout error: {e}")
+        raise HTTPException(status_code=500, detail=f"Gabim në krijimin e sesionit të pagesës: {str(e)}")
+
+
+@api_router.post("/stripe/webhook")
+async def stripe_webhook(request: Request):
+    """Handle Stripe webhook events"""
+    
+    payload = await request.body()
+    sig_header = request.headers.get("stripe-signature")
+    
+    try:
+        if STRIPE_WEBHOOK_SECRET and not STRIPE_WEBHOOK_SECRET.startswith("whsec_YOUR"):
+            event = stripe.Webhook.construct_event(
+                payload, sig_header, STRIPE_WEBHOOK_SECRET
+            )
+        else:
+            # For testing without webhook secret
+            import json
+            event = json.loads(payload)
+            logger.warning("Webhook secret not configured - processing without signature verification")
+            
+    except ValueError as e:
+        logger.error(f"Invalid payload: {e}")
+        raise HTTPException(status_code=400, detail="Invalid payload")
+    except stripe.error.SignatureVerificationError as e:
+        logger.error(f"Invalid signature: {e}")
+        raise HTTPException(status_code=400, detail="Invalid signature")
+    
+    event_type = event.get("type") if isinstance(event, dict) else event.type
+    data = event.get("data", {}).get("object", {}) if isinstance(event, dict) else event.data.object
+    
+    logger.info(f"Received Stripe webhook: {event_type}")
+    
+    # Handle checkout.session.completed
+    if event_type == "checkout.session.completed":
+        await handle_checkout_completed(data)
+    
+    # Handle subscription updates
+    elif event_type == "customer.subscription.updated":
+        await handle_subscription_updated(data)
+    
+    # Handle subscription deleted/cancelled
+    elif event_type == "customer.subscription.deleted":
+        await handle_subscription_deleted(data)
+    
+    # Handle invoice paid (recurring payments)
+    elif event_type == "invoice.paid":
+        await handle_invoice_paid(data)
+    
+    # Handle payment failed
+    elif event_type == "invoice.payment_failed":
+        await handle_payment_failed(data)
+    
+    return {"status": "success"}
+
+
+async def handle_checkout_completed(session):
+    """Handle successful checkout completion"""
+    
+    metadata = session.get("metadata", {})
+    user_id = metadata.get("user_id")
+    plan_id = metadata.get("plan_id")
+    billing_cycle = metadata.get("billing_cycle", "monthly")
+    
+    if not user_id or not plan_id:
+        logger.error(f"Missing metadata in checkout session: {session.get('id')}")
+        return
+    
+    now = datetime.now(timezone.utc)
+    
+    # Calculate subscription end date
+    if billing_cycle == "yearly":
+        subscription_end = now + timedelta(days=365)
+    else:
+        subscription_end = now + timedelta(days=30)
+    
+    update_data = {
+        "plan_id": plan_id,
+        "status": SubscriptionStatus.ACTIVE,
+        "subscription_start_date": now.isoformat(),
+        "subscription_end_date": subscription_end.isoformat(),
+        "stripe_subscription_id": session.get("subscription"),
+        "is_trial_used": True,
+        "updated_at": now.isoformat(),
+    }
+    
+    result = await db.subscriptions.update_one(
+        {"user_id": user_id},
+        {"$set": update_data}
+    )
+    
+    if result.modified_count > 0:
+        logger.info(f"Activated subscription for user {user_id}: plan={plan_id}")
+    else:
+        logger.warning(f"Could not update subscription for user {user_id}")
+
+
+async def handle_subscription_updated(subscription):
+    """Handle subscription updates"""
+    
+    metadata = subscription.get("metadata", {})
+    user_id = metadata.get("user_id")
+    
+    if not user_id:
+        # Try to find user by stripe subscription ID
+        sub = await db.subscriptions.find_one(
+            {"stripe_subscription_id": subscription.get("id")}, 
+            {"_id": 0}
+        )
+        if sub:
+            user_id = sub.get("user_id")
+    
+    if not user_id:
+        logger.warning(f"Could not find user for subscription: {subscription.get('id')}")
+        return
+    
+    status = subscription.get("status")
+    now = datetime.now(timezone.utc)
+    
+    # Map Stripe status to our status
+    if status == "active":
+        db_status = SubscriptionStatus.ACTIVE
+    elif status in ["canceled", "unpaid"]:
+        db_status = SubscriptionStatus.CANCELLED
+    else:
+        db_status = SubscriptionStatus.EXPIRED
+    
+    await db.subscriptions.update_one(
+        {"user_id": user_id},
+        {"$set": {
+            "status": db_status,
+            "updated_at": now.isoformat(),
+        }}
+    )
+    
+    logger.info(f"Updated subscription status for user {user_id}: {db_status}")
+
+
+async def handle_subscription_deleted(subscription):
+    """Handle subscription cancellation"""
+    
+    metadata = subscription.get("metadata", {})
+    user_id = metadata.get("user_id")
+    
+    if not user_id:
+        sub = await db.subscriptions.find_one(
+            {"stripe_subscription_id": subscription.get("id")}, 
+            {"_id": 0}
+        )
+        if sub:
+            user_id = sub.get("user_id")
+    
+    if user_id:
+        now = datetime.now(timezone.utc)
+        await db.subscriptions.update_one(
+            {"user_id": user_id},
+            {"$set": {
+                "status": SubscriptionStatus.CANCELLED,
+                "stripe_subscription_id": None,
+                "updated_at": now.isoformat(),
+            }}
+        )
+        logger.info(f"Cancelled subscription for user {user_id}")
+
+
+async def handle_invoice_paid(invoice):
+    """Handle successful recurring payment"""
+    
+    subscription_id = invoice.get("subscription")
+    if not subscription_id:
+        return
+    
+    sub = await db.subscriptions.find_one(
+        {"stripe_subscription_id": subscription_id}, 
+        {"_id": 0}
+    )
+    
+    if sub:
+        now = datetime.now(timezone.utc)
+        # Extend subscription by billing period
+        billing_reason = invoice.get("billing_reason")
+        
+        if billing_reason == "subscription_cycle":
+            # This is a recurring payment, extend the subscription
+            lines = invoice.get("lines", {}).get("data", [])
+            if lines:
+                period_end = lines[0].get("period", {}).get("end")
+                if period_end:
+                    subscription_end = datetime.fromtimestamp(period_end, tz=timezone.utc)
+                    await db.subscriptions.update_one(
+                        {"user_id": sub["user_id"]},
+                        {"$set": {
+                            "subscription_end_date": subscription_end.isoformat(),
+                            "status": SubscriptionStatus.ACTIVE,
+                            "updated_at": now.isoformat(),
+                        }}
+                    )
+                    logger.info(f"Extended subscription for user {sub['user_id']} until {subscription_end}")
+
+
+async def handle_payment_failed(invoice):
+    """Handle failed payment"""
+    
+    subscription_id = invoice.get("subscription")
+    if not subscription_id:
+        return
+    
+    sub = await db.subscriptions.find_one(
+        {"stripe_subscription_id": subscription_id}, 
+        {"_id": 0}
+    )
+    
+    if sub:
+        logger.warning(f"Payment failed for user {sub['user_id']}")
+        # You might want to send an email notification here
+
+
+@api_router.get("/stripe/session/{session_id}")
+async def get_checkout_session(session_id: str):
+    """Get checkout session details"""
+    
+    if not stripe.api_key or stripe.api_key.startswith("sk_test_YOUR"):
+        raise HTTPException(
+            status_code=500, 
+            detail="Stripe API key nuk është konfiguruar."
+        )
+    
+    try:
+        session = stripe.checkout.Session.retrieve(session_id)
+        
+        return {
+            "status": session.status,
+            "payment_status": session.payment_status,
+            "customer_email": session.customer_details.email if session.customer_details else None,
+            "plan_id": session.metadata.get("plan_id"),
+            "billing_cycle": session.metadata.get("billing_cycle"),
+        }
+    except stripe.error.StripeError as e:
+        logger.error(f"Error retrieving session: {e}")
+        raise HTTPException(status_code=404, detail="Sesioni nuk u gjet")
+
+
+@api_router.get("/stripe/config")
+async def get_stripe_config():
+    """Get Stripe publishable key for frontend"""
+    
+    publishable_key = os.environ.get('STRIPE_PUBLISHABLE_KEY', '')
+    
+    if not publishable_key or publishable_key.startswith("pk_test_YOUR"):
+        return {
+            "publishable_key": None,
+            "configured": False,
+            "message": "Stripe nuk është konfiguruar. Shtoni STRIPE_PUBLISHABLE_KEY në .env file."
+        }
+    
+    return {
+        "publishable_key": publishable_key,
+        "configured": True,
+    }
+
+
 # Include the router in the main app
 app.include_router(api_router)
 
