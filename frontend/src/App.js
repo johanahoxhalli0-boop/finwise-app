@@ -31,6 +31,8 @@ function App() {
   });
   const [selectedFile, setSelectedFile] = useState(null);
   const [isOcrProcessing, setIsOcrProcessing] = useState(false);
+  const [vatError, setVatError] = useState("");
+  const [duplicateWarning, setDuplicateWarning] = useState("");
 
   // Fetch stats and invoices
   const fetchData = async () => {
