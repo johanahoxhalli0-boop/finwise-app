@@ -89,7 +89,12 @@ const CheckoutPage = () => {
   
   const [isYearly, setIsYearly] = useState(initialBilling === 'yearly');
   const [isProcessing, setIsProcessing] = useState(false);
-  const { currentPlan, isTrialActive, daysRemaining } = useTrialContext();
+  const [stripeConfigured, setStripeConfigured] = useState(null);
+  const [error, setError] = useState(null);
+  const { currentPlan, isTrialActive, daysRemaining, trialStatus } = useTrialContext();
+
+  // Demo user ID - in real app this would come from authentication
+  const userId = 'demo-user-123';
 
   const plan = planDetails[planId] || planDetails.fillestar;
   const Icon = plan.icon;
@@ -99,14 +104,46 @@ const CheckoutPage = () => {
   const savings = isYearly ? (plan.monthlyPrice * 12) - plan.yearlyPrice : 0;
   const billingPeriod = isYearly ? 'vit' : 'muaj';
 
-  const handleCheckout = () => {
+  // Check if Stripe is configured on mount
+  useEffect(() => {
+    const checkStripeConfig = async () => {
+      try {
+        const response = await axios.get(`${API}/stripe/config`);
+        setStripeConfigured(response.data.configured);
+      } catch (err) {
+        console.error('Error checking Stripe config:', err);
+        setStripeConfigured(false);
+      }
+    };
+    checkStripeConfig();
+  }, []);
+
+  const handleCheckout = async () => {
     setIsProcessing(true);
-    // Simulate processing
-    setTimeout(() => {
+    setError(null);
+
+    try {
+      // Create Stripe checkout session
+      const response = await axios.post(`${API}/stripe/create-checkout-session`, {
+        user_id: userId,
+        plan_id: planId,
+        billing_cycle: isYearly ? 'yearly' : 'monthly',
+      });
+
+      // Redirect to Stripe Checkout
+      if (response.data.checkout_url) {
+        window.location.href = response.data.checkout_url;
+      } else {
+        throw new Error('Nuk u mor URL-ja e pagesës');
+      }
+    } catch (err) {
+      console.error('Checkout error:', err);
+      setError(
+        err.response?.data?.detail || 
+        'Gabim në krijimin e sesionit të pagesës. Ju lutem provoni përsëri.'
+      );
       setIsProcessing(false);
-      // In real app, this would redirect to payment processor
-      alert('Duke ju ridrejtuar te procesori i pagesës... (Demo)');
-    }, 1500);
+    }
   };
 
   const handleCancel = () => {
