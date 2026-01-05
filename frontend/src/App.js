@@ -1026,6 +1026,91 @@ function App() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Pro Checkout Modal */}
+      <Dialog open={showCheckoutModal} onOpenChange={setShowCheckoutModal}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle className="text-2xl">Kaloni në Planin Pro</DialogTitle>
+            <DialogDescription>
+              Zgjedhni planin Pro dhe filloni të kurseni kohë çdo muaj
+            </DialogDescription>
+          </DialogHeader>
+
+          {/* Plan Summary Card */}
+          <div className="border-2 border-blue-600 rounded-lg p-6 bg-blue-50">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h3 className="text-lg font-bold text-blue-900">Plan: Pro</h3>
+                <div className="flex items-baseline gap-2 mt-1">
+                  <span className="text-3xl font-bold text-blue-600">49 €</span>
+                  <span className="text-gray-600">/ muaj</span>
+                </div>
+              </div>
+              <div className="bg-blue-600 text-white px-3 py-1 rounded-full text-sm font-semibold">
+                Më i Popullarizuar
+              </div>
+            </div>
+
+            {/* Included Features */}
+            <div className="space-y-3 mt-6">
+              <h4 className="font-semibold text-gray-900 text-sm uppercase tracking-wide">
+                Përfshihet në plan:
+              </h4>
+              <ul className="space-y-2.5">
+                <li className="flex items-start gap-2 text-sm text-gray-700">
+                  <CheckCircle className="h-5 w-5 text-blue-600 mt-0.5 flex-shrink-0" />
+                  <span>Excel dërgohet automatikisht te kontabilisti</span>
+                </li>
+                <li className="flex items-start gap-2 text-sm text-gray-700">
+                  <CheckCircle className="h-5 w-5 text-blue-600 mt-0.5 flex-shrink-0" />
+                  <span>Vetëm faturat e aprovuara</span>
+                </li>
+                <li className="flex items-start gap-2 text-sm text-gray-700">
+                  <CheckCircle className="h-5 w-5 text-blue-600 mt-0.5 flex-shrink-0" />
+                  <span>Dërgim automatik çdo muaj</span>
+                </li>
+                <li className="flex items-start gap-2 text-sm text-gray-700">
+                  <CheckCircle className="h-5 w-5 text-blue-600 mt-0.5 flex-shrink-0" />
+                  <span>Histori pa limit</span>
+                </li>
+                <li className="flex items-start gap-2 text-sm text-gray-700">
+                  <CheckCircle className="h-5 w-5 text-blue-600 mt-0.5 flex-shrink-0" />
+                  <span>Support prioritar</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          {/* Reassurance Text */}
+          <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
+            <p className="text-sm text-gray-700 text-center">
+              <strong>Pa kontrata.</strong> Mund ta anuloni kur të doni.
+            </p>
+          </div>
+
+          <DialogFooter className="flex-col sm:flex-row gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setShowCheckoutModal(false)}
+              className="w-full sm:w-auto"
+            >
+              Anulo
+            </Button>
+            <Button
+              onClick={() => {
+                // In production, this would initiate payment flow
+                toast.success("Pagesa do të aktivizohet së shpejti. Faleminderit për interesin!");
+                setShowCheckoutModal(false);
+              }}
+              className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white"
+            >
+              Vazhdo me Pagesë
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
