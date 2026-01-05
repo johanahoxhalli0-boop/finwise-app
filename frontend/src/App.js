@@ -30,6 +30,7 @@ function App() {
     category: "",
   });
   const [selectedFile, setSelectedFile] = useState(null);
+  const [isOcrProcessing, setIsOcrProcessing] = useState(false);
 
   // Fetch stats and invoices
   const fetchData = async () => {
