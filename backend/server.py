@@ -140,12 +140,21 @@ def calculate_trial_status(subscription: dict) -> dict:
     status = subscription.get("status", SubscriptionStatus.EXPIRED)
     trial_end_date = subscription.get("trial_end_date")
     
+    # If status is already expired, return expired
+    if status == SubscriptionStatus.EXPIRED or status == "expired":
+        return {
+            "is_trial_active": False,
+            "days_remaining": 0,
+            "has_full_access": False,
+            "status": SubscriptionStatus.EXPIRED
+        }
+    
     # Parse trial_end_date if it's a string
     if trial_end_date and isinstance(trial_end_date, str):
         trial_end_date = datetime.fromisoformat(trial_end_date.replace('Z', '+00:00'))
     
     # Check if trial is still active
-    if status == SubscriptionStatus.TRIAL and trial_end_date:
+    if (status == SubscriptionStatus.TRIAL or status == "trial") and trial_end_date:
         if now < trial_end_date:
             days_remaining = (trial_end_date - now).days
             return {
@@ -163,7 +172,7 @@ def calculate_trial_status(subscription: dict) -> dict:
             }
     
     # Check if subscription is active
-    if status == SubscriptionStatus.ACTIVE:
+    if status == SubscriptionStatus.ACTIVE or status == "active":
         return {
             "is_trial_active": False,
             "days_remaining": 0,
@@ -175,7 +184,7 @@ def calculate_trial_status(subscription: dict) -> dict:
         "is_trial_active": False,
         "days_remaining": 0,
         "has_full_access": False,
-        "status": status
+        "status": SubscriptionStatus.EXPIRED
     }
 
 
