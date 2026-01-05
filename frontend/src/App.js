@@ -80,6 +80,20 @@ function App() {
   const handleInputChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
+    
+    // VAT validation
+    if (name === "vatAmount" || name === "totalAmount") {
+      const total = name === "totalAmount" ? parseFloat(value) : parseFloat(formData.totalAmount);
+      const vat = name === "vatAmount" ? parseFloat(value) : parseFloat(formData.vatAmount);
+      
+      if (vat < 0) {
+        setVatError("TVSH nuk mund të jetë negative");
+      } else if (vat > total) {
+        setVatError("TVSH nuk mund të jetë më e madhe se shuma totale");
+      } else {
+        setVatError("");
+      }
+    }
   };
 
   // Handle category select
