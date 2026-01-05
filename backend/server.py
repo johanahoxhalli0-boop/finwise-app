@@ -1,4 +1,5 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, UploadFile, File, HTTPException, Form
+from fastapi.staticfiles import StaticFiles
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -6,9 +7,10 @@ import os
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+from typing import List, Optional
 import uuid
 from datetime import datetime, timezone
+import shutil
 
 
 ROOT_DIR = Path(__file__).parent
@@ -19,52 +21,160 @@ mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
+# Create uploads directory
+UPLOADS_DIR = ROOT_DIR / 'uploads'
+UPLOADS_DIR.mkdir(exist_ok=True)
+
 # Create the main app without a prefix
 app = FastAPI()
+
+# Mount static files for uploads
+app.mount("/uploads", StaticFiles(directory=str(UPLOADS_DIR)), name="uploads")
 
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
 
 # Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
+class Invoice(BaseModel):
+    model_config = ConfigDict(extra="ignore")
     
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    supplierName: str
+    invoiceNumber: Optional[str] = None
+    invoiceDate: str
+    totalAmount: float
+    vatAmount: float
+    category: str
+    status: str = "Në Pritje"  # Default status
+    fileUrl: Optional[str] = None
+    createdAt: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+class InvoiceUpdate(BaseModel):
+    status: str
 
-# Add your routes to the router instead of directly to app
+class InvoiceStats(BaseModel):
+    total: int
+    pending: int  # Në Pritje
+    approved: int  # Aprovuar
+    problematic: int  # Me Probleme
+
+
+# Routes
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"message": "FinWise API"}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
+@api_router.post("/invoices", response_model=Invoice)
+async def create_invoice(
+    supplierName: str = Form(...),
+    invoiceNumber: Optional[str] = Form(None),
+    invoiceDate: str = Form(...),
+    totalAmount: float = Form(...),
+    vatAmount: float = Form(...),
+    category: str = Form(...),
+    file: Optional[UploadFile] = File(None)
+):
+    # Validate file type if provided
+    if file:
+        allowed_extensions = [".jpg", ".jpeg", ".png", ".pdf"]
+        file_ext = os.path.splitext(file.filename)[1].lower()
+        if file_ext not in allowed_extensions:
+            raise HTTPException(status_code=400, detail="Lloji i skedarit nuk lejohet. Vetëm JPG, PNG, PDF.")
+        
+        # Validate file size (10MB max)
+        file_size = 0
+        file_content = await file.read()
+        file_size = len(file_content)
+        if file_size > 10 * 1024 * 1024:  # 10MB
+            raise HTTPException(status_code=400, detail="Skedari është shumë i madh. Maksimumi 10MB.")
+        
+        # Save file
+        file_id = str(uuid.uuid4())
+        file_path = UPLOADS_DIR / f"{file_id}{file_ext}"
+        with open(file_path, "wb") as f:
+            f.write(file_content)
+        
+        file_url = f"/uploads/{file_id}{file_ext}"
+    else:
+        file_url = None
+    
+    # Create invoice
+    invoice = Invoice(
+        supplierName=supplierName,
+        invoiceNumber=invoiceNumber,
+        invoiceDate=invoiceDate,
+        totalAmount=totalAmount,
+        vatAmount=vatAmount,
+        category=category,
+        fileUrl=file_url
+    )
+    
+    # Save to database
+    doc = invoice.model_dump()
+    doc['createdAt'] = doc['createdAt'].isoformat()
+    
+    await db.invoices.insert_one(doc)
+    
+    return invoice
+
+
+@api_router.get("/invoices", response_model=List[Invoice])
+async def get_invoices():
+    invoices = await db.invoices.find({}, {"_id": 0}).to_list(1000)
     
     # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
+    for invoice in invoices:
+        if isinstance(invoice.get('createdAt'), str):
+            invoice['createdAt'] = datetime.fromisoformat(invoice['createdAt'])
     
-    return status_checks
+    # Sort by createdAt descending
+    invoices.sort(key=lambda x: x.get('createdAt', datetime.min), reverse=True)
+    
+    return invoices
+
+
+@api_router.get("/invoices/stats", response_model=InvoiceStats)
+async def get_invoice_stats():
+    all_invoices = await db.invoices.find({}, {"_id": 0, "status": 1}).to_list(10000)
+    
+    total = len(all_invoices)
+    pending = sum(1 for inv in all_invoices if inv.get('status') == 'Në Pritje')
+    approved = sum(1 for inv in all_invoices if inv.get('status') == 'Aprovuar')
+    problematic = sum(1 for inv in all_invoices if inv.get('status') == 'Me Probleme')
+    
+    return InvoiceStats(
+        total=total,
+        pending=pending,
+        approved=approved,
+        problematic=problematic
+    )
+
+
+@api_router.patch("/invoices/{invoice_id}", response_model=Invoice)
+async def update_invoice_status(invoice_id: str, update: InvoiceUpdate):
+    # Validate status
+    valid_statuses = ["Në Pritje", "Aprovuar", "Me Probleme"]
+    if update.status not in valid_statuses:
+        raise HTTPException(status_code=400, detail="Statusi nuk është valid.")
+    
+    # Update invoice
+    result = await db.invoices.update_one(
+        {"id": invoice_id},
+        {"$set": {"status": update.status}}
+    )
+    
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Fatura nuk u gjet.")
+    
+    # Get updated invoice
+    invoice = await db.invoices.find_one({"id": invoice_id}, {"_id": 0})
+    if invoice and isinstance(invoice.get('createdAt'), str):
+        invoice['createdAt'] = datetime.fromisoformat(invoice['createdAt'])
+    
+    return invoice
+
 
 # Include the router in the main app
 app.include_router(api_router)
