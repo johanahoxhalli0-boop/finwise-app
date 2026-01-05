@@ -717,6 +717,8 @@ const Home = () => (
 // Import Dashboard lazily
 const DashboardPage = React.lazy(() => import('@/pages/DashboardPage'));
 const CheckoutPage = React.lazy(() => import('@/pages/CheckoutPage'));
+const CheckoutSuccessPage = React.lazy(() => import('@/pages/CheckoutSuccessPage'));
+const CheckoutCancelPage = React.lazy(() => import('@/pages/CheckoutCancelPage'));
 
 function App() {
   return (
@@ -729,6 +731,8 @@ function App() {
               <Route path="/pricing" element={<PricingPage />} />
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/checkout" element={<CheckoutPage />} />
+              <Route path="/checkout/success" element={<CheckoutSuccessPage />} />
+              <Route path="/checkout/cancel" element={<CheckoutCancelPage />} />
             </Routes>
           </React.Suspense>
         </TrialProvider>
