@@ -63,7 +63,7 @@ function App() {
   };
 
   // Handle file selection
-  const handleFileChange = (e) => {
+  const handleFileChange = async (e) => {
     const file = e.target.files[0];
     if (file) {
       // Validate file type
@@ -78,6 +78,50 @@ function App() {
         return;
       }
       setSelectedFile(file);
+      
+      // Run OCR to extract data
+      await processOCR(file);
+    }
+  };
+
+  // Process OCR on file
+  const processOCR = async (file) => {
+    setIsOcrProcessing(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const response = await axios.post(`${API}/ocr`, formData, {
+        headers: {
+          "Content-Type": "multipart/form-data",
+        },
+      });
+
+      if (response.data.success) {
+        // Auto-fill extracted data
+        setFormData((prev) => ({
+          ...prev,
+          supplierName: response.data.supplierName || prev.supplierName,
+          invoiceNumber: response.data.invoiceNumber || prev.invoiceNumber,
+          invoiceDate: response.data.invoiceDate || prev.invoiceDate,
+          totalAmount: response.data.totalAmount ? String(response.data.totalAmount) : prev.totalAmount,
+          vatAmount: response.data.vatAmount ? String(response.data.vatAmount) : prev.vatAmount,
+        }));
+        
+        // Show success message if at least some data was extracted
+        if (response.data.supplierName || response.data.invoiceNumber || response.data.totalAmount) {
+          toast.success("Të dhënat u ekstraktuan automatikisht");
+        }
+      } else {
+        // OCR failed, but allow manual entry
+        toast.info("Plotësoni fushat manualisht");
+      }
+    } catch (error) {
+      console.error("OCR error:", error);
+      // Don't show error toast, just allow manual entry
+      toast.info("Plotësoni fushat manualisht");
+    } finally {
+      setIsOcrProcessing(false);
     }
   };
 
