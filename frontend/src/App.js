@@ -60,6 +60,8 @@ const pricingPlans = [
     popular: true,
     color: "from-emerald-500 to-emerald-600",
     trialDays: TRIAL_DAYS,
+    freeEligible: true,  // Can be FREE with >=10 active businesses
+    freeThreshold: ACCOUNTANT_FREE_THRESHOLD,
     features: [
       { name: "Fatura të pakufizuara skanim OCR", included: true },
       { name: "Eksport Excel profesional", included: true },
@@ -73,7 +75,7 @@ const pricingPlans = [
     ],
     cta: "Fillo Provën Falas",
     ctaActive: "Plani Aktual",
-    trial: "14 ditë provë falas"
+    trial: `${TRIAL_DAYS} ditë provë falas`
   },
   {
     id: "enterprise",
