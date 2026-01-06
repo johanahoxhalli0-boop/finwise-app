@@ -476,6 +476,16 @@ const DashboardPage = () => {
         onClose={() => setShowExpiredModal(false)}
       />
       
+      {/* Send Excel Confirmation Modal */}
+      <SendExcelModal
+        isOpen={showSendExcelModal}
+        onClose={() => setShowSendExcelModal(false)}
+        onConfirm={handleConfirmSendExcel}
+        loading={exportLoading}
+        invoices={demoInvoices}
+        businessName="Demo Biznes SH.P.K"
+      />
+      
       {/* Toast notifications */}
       <Toaster />
     </div>
