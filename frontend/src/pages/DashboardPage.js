@@ -187,8 +187,10 @@ const DashboardPage = () => {
   };
 
   // Handle "Shkarko Excel" button click - opens preview modal first
-  const handleDownloadExcel = () => {
+  const handleDownloadExcel = async () => {
     if (checkAccess(FEATURES.DOWNLOAD_EXCEL)) {
+      // Refresh preview data before showing modal
+      await fetchExcelPreview();
       setShowDownloadModal(true);
     }
   };
