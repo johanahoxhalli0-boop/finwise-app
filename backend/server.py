@@ -2057,8 +2057,8 @@ class FlagNotificationRequest(BaseModel):
 
 
 @api_router.get("/invoices")
-async def get_invoices(user_id: str):
-    """Get all invoices for user's business. Both roles can view."""
+async def get_invoices(user_id: str, status_filter: Optional[str] = None):
+    """Get all invoices for user's business. Both roles can view. Optional status filter."""
     await ensure_demo_data()
     user = await get_user_with_role(user_id)
     
@@ -2070,15 +2070,36 @@ async def get_invoices(user_id: str):
     
     invoices = await get_invoices_from_db(business_id)
     
+    # Apply status filter if provided
+    if status_filter:
+        if status_filter == "problematike":
+            invoices = [inv for inv in invoices if inv.get("status") == InvoiceStatus.ME_PROBLEME]
+        elif status_filter == "aprovuara":
+            invoices = [inv for inv in invoices if inv.get("status") == InvoiceStatus.APROVUAR]
+        elif status_filter == "ne_pritje":
+            invoices = [inv for inv in invoices if inv.get("status") == InvoiceStatus.NE_PRITJE]
+    
     # Format amounts for display
     for inv in invoices:
         inv["amount_display"] = f"{inv.get('amount', 0):.2f}€"
         inv["tvsh_display"] = f"{inv.get('tvsh', 0):.2f}€"
     
+    # Calculate stats for all invoices (not filtered)
+    all_invoices = await get_invoices_from_db(business_id)
+    stats = {
+        "total": len(all_invoices),
+        "approved": len([i for i in all_invoices if i.get("status") == InvoiceStatus.APROVUAR]),
+        "pending": len([i for i in all_invoices if i.get("status") == InvoiceStatus.NE_PRITJE]),
+        "problems": len([i for i in all_invoices if i.get("status") == InvoiceStatus.ME_PROBLEME]),
+        "total_amount": sum(i.get("amount", 0) for i in all_invoices),
+        "total_tvsh": sum(i.get("tvsh", 0) for i in all_invoices),
+    }
+    
     return {
         "invoices": invoices,
         "count": len(invoices),
         "user_role": user.get("role"),
+        "stats": stats,
     }
 
 
