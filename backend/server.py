@@ -85,6 +85,67 @@ class ExportJobStatus(str, Enum):
 
 class NotificationType(str, Enum):
     EXPORT_READY = "EXPORT_READY"
+    INVOICE_FLAG = "INVOICE_FLAG"
+    INVOICE_CORRECTION = "INVOICE_CORRECTION"
+
+# ============================================
+# User Role System
+# ============================================
+
+class UserRole(str, Enum):
+    BUSINESS = "business"
+    ACCOUNTANT = "accountant"
+
+class InvoiceStatus(str, Enum):
+    APROVUAR = "Aprovuar"
+    NE_PRITJE = "Në Pritje"
+    ME_PROBLEME = "Me Probleme"
+
+# User Model with Role
+class User(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    email: str
+    name: str
+    role: UserRole = UserRole.BUSINESS
+    business_id: Optional[str] = None  # For business users
+    linked_business_ids: List[str] = []  # For accountants - businesses they manage
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+# Invoice Model (stored in MongoDB)
+class Invoice(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    business_id: str
+    date: str
+    furnitori: str
+    pershkrimi: str
+    amount: float
+    tvsh: float
+    status: InvoiceStatus = InvoiceStatus.NE_PRITJE
+    issue_hint: str = ""
+    problem_comment: Optional[str] = None  # Comment when flagged "Me Probleme"
+    flagged_by: Optional[str] = None  # User ID who flagged
+    approved_by: Optional[str] = None  # User ID who approved
+    approved_at: Optional[datetime] = None
+    created_by: str
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+# Audit Log Model
+class AuditLog(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    invoice_id: str
+    user_id: str
+    user_role: UserRole
+    action: str  # "create", "update", "approve", "flag", "resolve"
+    fields_changed: dict = {}  # {field: {old: x, new: y}}
+    comment: Optional[str] = None
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class ExportJob(BaseModel):
     model_config = ConfigDict(extra="ignore")
