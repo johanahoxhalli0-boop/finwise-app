@@ -1323,6 +1323,309 @@ async def sync_subscription_from_stripe(user_id: str):
         raise HTTPException(status_code=500, detail=f"Stripe error: {str(e)}")
 
 
+# ============================================
+# Export Jobs & Notifications Endpoints
+# ============================================
+
+# Directory for storing Excel exports
+EXPORTS_DIR = Path("/app/exports")
+EXPORTS_DIR.mkdir(exist_ok=True)
+
+async def ensure_demo_data():
+    """Ensure demo business and accountant exist"""
+    # Check if demo business exists
+    demo_business = await db.businesses.find_one({"id": "demo-business-001"}, {"_id": 0})
+    if not demo_business:
+        demo_business = {
+            "id": "demo-business-001",
+            "name": "Demo Biznes SH.P.K",
+            "owner_user_id": "demo-user-123",
+            "accountant_id": "accountant-user-001",
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+        await db.businesses.insert_one(demo_business)
+        logger.info("✅ Created demo business")
+    
+    # Check if demo accountant subscription exists  
+    accountant_sub = await db.subscriptions.find_one({"user_id": "accountant-user-001"}, {"_id": 0})
+    if not accountant_sub:
+        accountant_sub = {
+            "id": str(uuid.uuid4()),
+            "user_id": "accountant-user-001",
+            "plan_id": "kontabilist",
+            "status": "active",
+            "has_full_access": True,
+            "is_trial_used": True,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        }
+        await db.subscriptions.insert_one(accountant_sub)
+        logger.info("✅ Created demo accountant subscription")
+    
+    return demo_business
+
+
+@api_router.post("/exports/excel", response_model=ExportJobResponse)
+async def create_excel_export(request: CreateExportRequest):
+    """Create an Excel export job - only for Biznes/Kontabilist with ACTIVE subscription"""
+    
+    user_id = request.user_id
+    
+    # Check subscription status
+    subscription = await db.subscriptions.find_one({"user_id": user_id}, {"_id": 0})
+    
+    if not subscription:
+        raise HTTPException(status_code=403, detail="Nuk keni subscription aktiv")
+    
+    plan_id = subscription.get("plan_id", "free")
+    status = subscription.get("status", "expired")
+    
+    # Check plan - must be biznes or kontabilist
+    allowed_plans = ["biznes", "kontabilist"]
+    if plan_id not in allowed_plans:
+        raise HTTPException(
+            status_code=403, 
+            detail=f"Eksporti Excel kërkon planin Biznes ose Kontabilist PRO. Plani juaj: {plan_id}"
+        )
+    
+    # Check status - must be active (or trialing/past_due which still have access)
+    active_statuses = ["active", "trialing", "past_due"]
+    if status not in active_statuses:
+        raise HTTPException(
+            status_code=403, 
+            detail=f"Subscription juaj nuk është aktiv. Status: {status}"
+        )
+    
+    # Ensure demo data exists
+    demo_business = await ensure_demo_data()
+    
+    # Get business for this user
+    business = await db.businesses.find_one({"owner_user_id": user_id}, {"_id": 0})
+    if not business:
+        # Create a business for this user
+        business = {
+            "id": str(uuid.uuid4()),
+            "name": f"Biznes i {user_id}",
+            "owner_user_id": user_id,
+            "accountant_id": "accountant-user-001",  # Link to demo accountant
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+        await db.businesses.insert_one(business)
+    
+    now = datetime.now(timezone.utc)
+    
+    # Create export job
+    export_job = ExportJob(
+        business_id=business["id"],
+        requested_by_user_id=user_id,
+        status=ExportJobStatus.PROCESSING,
+        invoice_count=3,  # Demo: 3 invoices
+        created_at=now
+    )
+    
+    doc = export_job.model_dump()
+    doc["created_at"] = doc["created_at"].isoformat()
+    await db.export_jobs.insert_one(doc)
+    
+    logger.info(f"📊 Export job created: {export_job.id} for business {business['id']}")
+    
+    # Simulate Excel generation (in real app, this would be async/background)
+    try:
+        # Create a simple Excel file
+        import openpyxl
+        from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+        
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "Faturat"
+        
+        # Headers
+        headers = ["Nr", "Emri", "Shuma", "Statusi", "Data"]
+        header_fill = PatternFill(start_color="2E7D32", end_color="2E7D32", fill_type="solid")
+        header_font = Font(color="FFFFFF", bold=True)
+        
+        for col, header in enumerate(headers, 1):
+            cell = ws.cell(row=1, column=col, value=header)
+            cell.fill = header_fill
+            cell.font = header_font
+            cell.alignment = Alignment(horizontal="center")
+        
+        # Demo data
+        invoices = [
+            (1, "Fatura #001", "250.00€", "Aprovuar", "2025-01-05"),
+            (2, "Fatura #002", "180.50€", "Në Pritje", "2025-01-04"),
+            (3, "Fatura #003", "420.00€", "Me Probleme", "2025-01-03"),
+        ]
+        
+        for row, invoice in enumerate(invoices, 2):
+            for col, value in enumerate(invoice, 1):
+                ws.cell(row=row, column=col, value=value)
+        
+        # Adjust column widths
+        ws.column_dimensions['A'].width = 8
+        ws.column_dimensions['B'].width = 20
+        ws.column_dimensions['C'].width = 15
+        ws.column_dimensions['D'].width = 15
+        ws.column_dimensions['E'].width = 15
+        
+        # Save file
+        file_name = f"export_{export_job.id}.xlsx"
+        file_path = EXPORTS_DIR / file_name
+        wb.save(file_path)
+        
+        # Update export job as DONE
+        completed_at = datetime.now(timezone.utc)
+        await db.export_jobs.update_one(
+            {"id": export_job.id},
+            {"$set": {
+                "status": ExportJobStatus.DONE,
+                "file_path": str(file_path),
+                "completed_at": completed_at.isoformat(),
+            }}
+        )
+        
+        logger.info(f"✅ Export job completed: {export_job.id}")
+        
+        # Create notification for accountant
+        if business.get("accountant_id"):
+            notification = Notification(
+                to_user_id=business["accountant_id"],
+                business_id=business["id"],
+                business_name=business["name"],
+                type=NotificationType.EXPORT_READY,
+                title="Excel export gati",
+                message=f"Excel export gati për Biznesin {business['name']}",
+                export_job_id=export_job.id,
+                is_read=False,
+                created_at=datetime.now(timezone.utc)
+            )
+            
+            notif_doc = notification.model_dump()
+            notif_doc["created_at"] = notif_doc["created_at"].isoformat()
+            await db.notifications.insert_one(notif_doc)
+            
+            logger.info(f"🔔 Notification created for accountant {business['accountant_id']}")
+        
+        return ExportJobResponse(
+            id=export_job.id,
+            business_id=business["id"],
+            status=ExportJobStatus.DONE,
+            invoice_count=3,
+            file_path=str(file_path),
+            created_at=doc["created_at"],
+            completed_at=completed_at.isoformat()
+        )
+        
+    except Exception as e:
+        logger.error(f"❌ Export job failed: {e}")
+        await db.export_jobs.update_one(
+            {"id": export_job.id},
+            {"$set": {"status": ExportJobStatus.FAILED}}
+        )
+        raise HTTPException(status_code=500, detail=f"Gabim në krijimin e Excel: {str(e)}")
+
+
+@api_router.get("/notifications", response_model=List[NotificationResponse])
+async def get_notifications(user_id: str):
+    """Get notifications for a user (newest first)"""
+    
+    notifications = await db.notifications.find(
+        {"to_user_id": user_id},
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(100)
+    
+    return notifications
+
+
+@api_router.get("/notifications/unread-count")
+async def get_unread_count(user_id: str):
+    """Get unread notification count for a user"""
+    
+    count = await db.notifications.count_documents({
+        "to_user_id": user_id,
+        "is_read": False
+    })
+    
+    return {"unread_count": count}
+
+
+@api_router.post("/notifications/{notification_id}/read")
+async def mark_notification_read(notification_id: str):
+    """Mark a notification as read"""
+    
+    result = await db.notifications.update_one(
+        {"id": notification_id},
+        {"$set": {"is_read": True}}
+    )
+    
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Notification not found")
+    
+    return {"status": "success", "notification_id": notification_id}
+
+
+@api_router.post("/notifications/mark-all-read")
+async def mark_all_notifications_read(user_id: str):
+    """Mark all notifications as read for a user"""
+    
+    result = await db.notifications.update_many(
+        {"to_user_id": user_id, "is_read": False},
+        {"$set": {"is_read": True}}
+    )
+    
+    return {"status": "success", "marked_count": result.modified_count}
+
+
+@api_router.get("/exports/{export_job_id}/download")
+async def download_export(export_job_id: str):
+    """Download the Excel export file"""
+    from fastapi.responses import FileResponse
+    
+    export_job = await db.export_jobs.find_one({"id": export_job_id}, {"_id": 0})
+    
+    if not export_job:
+        raise HTTPException(status_code=404, detail="Export not found")
+    
+    if export_job.get("status") != "DONE":
+        raise HTTPException(status_code=400, detail="Export not ready yet")
+    
+    file_path = export_job.get("file_path")
+    if not file_path or not Path(file_path).exists():
+        raise HTTPException(status_code=404, detail="Export file not found")
+    
+    business = await db.businesses.find_one({"id": export_job.get("business_id")}, {"_id": 0})
+    business_name = business.get("name", "export") if business else "export"
+    
+    # Clean filename
+    safe_name = "".join(c for c in business_name if c.isalnum() or c in (' ', '-', '_')).strip()
+    filename = f"{safe_name}_faturat.xlsx"
+    
+    return FileResponse(
+        path=file_path,
+        filename=filename,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'}
+    )
+
+
+@api_router.get("/businesses/current")
+async def get_current_business(user_id: str):
+    """Get the business for a user"""
+    
+    business = await db.businesses.find_one({"owner_user_id": user_id}, {"_id": 0})
+    
+    if not business:
+        # Return demo business info
+        return {
+            "id": None,
+            "name": None,
+            "accountant_id": None,
+            "message": "No business found for this user"
+        }
+    
+    return business
+
+
 # Include the router in the main app
 app.include_router(api_router)
 
