@@ -48,7 +48,7 @@ const pricingPlans = [
     ],
     cta: "Fillo Provën Falas",
     ctaActive: "Plani Aktual",
-    trial: "14 ditë provë falas"
+    trial: `${TRIAL_DAYS} ditë provë falas`
   },
   {
     id: "accountant",
