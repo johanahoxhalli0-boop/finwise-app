@@ -86,6 +86,7 @@ const DashboardPage = () => {
   const { checkAccess, FeatureModal } = useFeatureAccess();
   const { createExcelExport } = useNotifications();
   const [showExpiredModal, setShowExpiredModal] = useState(false);
+  const [showExpiredBlocker, setShowExpiredBlocker] = useState(false);
   const [showSendExcelModal, setShowSendExcelModal] = useState(false);
   const [showApiModal, setShowApiModal] = useState(false);
   const [showDownloadModal, setShowDownloadModal] = useState(false);
@@ -103,6 +104,9 @@ const DashboardPage = () => {
   const [currentUser, setCurrentUser] = useState(null);
   const [userRole, setUserRole] = useState('business');
   const isAccountant = userRole === 'accountant';
+  
+  // Subscription state for trial expiration
+  const [subscription, setSubscription] = useState(null);
   
   // Invoices from MongoDB
   const [invoices, setInvoices] = useState([]);
