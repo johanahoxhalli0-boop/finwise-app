@@ -379,24 +379,14 @@ const DashboardPage = () => {
                 <CardDescription>Veprime për faturat</CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
-                {/* Fillestar Feature */}
+                {/* Primary action - Dërgo Excel */}
                 <FeatureButton
                   feature={FEATURES.MANUAL_EXCEL_EXPORT}
-                  icon={FileSpreadsheet}
-                  onClick={handleExportExcel}
-                  variant="outline"
-                >
-                  Eksport Excel
-                </FeatureButton>
-
-                {/* Biznes Feature */}
-                <FeatureButton
-                  feature={FEATURES.SEND_EXCEL_TO_ACCOUNTANT}
                   icon={Send}
-                  onClick={handleSendToAccountant}
+                  onClick={handleSendExcel}
                   variant="outline"
                 >
-                  Dërgo te Kontabilisti
+                  Dërgo Excel
                 </FeatureButton>
 
                 {/* Kontabilist Feature */}
