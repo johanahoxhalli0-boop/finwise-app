@@ -1393,8 +1393,127 @@ async def sync_subscription_from_stripe(user_id: str):
 EXPORTS_DIR = Path("/app/exports")
 EXPORTS_DIR.mkdir(exist_ok=True)
 
+
+# ============================================
+# Role-Based Access Control (RBAC) Functions
+# ============================================
+
+async def get_user_with_role(user_id: str) -> dict:
+    """Get user from DB and determine their role"""
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    
+    if not user:
+        # Create user on first access (demo mode)
+        # Determine role based on user_id pattern
+        if "accountant" in user_id.lower():
+            role = UserRole.ACCOUNTANT
+        else:
+            role = UserRole.BUSINESS
+        
+        user = {
+            "id": user_id,
+            "email": f"{user_id}@finwise.app",
+            "name": "Demo User" if role == UserRole.BUSINESS else "Demo Kontabilist",
+            "role": role,
+            "business_id": "demo-business-001" if role == UserRole.BUSINESS else None,
+            "linked_business_ids": ["demo-business-001"] if role == UserRole.ACCOUNTANT else [],
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+        await db.users.insert_one(user)
+        logger.info(f"✅ Created user {user_id} with role {role}")
+    
+    return user
+
+
+async def check_role_permission(user_id: str, required_role: Optional[UserRole] = None, 
+                                 business_id: Optional[str] = None) -> dict:
+    """
+    Check if user has permission to perform an action.
+    Returns user dict with role info.
+    """
+    user = await get_user_with_role(user_id)
+    role = user.get("role", UserRole.BUSINESS)
+    
+    if required_role and role != required_role:
+        raise HTTPException(
+            status_code=403,
+            detail=f"Kjo veprim kërkon rolin '{required_role}'. Roli juaj: '{role}'"
+        )
+    
+    # Check business access
+    if business_id:
+        if role == UserRole.BUSINESS:
+            if user.get("business_id") != business_id:
+                raise HTTPException(status_code=403, detail="Nuk keni akses në këtë biznes")
+        elif role == UserRole.ACCOUNTANT:
+            linked = user.get("linked_business_ids", [])
+            if business_id not in linked:
+                raise HTTPException(status_code=403, detail="Ky biznes nuk është i lidhur me llogarinë tuaj")
+    
+    return user
+
+
+async def can_edit_invoice(user: dict, invoice: dict) -> tuple[bool, str]:
+    """
+    Check if user can edit an invoice.
+    Returns (can_edit, reason)
+    
+    Rules:
+    - Business: can edit ONLY before approval, cannot edit VAT/amount after approval
+    - Accountant: can edit anytime
+    """
+    role = user.get("role", UserRole.BUSINESS)
+    status = invoice.get("status", InvoiceStatus.NE_PRITJE)
+    
+    if role == UserRole.ACCOUNTANT:
+        return True, "Kontabilisti mund të editoj gjithmonë"
+    
+    # Business role
+    if status == InvoiceStatus.APROVUAR:
+        return False, "Fatura është aprovuar - nuk mund të editohet"
+    
+    return True, "OK"
+
+
+async def can_approve_invoice(user: dict) -> tuple[bool, str]:
+    """
+    Check if user can approve invoices.
+    Only accountants can approve.
+    """
+    role = user.get("role", UserRole.BUSINESS)
+    
+    if role == UserRole.ACCOUNTANT:
+        return True, "OK"
+    
+    return False, "Vetëm kontabilisti mund të aprovoj faturat"
+
+
+# ============================================
+# Audit Log Functions
+# ============================================
+
+async def create_audit_log(invoice_id: str, user_id: str, user_role: str, 
+                           action: str, fields_changed: dict = None, comment: str = None):
+    """Create an audit log entry for invoice changes"""
+    audit_entry = {
+        "id": str(uuid.uuid4()),
+        "invoice_id": invoice_id,
+        "user_id": user_id,
+        "user_role": user_role,
+        "action": action,
+        "fields_changed": fields_changed or {},
+        "comment": comment,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+    await db.audit_logs.insert_one(audit_entry)
+    logger.info(f"📝 Audit log: {action} on invoice {invoice_id} by {user_id} ({user_role})")
+    return audit_entry
+
+
 async def ensure_demo_data():
-    """Ensure demo business and accountant exist"""
+    """Ensure demo business, users, and invoices exist in MongoDB"""
+    now = datetime.now(timezone.utc)
+    
     # Check if demo business exists
     demo_business = await db.businesses.find_one({"id": "demo-business-001"}, {"_id": 0})
     if not demo_business:
@@ -1403,10 +1522,40 @@ async def ensure_demo_data():
             "name": "Demo Biznes SH.P.K",
             "owner_user_id": "demo-user-123",
             "accountant_id": "accountant-user-001",
-            "created_at": datetime.now(timezone.utc).isoformat(),
+            "created_at": now.isoformat(),
         }
         await db.businesses.insert_one(demo_business)
         logger.info("✅ Created demo business")
+    
+    # Create demo business user
+    business_user = await db.users.find_one({"id": "demo-user-123"}, {"_id": 0})
+    if not business_user:
+        business_user = {
+            "id": "demo-user-123",
+            "email": "demo@finwise.app",
+            "name": "Demo Biznes User",
+            "role": UserRole.BUSINESS,
+            "business_id": "demo-business-001",
+            "linked_business_ids": [],
+            "created_at": now.isoformat(),
+        }
+        await db.users.insert_one(business_user)
+        logger.info("✅ Created demo business user")
+    
+    # Create demo accountant user
+    accountant_user = await db.users.find_one({"id": "accountant-user-001"}, {"_id": 0})
+    if not accountant_user:
+        accountant_user = {
+            "id": "accountant-user-001",
+            "email": "accountant@finwise.app",
+            "name": "Demo Kontabilist",
+            "role": UserRole.ACCOUNTANT,
+            "business_id": None,
+            "linked_business_ids": ["demo-business-001"],
+            "created_at": now.isoformat(),
+        }
+        await db.users.insert_one(accountant_user)
+        logger.info("✅ Created demo accountant user")
     
     # Check if demo accountant subscription exists  
     accountant_sub = await db.subscriptions.find_one({"user_id": "accountant-user-001"}, {"_id": 0})
@@ -1418,13 +1567,125 @@ async def ensure_demo_data():
             "status": "active",
             "has_full_access": True,
             "is_trial_used": True,
-            "created_at": datetime.now(timezone.utc).isoformat(),
-            "updated_at": datetime.now(timezone.utc).isoformat(),
+            "created_at": now.isoformat(),
+            "updated_at": now.isoformat(),
         }
         await db.subscriptions.insert_one(accountant_sub)
         logger.info("✅ Created demo accountant subscription")
     
+    # Create demo invoices in MongoDB
+    invoice_count = await db.invoices.count_documents({"business_id": "demo-business-001"})
+    if invoice_count == 0:
+        demo_invoices = [
+            {
+                "id": "inv-001",
+                "business_id": "demo-business-001",
+                "date": "2025-01-05",
+                "furnitori": "ABC Shpk",
+                "pershkrimi": "Materiale zyre",
+                "amount": 250.00,
+                "tvsh": 50.00,
+                "status": InvoiceStatus.APROVUAR,
+                "issue_hint": "",
+                "problem_comment": None,
+                "flagged_by": None,
+                "approved_by": "accountant-user-001",
+                "approved_at": now.isoformat(),
+                "created_by": "demo-user-123",
+                "created_at": now.isoformat(),
+                "updated_at": now.isoformat(),
+            },
+            {
+                "id": "inv-002",
+                "business_id": "demo-business-001",
+                "date": "2025-01-04",
+                "furnitori": "XYZ Ltd",
+                "pershkrimi": "Shërbime konsulence",
+                "amount": 180.50,
+                "tvsh": 36.10,
+                "status": InvoiceStatus.NE_PRITJE,
+                "issue_hint": "Pret aprovimin",
+                "problem_comment": None,
+                "flagged_by": None,
+                "approved_by": None,
+                "approved_at": None,
+                "created_by": "demo-user-123",
+                "created_at": now.isoformat(),
+                "updated_at": now.isoformat(),
+            },
+            {
+                "id": "inv-003",
+                "business_id": "demo-business-001",
+                "date": "2025-01-03",
+                "furnitori": "Delta Shpk",
+                "pershkrimi": "Paisje elektronike",
+                "amount": 420.00,
+                "tvsh": 84.00,
+                "status": InvoiceStatus.ME_PROBLEME,
+                "issue_hint": "Kërkon verifikim - NIPT i pasaktë",
+                "problem_comment": "NIPT-i i furnitorit nuk përputhet me regjistrin",
+                "flagged_by": "accountant-user-001",
+                "approved_by": None,
+                "approved_at": None,
+                "created_by": "demo-user-123",
+                "created_at": now.isoformat(),
+                "updated_at": now.isoformat(),
+            },
+            {
+                "id": "inv-004",
+                "business_id": "demo-business-001",
+                "date": "2025-01-02",
+                "furnitori": "Omega Trade",
+                "pershkrimi": "Transport mallrash",
+                "amount": 95.00,
+                "tvsh": 19.00,
+                "status": InvoiceStatus.APROVUAR,
+                "issue_hint": "",
+                "problem_comment": None,
+                "flagged_by": None,
+                "approved_by": "accountant-user-001",
+                "approved_at": now.isoformat(),
+                "created_by": "demo-user-123",
+                "created_at": now.isoformat(),
+                "updated_at": now.isoformat(),
+            },
+            {
+                "id": "inv-005",
+                "business_id": "demo-business-001",
+                "date": "2025-01-01",
+                "furnitori": "Beta Services",
+                "pershkrimi": "Mirëmbajtje software",
+                "amount": 320.00,
+                "tvsh": 64.00,
+                "status": InvoiceStatus.ME_PROBLEME,
+                "issue_hint": "Mungon firma dixhitale",
+                "problem_comment": "Fatura nuk ka firmën dixhitale të nevojshme",
+                "flagged_by": "accountant-user-001",
+                "approved_by": None,
+                "approved_at": None,
+                "created_by": "demo-user-123",
+                "created_at": now.isoformat(),
+                "updated_at": now.isoformat(),
+            },
+        ]
+        await db.invoices.insert_many(demo_invoices)
+        logger.info(f"✅ Created {len(demo_invoices)} demo invoices")
+    
     return demo_business
+
+
+async def get_invoices_from_db(business_id: str, month: int = None, year: int = None):
+    """Get invoices from MongoDB for a business"""
+    query = {"business_id": business_id}
+    
+    # If month/year specified, filter by date
+    if month and year:
+        # Filter invoices for specific month
+        month_str = f"{year}-{month:02d}"
+        query["date"] = {"$regex": f"^{month_str}"}
+    
+    invoices = await db.invoices.find(query, {"_id": 0}).sort("date", -1).to_list(1000)
+    return invoices
 
 
 async def check_biznes_access(user_id: str):
