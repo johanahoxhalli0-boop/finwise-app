@@ -1365,6 +1365,268 @@ async def ensure_demo_data():
     return demo_business
 
 
+async def check_biznes_access(user_id: str):
+    """Check if user has Biznes or higher plan with active subscription"""
+    subscription = await db.subscriptions.find_one({"user_id": user_id}, {"_id": 0})
+    
+    if not subscription:
+        raise HTTPException(status_code=403, detail="Nuk keni subscription aktiv")
+    
+    plan_id = subscription.get("plan_id", "free")
+    status = subscription.get("status", "expired")
+    
+    allowed_plans = ["biznes", "kontabilist"]
+    if plan_id not in allowed_plans:
+        raise HTTPException(
+            status_code=403, 
+            detail=f"Kjo veçori kërkon planin Biznes ose Kontabilist PRO. Plani juaj: {plan_id}"
+        )
+    
+    active_statuses = ["active", "trialing", "past_due"]
+    if status not in active_statuses:
+        raise HTTPException(
+            status_code=403, 
+            detail=f"Subscription juaj nuk është aktiv. Status: {status}"
+        )
+    
+    return subscription
+
+
+async def generate_excel_file(invoices: list, month_name: str, year: int):
+    """Generate Excel file from invoice data"""
+    import openpyxl
+    from openpyxl.styles import Font, PatternFill, Alignment
+    
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = f"Faturat {month_name} {year}"
+    
+    # Headers
+    headers = ["Nr", "Emri", "Shuma", "Statusi", "Data", "TVSH"]
+    header_fill = PatternFill(start_color="2E7D32", end_color="2E7D32", fill_type="solid")
+    header_font = Font(color="FFFFFF", bold=True)
+    
+    for col, header in enumerate(headers, 1):
+        cell = ws.cell(row=1, column=col, value=header)
+        cell.fill = header_fill
+        cell.font = header_font
+        cell.alignment = Alignment(horizontal="center")
+    
+    # Data rows
+    for row, invoice in enumerate(invoices, 2):
+        ws.cell(row=row, column=1, value=row - 1)
+        ws.cell(row=row, column=2, value=invoice.get("name", ""))
+        ws.cell(row=row, column=3, value=invoice.get("amount", ""))
+        ws.cell(row=row, column=4, value=invoice.get("status", ""))
+        ws.cell(row=row, column=5, value=invoice.get("date", ""))
+        # Calculate VAT (20% of amount)
+        amount_str = invoice.get("amount", "0€").replace("€", "").replace(",", ".").strip()
+        try:
+            amount = float(amount_str)
+            vat = amount * 0.2
+            ws.cell(row=row, column=6, value=f"{vat:.2f}€")
+        except:
+            ws.cell(row=row, column=6, value="0.00€")
+    
+    # Adjust column widths
+    ws.column_dimensions['A'].width = 8
+    ws.column_dimensions['B'].width = 20
+    ws.column_dimensions['C'].width = 15
+    ws.column_dimensions['D'].width = 15
+    ws.column_dimensions['E'].width = 15
+    ws.column_dimensions['F'].width = 12
+    
+    return wb
+
+
+# Demo invoice data for current month
+def get_demo_invoices():
+    return [
+        {"id": 1, "name": "Fatura #001", "amount": "250.00€", "status": "Aprovuar", "date": "2025-01-05"},
+        {"id": 2, "name": "Fatura #002", "amount": "180.50€", "status": "Në Pritje", "date": "2025-01-04"},
+        {"id": 3, "name": "Fatura #003", "amount": "420.00€", "status": "Me Probleme", "date": "2025-01-03"},
+    ]
+
+
+@api_router.get("/excel/download")
+async def download_excel(user_id: str):
+    """Download Excel for personal use - no notification to accountant"""
+    from fastapi.responses import FileResponse
+    
+    await check_biznes_access(user_id)
+    
+    # Get current month info
+    now = datetime.now(timezone.utc)
+    month_names = ['Janar', 'Shkurt', 'Mars', 'Prill', 'Maj', 'Qershor',
+                   'Korrik', 'Gusht', 'Shtator', 'Tetor', 'Nëntor', 'Dhjetor']
+    month_name = month_names[now.month - 1]
+    year = now.year
+    
+    # Generate Excel
+    invoices = get_demo_invoices()
+    wb = await generate_excel_file(invoices, month_name, year)
+    
+    # Save to temp file
+    file_name = f"faturat_{month_name.lower()}_{year}.xlsx"
+    file_path = EXPORTS_DIR / file_name
+    wb.save(file_path)
+    
+    logger.info(f"📥 Excel downloaded by user {user_id}")
+    
+    return FileResponse(
+        path=file_path,
+        filename=file_name,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{file_name}"'}
+    )
+
+
+class SendExcelRequest(BaseModel):
+    user_id: str
+
+
+@api_router.post("/excel/send")
+async def send_excel_to_accountant(request: SendExcelRequest):
+    """Send Excel to accountant - creates notification"""
+    
+    user_id = request.user_id
+    await check_biznes_access(user_id)
+    
+    # Ensure demo data exists
+    await ensure_demo_data()
+    
+    # Get business for this user
+    business = await db.businesses.find_one({"owner_user_id": user_id}, {"_id": 0})
+    if not business:
+        business = {
+            "id": str(uuid.uuid4()),
+            "name": f"Biznes i {user_id}",
+            "owner_user_id": user_id,
+            "accountant_id": "accountant-user-001",
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+        await db.businesses.insert_one(business)
+    
+    if not business.get("accountant_id"):
+        raise HTTPException(status_code=400, detail="Nuk keni kontabilist të lidhur")
+    
+    now = datetime.now(timezone.utc)
+    month_names = ['Janar', 'Shkurt', 'Mars', 'Prill', 'Maj', 'Qershor',
+                   'Korrik', 'Gusht', 'Shtator', 'Tetor', 'Nëntor', 'Dhjetor']
+    month_name = month_names[now.month - 1]
+    year = now.year
+    
+    # Generate Excel
+    invoices = get_demo_invoices()
+    wb = await generate_excel_file(invoices, month_name, year)
+    
+    # Create export job
+    export_job_id = str(uuid.uuid4())
+    file_name = f"export_{export_job_id}.xlsx"
+    file_path = EXPORTS_DIR / file_name
+    wb.save(file_path)
+    
+    # Save export record
+    export_record = {
+        "id": export_job_id,
+        "business_id": business["id"],
+        "requested_by_user_id": user_id,
+        "status": "DONE",
+        "invoice_count": len(invoices),
+        "file_path": str(file_path),
+        "month": month_name,
+        "year": year,
+        "sent_to_accountant": True,
+        "created_at": now.isoformat(),
+        "completed_at": now.isoformat(),
+    }
+    await db.export_jobs.insert_one(export_record)
+    
+    # Create notification for accountant
+    notification = {
+        "id": str(uuid.uuid4()),
+        "to_user_id": business["accountant_id"],
+        "business_id": business["id"],
+        "business_name": business["name"],
+        "type": "EXPORT_READY",
+        "title": f"Excel i {month_name} {year}",
+        "message": f"Biznesi {business['name']} ka dërguar Excel-in e muajit {month_name} {year}. Kliko për ta shkarkuar.",
+        "export_job_id": export_job_id,
+        "is_read": False,
+        "created_at": now.isoformat(),
+    }
+    await db.notifications.insert_one(notification)
+    
+    logger.info(f"📤 Excel sent to accountant {business['accountant_id']} by {user_id}")
+    
+    return {
+        "status": "success",
+        "message": f"Excel-i i {month_name} {year} u dërgua te kontabilisti",
+        "export_job_id": export_job_id,
+    }
+
+
+@api_router.get("/reports/summary")
+async def get_reports_summary(user_id: str, period: str = "current"):
+    """Get reports summary for analytics page"""
+    
+    await check_biznes_access(user_id)
+    
+    now = datetime.now(timezone.utc)
+    month_names = ['Janar', 'Shkurt', 'Mars', 'Prill', 'Maj', 'Qershor',
+                   'Korrik', 'Gusht', 'Shtator', 'Tetor', 'Nëntor', 'Dhjetor']
+    
+    # Demo data - in real app would query invoices from DB
+    invoices = get_demo_invoices()
+    
+    # Calculate totals
+    total_amount = 0
+    total_vat = 0
+    status_counts = {"Aprovuar": 0, "Në Pritje": 0, "Me Probleme": 0}
+    
+    for inv in invoices:
+        amount_str = inv.get("amount", "0€").replace("€", "").replace(",", ".").strip()
+        try:
+            amount = float(amount_str)
+            total_amount += amount
+            total_vat += amount * 0.2
+            status = inv.get("status", "")
+            if status in status_counts:
+                status_counts[status] += 1
+        except:
+            pass
+    
+    # Monthly data for chart (last 6 months)
+    monthly_data = []
+    for i in range(5, -1, -1):
+        month_idx = (now.month - 1 - i) % 12
+        year_offset = (now.month - 1 - i) // 12
+        month_year = now.year + year_offset if year_offset < 0 else now.year
+        
+        # Demo data - random values for visualization
+        import random
+        base_amount = 800 + (i * 50)
+        monthly_data.append({
+            "month": month_names[month_idx],
+            "year": month_year,
+            "total": round(base_amount + random.uniform(-100, 200), 2),
+            "invoices": 3 + random.randint(0, 5),
+        })
+    
+    return {
+        "period": period,
+        "current_month": month_names[now.month - 1],
+        "current_year": now.year,
+        "summary": {
+            "total_amount": round(total_amount, 2),
+            "total_vat": round(total_vat, 2),
+            "invoice_count": len(invoices),
+            "status_breakdown": status_counts,
+        },
+        "monthly_data": monthly_data,
+    }
+
+
 @api_router.post("/exports/excel", response_model=ExportJobResponse)
 async def create_excel_export(request: CreateExportRequest):
     """Create an Excel export job - only for Biznes/Kontabilist with ACTIVE subscription"""
