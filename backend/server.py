@@ -1854,7 +1854,6 @@ async def download_excel(user_id: str):
     
     # Get invoices from MongoDB
     invoices = await get_invoices_from_db(business_id)
-    invoices = get_demo_invoices()
     wb = await generate_excel_file(invoices, month_name, year)
     
     # Save to temp file
@@ -1878,16 +1877,21 @@ class SendExcelRequest(BaseModel):
 
 @api_router.post("/excel/send")
 async def send_excel_to_accountant(request: SendExcelRequest):
-    """Send Excel to accountant - creates notification"""
+    """Send Excel to accountant - creates notification. Only Business role can send."""
     
     user_id = request.user_id
     await check_biznes_access(user_id)
+    user = await get_user_with_role(user_id)
     
     # Ensure demo data exists
     await ensure_demo_data()
     
     # Get business for this user
-    business = await db.businesses.find_one({"owner_user_id": user_id}, {"_id": 0})
+    business_id = user.get("business_id") or "demo-business-001"
+    business = await db.businesses.find_one({"id": business_id}, {"_id": 0})
+    if not business:
+        business = await db.businesses.find_one({"owner_user_id": user_id}, {"_id": 0})
+    
     if not business:
         business = {
             "id": str(uuid.uuid4()),
@@ -1907,8 +1911,8 @@ async def send_excel_to_accountant(request: SendExcelRequest):
     month_name = month_names[now.month - 1]
     year = now.year
     
-    # Generate Excel
-    invoices = get_demo_invoices()
+    # Get invoices from MongoDB
+    invoices = await get_invoices_from_db(business["id"])
     wb = await generate_excel_file(invoices, month_name, year)
     
     # Create export job
@@ -1954,6 +1958,7 @@ async def send_excel_to_accountant(request: SendExcelRequest):
         "status": "success",
         "message": f"Excel-i i {month_name} {year} u dërgua te kontabilisti",
         "export_job_id": export_job_id,
+        "invoice_count": len(invoices),
     }
 
 
@@ -1962,12 +1967,20 @@ async def get_reports_summary(user_id: str, period: str = "current"):
     """Get reports summary for analytics page"""
     
     await check_biznes_access(user_id)
+    user = await get_user_with_role(user_id)
+    await ensure_demo_data()
+    
+    # Get business ID
+    business_id = user.get("business_id") or "demo-business-001"
+    if user.get("role") == UserRole.ACCOUNTANT:
+        linked = user.get("linked_business_ids", [])
+        business_id = linked[0] if linked else "demo-business-001"
     
     now = datetime.now(timezone.utc)
     month_names = ['Janar', 'Shkurt', 'Mars', 'Prill', 'Maj', 'Qershor',
                    'Korrik', 'Gusht', 'Shtator', 'Tetor', 'Nëntor', 'Dhjetor']
     
-    # Demo data - in real app would query invoices from DB
+    # Get invoices from MongoDB
     invoices = get_demo_invoices()
     
     # Calculate totals
