@@ -56,6 +56,7 @@ const pricingPlans = [
     icon: Calculator,
     popular: true,
     color: "from-emerald-500 to-emerald-600",
+    trialDays: TRIAL_DAYS,
     features: [
       { name: "Fatura të pakufizuara skanim OCR", included: true },
       { name: "Eksport Excel profesional", included: true },
@@ -78,6 +79,7 @@ const pricingPlans = [
     monthlyPrice: 99,
     yearlyPrice: 990,
     icon: Crown,
+    trialDays: TRIAL_DAYS,
     popular: false,
     color: "from-violet-500 to-violet-600",
     features: [
