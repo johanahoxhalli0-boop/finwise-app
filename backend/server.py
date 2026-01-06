@@ -1871,6 +1871,74 @@ async def download_excel(user_id: str):
     )
 
 
+@api_router.get("/excel/preview")
+async def get_excel_preview(user_id: str):
+    """Get preview data for Excel export - same data that will be in the Excel file"""
+    await check_biznes_access(user_id)
+    user = await get_user_with_role(user_id)
+    
+    # Ensure demo data exists
+    await ensure_demo_data()
+    
+    # Get business for user
+    business_id = user.get("business_id") or "demo-business-001"
+    if user.get("role") == UserRole.ACCOUNTANT:
+        linked = user.get("linked_business_ids", [])
+        business_id = linked[0] if linked else "demo-business-001"
+    
+    # Get current month info
+    now = datetime.now(timezone.utc)
+    month_names = ['Janar', 'Shkurt', 'Mars', 'Prill', 'Maj', 'Qershor',
+                   'Korrik', 'Gusht', 'Shtator', 'Tetor', 'Nëntor', 'Dhjetor']
+    month_name = month_names[now.month - 1]
+    year = now.year
+    
+    # Get invoices from MongoDB (same query as download)
+    invoices = await get_invoices_from_db(business_id)
+    
+    # Calculate stats
+    total_amount = sum(inv.get("amount", 0) for inv in invoices)
+    total_tvsh = sum(inv.get("tvsh", 0) for inv in invoices)
+    
+    stats = {
+        "total": len(invoices),
+        "approved": len([i for i in invoices if i.get("status") == InvoiceStatus.APROVUAR]),
+        "pending": len([i for i in invoices if i.get("status") == InvoiceStatus.NE_PRITJE]),
+        "problems": len([i for i in invoices if i.get("status") == InvoiceStatus.ME_PROBLEME]),
+        "total_amount": round(total_amount, 2),
+        "total_tvsh": round(total_tvsh, 2),
+    }
+    
+    # Format invoices for preview
+    preview_invoices = []
+    for inv in invoices:
+        preview_invoices.append({
+            "id": inv.get("id"),
+            "date": inv.get("date"),
+            "furnitori": inv.get("furnitori"),
+            "pershkrimi": inv.get("pershkrimi"),
+            "amount": inv.get("amount", 0),
+            "tvsh": inv.get("tvsh", 0),
+            "status": inv.get("status"),
+            "problem_comment": inv.get("problem_comment"),
+        })
+    
+    # Separate problematic invoices
+    problematic = [i for i in preview_invoices if i.get("status") == InvoiceStatus.ME_PROBLEME]
+    
+    return {
+        "period": {
+            "month": month_name,
+            "year": year,
+            "display": f"{month_name} {year}",
+        },
+        "stats": stats,
+        "invoices": preview_invoices,
+        "problematic_invoices": problematic,
+        "user_role": user.get("role"),
+    }
+
+
 class SendExcelRequest(BaseModel):
     user_id: str
 
