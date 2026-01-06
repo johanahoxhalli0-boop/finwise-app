@@ -48,8 +48,8 @@ const DashboardPage = () => {
   const [sendLoading, setSendLoading] = useState(false);
   const [downloadLoading, setDownloadLoading] = useState(false);
 
-  // Demo invoice data - expanded with all fields for accountant
-  const demoInvoices = [
+  // Demo invoice data - expanded with all fields for accountant (now stateful for real-time updates)
+  const [invoices, setInvoices] = useState([
     {
       id: 1,
       date: '2025-01-05',
@@ -100,7 +100,7 @@ const DashboardPage = () => {
       status: 'Me Probleme',
       issue_hint: 'Mungon firma dixhitale',
     },
-  ];
+  ]);
 
   // Open Stripe Customer Portal
   const handleOpenCustomerPortal = async () => {
