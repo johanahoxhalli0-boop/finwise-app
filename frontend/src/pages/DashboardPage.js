@@ -608,6 +608,67 @@ const DashboardPage = () => {
         businessName="Demo Biznes SH.P.K"
       />
       
+      {/* API Access Info Modal */}
+      <Dialog open={showApiModal} onOpenChange={setShowApiModal}>
+        <DialogContent className="sm:max-w-md" data-testid="api-access-modal">
+          <DialogHeader>
+            <div className="mx-auto w-14 h-14 rounded-full bg-gradient-to-br from-violet-100 to-violet-200 flex items-center justify-center mb-3">
+              <Plug className="w-7 h-7 text-violet-600" />
+            </div>
+            <DialogTitle className="text-center text-xl">API Akses (Soon)</DialogTitle>
+            <DialogDescription className="text-center">
+              Integrim teknik për sisteme të jashtme
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="py-4 space-y-4">
+            <div className="bg-violet-50 border border-violet-100 rounded-lg p-4">
+              <p className="text-sm text-violet-900 leading-relaxed">
+                Ky funksion mundëson integrim direkt të FinWise me sisteme të tjera përmes API.
+              </p>
+              <p className="text-sm text-violet-700 mt-3 leading-relaxed">
+                I dedikuar për kompani dhe kontabilistë me nevoja teknike.
+              </p>
+            </div>
+
+            <div className="bg-muted/50 rounded-lg p-4">
+              <h4 className="font-medium text-sm mb-2">Përdorime të mundshme:</h4>
+              <ul className="text-sm text-muted-foreground space-y-1">
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                  Integrim me ERP
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                  Programe kontabiliteti
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                  Sisteme financiare
+                </li>
+              </ul>
+            </div>
+
+            <div className="flex items-center gap-3 p-3 bg-blue-50 rounded-lg border border-blue-100">
+              <Mail className="w-5 h-5 text-blue-600" />
+              <div>
+                <p className="text-sm font-medium text-blue-900">Kontakto support-in për aktivizim</p>
+                <p className="text-xs text-blue-600">support@finwise.al</p>
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button 
+              onClick={() => setShowApiModal(false)}
+              className="w-full bg-violet-600 hover:bg-violet-700"
+            >
+              E kuptova
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      
       {/* Toast notifications */}
       <Toaster />
     </div>
