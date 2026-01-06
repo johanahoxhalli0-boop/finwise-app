@@ -818,10 +818,14 @@ const DashboardPage = () => {
                   <div className="col-span-3 text-center">Status</div>
                 </div>
                 {(excelPreview?.invoices || invoices).map((inv) => (
-                  <div key={inv.id} className="flex items-center justify-between px-3 py-2 border-b last:border-0 text-sm">
-                    <span className="truncate flex-1">{inv.furnitori}</span>
-                    <span className="text-muted-foreground ml-2">{formatAmount(inv.amount)}</span>
-                    <Badge className={`ml-2 text-xs ${getStatusColor(inv.status)}`}>{inv.status}</Badge>
+                  <div key={inv.id} className={`grid grid-cols-12 gap-1 px-3 py-1.5 border-b last:border-0 text-xs ${inv.status === 'Me Probleme' ? 'bg-red-50/50' : ''}`}>
+                    <div className="col-span-2 text-muted-foreground">{inv.date}</div>
+                    <div className="col-span-3 truncate" title={inv.furnitori}>{inv.furnitori?.slice(0,15)}{inv.furnitori?.length > 15 ? '...' : ''}</div>
+                    <div className="col-span-2 text-right font-medium">{formatAmount(inv.amount)}</div>
+                    <div className="col-span-2 text-right text-muted-foreground">{formatAmount(inv.tvsh)}</div>
+                    <div className="col-span-3 flex justify-center">
+                      <Badge className={`text-xs ${getStatusColor(inv.status)}`}>{inv.status}</Badge>
+                    </div>
                   </div>
                 ))}
               </div>
