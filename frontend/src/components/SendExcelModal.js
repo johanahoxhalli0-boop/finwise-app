@@ -548,9 +548,7 @@ const SendExcelModal = ({
                   {/* Table Body */}
                   <ScrollArea className="max-h-[220px]">
                     <div>
-                      {invoices.map((invoice, i) => (
-                        <InvoiceRow key={invoice.id} invoice={invoice} showActions />
-                      ))}
+                      {invoices.map((invoice) => renderInvoiceRow(invoice))}
                     </div>
                   </ScrollArea>
                 </TabsContent>
@@ -571,9 +569,7 @@ const SendExcelModal = ({
                   {problematicInvoices.length > 0 ? (
                     <ScrollArea className="max-h-[220px]">
                       <div>
-                        {problematicInvoices.map((invoice, i) => (
-                          <InvoiceRow key={invoice.id} invoice={invoice} showActions />
-                        ))}
+                        {problematicInvoices.map((invoice) => renderInvoiceRow(invoice))}
                       </div>
                     </ScrollArea>
                   ) : (
