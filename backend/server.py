@@ -2279,6 +2279,14 @@ async def invoice_action(request: InvoiceActionRequest):
                     detail="Nuk mund të ndryshoni shumën/TVSH pas aprovimit. Kontaktoni kontabilistin."
                 )
         
+        # Business users CANNOT change status to "Aprovuar" - only accountant can approve
+        if role == UserRole.BUSINESS and request.new_status:
+            if request.new_status == InvoiceStatus.APROVUAR:
+                raise HTTPException(
+                    status_code=403,
+                    detail="Vetëm kontabilisti mund të aprovoj faturat. Biznesi nuk mund të ndryshoj statusin në 'Aprovuar'."
+                )
+        
         # Build update dict and track changes
         update_dict = {"updated_at": now.isoformat()}
         allowed_fields = ["date", "furnitori", "pershkrimi", "amount", "tvsh"]
@@ -2300,6 +2308,13 @@ async def invoice_action(request: InvoiceActionRequest):
                 update_dict["approved_at"] = now.isoformat()
                 update_dict["issue_hint"] = ""
                 update_dict["problem_comment"] = None
+        
+        # Business can update status to "Në Pritje" (to mark as ready for review after fixing)
+        if role == UserRole.BUSINESS and request.new_status == InvoiceStatus.NE_PRITJE:
+            if old_status == InvoiceStatus.ME_PROBLEME:
+                fields_changed["status"] = {"old": old_status, "new": request.new_status}
+                update_dict["status"] = request.new_status
+                update_dict["issue_hint"] = "Korrigjuar - pret ri-aprovimin"
         
         if update_dict:
             await db.invoices.update_one({"id": request.invoice_id}, {"$set": update_dict})
