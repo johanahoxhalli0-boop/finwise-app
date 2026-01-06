@@ -100,12 +100,13 @@ const DashboardPage = () => {
     }
   };
 
-  // Check if expired on mount
+  // Check if expired on mount - but NOT for active paid subscriptions
   React.useEffect(() => {
-    if (isTrialExpired) {
+    // Only show expired modal if trial is truly expired AND user doesn't have an active subscription
+    if (isTrialExpired && trialStatus.status !== 'active' && trialStatus.status !== 'past_due') {
       setShowExpiredModal(true);
     }
-  }, [isTrialExpired]);
+  }, [isTrialExpired, trialStatus.status]);
 
   const getStatusColor = (status) => {
     switch (status) {
