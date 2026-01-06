@@ -8,6 +8,7 @@ import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Check, X, Zap, Shield, FileSpreadsheet, Receipt, Users, Clock, Crown, Lock, Sparkles, ArrowRight, Building2, Calculator, ChevronRight, AlertCircle, Loader2 } from "lucide-react";
 import { TrialProvider, useTrialContext } from "@/context/TrialContext";
+import { NotificationProvider } from "@/context/NotificationContext";
 import TrialBanner from "@/components/TrialBanner";
 import TrialExpiredModal from "@/components/TrialExpiredModal";
 
