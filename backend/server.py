@@ -1585,7 +1585,7 @@ async def ensure_demo_data():
                 "pershkrimi": "Materiale zyre",
                 "amount": 250.00,
                 "tvsh": 50.00,
-                "status": InvoiceStatus.APROVUAR,
+                "status": "Aprovuar",  # Use string value directly
                 "issue_hint": "",
                 "problem_comment": None,
                 "flagged_by": None,
@@ -1603,7 +1603,7 @@ async def ensure_demo_data():
                 "pershkrimi": "Shërbime konsulence",
                 "amount": 180.50,
                 "tvsh": 36.10,
-                "status": InvoiceStatus.NE_PRITJE,
+                "status": "Në Pritje",  # Use string value directly
                 "issue_hint": "Pret aprovimin",
                 "problem_comment": None,
                 "flagged_by": None,
@@ -1621,7 +1621,7 @@ async def ensure_demo_data():
                 "pershkrimi": "Paisje elektronike",
                 "amount": 420.00,
                 "tvsh": 84.00,
-                "status": InvoiceStatus.ME_PROBLEME,
+                "status": "Me Probleme",  # Use string value directly
                 "issue_hint": "Kërkon verifikim - NIPT i pasaktë",
                 "problem_comment": "NIPT-i i furnitorit nuk përputhet me regjistrin",
                 "flagged_by": "accountant-user-001",
