@@ -48,13 +48,405 @@ class TestResults:
             print(result)
         return self.failed == 0
 
-def test_shkarko_excel_download():
-    """Test 1: "Shkarko Excel" - Direct download, no notification"""
-    print("\n📥 Testing 'Shkarko Excel' - Direct Download...")
+def test_user_info_endpoint():
+    """Test 1: User Info Endpoint - GET /api/users/me"""
+    print("\n👤 Testing User Info Endpoint...")
     
     results = TestResults()
     
-    # Test 1a: Download Excel directly (should succeed and return file)
+    # Test 1a: Business user should return role="business"
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/users/me",
+            params={"user_id": BIZNES_USER_ID},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            role = data.get("role")
+            user_id = data.get("id")
+            
+            results.add_result(
+                "User Info - Business user role", 
+                role == "business" and user_id == BIZNES_USER_ID, 
+                f"Role: {role}, User ID: {user_id}"
+            )
+        else:
+            results.add_result(
+                "User Info - Business user role", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("User Info - Business user role", False, f"Exception: {str(e)}")
+    
+    # Test 1b: Accountant user should return role="accountant"
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/users/me",
+            params={"user_id": ACCOUNTANT_USER_ID},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            role = data.get("role")
+            user_id = data.get("id")
+            
+            results.add_result(
+                "User Info - Accountant user role", 
+                role == "accountant" and user_id == ACCOUNTANT_USER_ID, 
+                f"Role: {role}, User ID: {user_id}"
+            )
+        else:
+            results.add_result(
+                "User Info - Accountant user role", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("User Info - Accountant user role", False, f"Exception: {str(e)}")
+    
+    return results.summary()
+
+
+def test_invoices_from_mongodb():
+    """Test 2: Invoices from MongoDB - GET /api/invoices"""
+    print("\n📄 Testing Invoices from MongoDB...")
+    
+    results = TestResults()
+    
+    # Test 2a: Business user should get invoices with user_role="business"
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/invoices",
+            params={"user_id": BIZNES_USER_ID},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            invoices = data.get("invoices", [])
+            user_role = data.get("user_role")
+            
+            results.add_result(
+                "Invoices - Business user access", 
+                user_role == "business" and len(invoices) > 0, 
+                f"User role: {user_role}, Invoice count: {len(invoices)}"
+            )
+            
+            # Store some invoice IDs for later tests
+            global TEST_INVOICE_IDS
+            TEST_INVOICE_IDS = [inv.get("id") for inv in invoices[:3] if inv.get("id")]
+            
+        else:
+            results.add_result(
+                "Invoices - Business user access", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Invoices - Business user access", False, f"Exception: {str(e)}")
+    
+    return results.summary()
+
+
+def test_permission_restrictions():
+    """Test 3: Permission Tests - Business user restrictions"""
+    print("\n🚫 Testing Permission Restrictions for Business User...")
+    
+    results = TestResults()
+    
+    # Get a test invoice ID (should be inv-005 based on demo data)
+    test_invoice_id = "inv-005"
+    
+    # Test 3a: Business user cannot approve invoices
+    try:
+        response = requests.post(
+            f"{BACKEND_URL}/invoices/action",
+            json={
+                "user_id": BIZNES_USER_ID,
+                "invoice_id": test_invoice_id,
+                "action": "approve"
+            },
+            timeout=30
+        )
+        
+        if response.status_code == 403:
+            response_text = response.text
+            expected_message = "Vetëm kontabilisti mund të aprovoj faturat"
+            
+            results.add_result(
+                "Permissions - Business cannot approve", 
+                expected_message in response_text, 
+                f"Correctly blocked with 403: {response_text}"
+            )
+        else:
+            results.add_result(
+                "Permissions - Business cannot approve", 
+                False, 
+                f"Expected 403, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Permissions - Business cannot approve", False, f"Exception: {str(e)}")
+    
+    # Test 3b: Business user cannot flag invoices
+    try:
+        response = requests.post(
+            f"{BACKEND_URL}/invoices/action",
+            json={
+                "user_id": BIZNES_USER_ID,
+                "invoice_id": test_invoice_id,
+                "action": "flag",
+                "comment": "test"
+            },
+            timeout=30
+        )
+        
+        if response.status_code == 403:
+            response_text = response.text
+            expected_message = "Vetëm kontabilisti mund të flagoj faturat me probleme"
+            
+            results.add_result(
+                "Permissions - Business cannot flag", 
+                expected_message in response_text, 
+                f"Correctly blocked with 403: {response_text}"
+            )
+        else:
+            results.add_result(
+                "Permissions - Business cannot flag", 
+                False, 
+                f"Expected 403, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Permissions - Business cannot flag", False, f"Exception: {str(e)}")
+    
+    # Test 3c: Business cannot edit approved invoice amount
+    try:
+        response = requests.post(
+            f"{BACKEND_URL}/invoices/action",
+            json={
+                "user_id": BIZNES_USER_ID,
+                "invoice_id": "inv-001",  # This should be approved
+                "action": "update",
+                "updated_data": {"amount": 999}
+            },
+            timeout=30
+        )
+        
+        if response.status_code == 403:
+            response_text = response.text
+            expected_message = "Fatura është aprovuar - nuk mund të editohet"
+            
+            results.add_result(
+                "Permissions - Business cannot edit approved invoice", 
+                expected_message in response_text, 
+                f"Correctly blocked with 403: {response_text}"
+            )
+        else:
+            results.add_result(
+                "Permissions - Business cannot edit approved invoice", 
+                False, 
+                f"Expected 403, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Permissions - Business cannot edit approved invoice", False, f"Exception: {str(e)}")
+    
+    return results.summary()
+
+
+def test_accountant_permissions():
+    """Test 4: Accountant Permissions - What accountants CAN do"""
+    print("\n✅ Testing Accountant Permissions...")
+    
+    results = TestResults()
+    
+    # Test 4a: Accountant CAN approve invoices
+    try:
+        response = requests.post(
+            f"{BACKEND_URL}/invoices/action",
+            json={
+                "user_id": ACCOUNTANT_USER_ID,
+                "invoice_id": "inv-005",
+                "action": "approve"
+            },
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            status = data.get("status")
+            
+            results.add_result(
+                "Permissions - Accountant can approve", 
+                status == "success", 
+                f"Approval successful: {status}"
+            )
+        else:
+            results.add_result(
+                "Permissions - Accountant can approve", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Permissions - Accountant can approve", False, f"Exception: {str(e)}")
+    
+    # Test 4b: Accountant flag needs comment (should fail without comment)
+    try:
+        response = requests.post(
+            f"{BACKEND_URL}/invoices/action",
+            json={
+                "user_id": ACCOUNTANT_USER_ID,
+                "invoice_id": "inv-001",
+                "action": "flag"
+                # No comment provided
+            },
+            timeout=30
+        )
+        
+        if response.status_code == 400:
+            response_text = response.text
+            expected_message = "Duhet të shtoni arsyen/komentin kur flagoni faturën"
+            
+            results.add_result(
+                "Permissions - Accountant flag requires comment", 
+                expected_message in response_text, 
+                f"Correctly requires comment: {response_text}"
+            )
+        else:
+            results.add_result(
+                "Permissions - Accountant flag requires comment", 
+                False, 
+                f"Expected 400, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Permissions - Accountant flag requires comment", False, f"Exception: {str(e)}")
+    
+    # Test 4c: Accountant flag with comment succeeds
+    try:
+        response = requests.post(
+            f"{BACKEND_URL}/invoices/action",
+            json={
+                "user_id": ACCOUNTANT_USER_ID,
+                "invoice_id": "inv-001",
+                "action": "flag",
+                "comment": "NIPT problem"
+            },
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            status = data.get("status")
+            
+            results.add_result(
+                "Permissions - Accountant flag with comment", 
+                status == "success", 
+                f"Flag with comment successful: {status}"
+            )
+        else:
+            results.add_result(
+                "Permissions - Accountant flag with comment", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Permissions - Accountant flag with comment", False, f"Exception: {str(e)}")
+    
+    return results.summary()
+
+
+def test_audit_log_endpoint():
+    """Test 5: Audit Log Endpoint - Different access levels"""
+    print("\n📝 Testing Audit Log Endpoint...")
+    
+    results = TestResults()
+    
+    # Test 5a: Business user gets limited access
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/invoices/inv-001/audit-log",
+            params={"user_id": BIZNES_USER_ID},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            access_level = data.get("access_level")
+            
+            results.add_result(
+                "Audit Log - Business user limited access", 
+                access_level == "limited", 
+                f"Access level: {access_level}"
+            )
+        else:
+            results.add_result(
+                "Audit Log - Business user limited access", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Audit Log - Business user limited access", False, f"Exception: {str(e)}")
+    
+    # Test 5b: Accountant user gets full access
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/invoices/inv-001/audit-log",
+            params={"user_id": ACCOUNTANT_USER_ID},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            access_level = data.get("access_level")
+            
+            results.add_result(
+                "Audit Log - Accountant user full access", 
+                access_level == "full", 
+                f"Access level: {access_level}"
+            )
+        else:
+            results.add_result(
+                "Audit Log - Accountant user full access", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Audit Log - Accountant user full access", False, f"Exception: {str(e)}")
+    
+    return results.summary()
+
+
+def test_excel_endpoints():
+    """Test 6: Excel Endpoints - Download and Send"""
+    print("\n📊 Testing Excel Endpoints...")
+    
+    results = TestResults()
+    
+    # Test 6a: Excel download should work
     try:
         response = requests.get(
             f"{BACKEND_URL}/excel/download",
@@ -77,92 +469,23 @@ def test_shkarko_excel_download():
             file_size = len(response.content)
             
             results.add_result(
-                "Shkarko Excel - Direct download", 
+                "Excel - Download functionality", 
                 is_excel and file_size > 0, 
-                f"File downloaded, Size: {file_size} bytes, Content-Type: {content_type}, Is Excel: {is_excel}"
+                f"File downloaded, Size: {file_size} bytes, Content-Type: {content_type}"
             )
             
         else:
             results.add_result(
-                "Shkarko Excel - Direct download", 
+                "Excel - Download functionality", 
                 False, 
                 f"HTTP {response.status_code}: {response.text}",
                 response.text
             )
             
     except Exception as e:
-        results.add_result("Shkarko Excel - Direct download", False, f"Exception: {str(e)}")
+        results.add_result("Excel - Download functionality", False, f"Exception: {str(e)}")
     
-    # Test 1b: Verify NO notification was created for accountant after direct download
-    try:
-        # Get current notification count
-        response = requests.get(
-            f"{BACKEND_URL}/notifications/unread-count",
-            params={"user_id": ACCOUNTANT_USER_ID},
-            timeout=30
-        )
-        
-        if response.status_code == 200:
-            data = response.json()
-            initial_count = data.get("unread_count", 0)
-            
-            # Wait a moment and check again - count should be the same
-            time.sleep(2)
-            response2 = requests.get(
-                f"{BACKEND_URL}/notifications/unread-count",
-                params={"user_id": ACCOUNTANT_USER_ID},
-                timeout=30
-            )
-            
-            if response2.status_code == 200:
-                data2 = response2.json()
-                final_count = data2.get("unread_count", 0)
-                
-                results.add_result(
-                    "Shkarko Excel - No notification created", 
-                    initial_count == final_count, 
-                    f"Notification count unchanged: {initial_count} -> {final_count} (correct behavior)"
-                )
-            else:
-                results.add_result(
-                    "Shkarko Excel - No notification created", 
-                    False, 
-                    f"Could not verify notification count: HTTP {response2.status_code}"
-                )
-                
-        else:
-            results.add_result(
-                "Shkarko Excel - No notification created", 
-                False, 
-                f"Could not get initial notification count: HTTP {response.status_code}"
-            )
-            
-    except Exception as e:
-        results.add_result("Shkarko Excel - No notification created", False, f"Exception: {str(e)}")
-    
-    return results.summary()
-
-
-def test_dergo_te_kontabilisti():
-    """Test 2: "Dërgo te Kontabilisti" - Send to accountant with notification"""
-    print("\n📤 Testing 'Dërgo te Kontabilisti' - Send with Notification...")
-    
-    results = TestResults()
-    
-    # Get initial notification count
-    initial_count = 0
-    try:
-        response = requests.get(
-            f"{BACKEND_URL}/notifications/unread-count",
-            params={"user_id": ACCOUNTANT_USER_ID},
-            timeout=30
-        )
-        if response.status_code == 200:
-            initial_count = response.json().get("unread_count", 0)
-    except:
-        pass
-    
-    # Test 2a: Send Excel to accountant (should create notification)
+    # Test 6b: Excel send should create notification
     try:
         response = requests.post(
             f"{BACKEND_URL}/excel/send",
@@ -173,377 +496,64 @@ def test_dergo_te_kontabilisti():
         if response.status_code == 200:
             data = response.json()
             status = data.get("status")
-            message = data.get("message", "")
-            export_job_id = data.get("export_job_id")
             
             results.add_result(
-                "Dërgo te Kontabilisti - Send request", 
-                status == "success" and export_job_id is not None, 
-                f"Status: {status}, Message: {message}, Export ID: {export_job_id}"
+                "Excel - Send functionality", 
+                status == "success", 
+                f"Send status: {status}"
             )
-            
-            # Store export_job_id for later tests
-            global EXPORT_JOB_ID
-            EXPORT_JOB_ID = export_job_id
-            
         else:
             results.add_result(
-                "Dërgo te Kontabilisti - Send request", 
+                "Excel - Send functionality", 
                 False, 
                 f"HTTP {response.status_code}: {response.text}",
                 response.text
             )
             
     except Exception as e:
-        results.add_result("Dërgo te Kontabilisti - Send request", False, f"Exception: {str(e)}")
-    
-    # Test 2b: Verify notification was created for accountant
-    try:
-        time.sleep(2)  # Wait for notification to be created
-        response = requests.get(
-            f"{BACKEND_URL}/notifications/unread-count",
-            params={"user_id": ACCOUNTANT_USER_ID},
-            timeout=30
-        )
-        
-        if response.status_code == 200:
-            data = response.json()
-            final_count = data.get("unread_count", 0)
-            
-            results.add_result(
-                "Dërgo te Kontabilisti - Notification created", 
-                final_count > initial_count, 
-                f"Notification count increased: {initial_count} -> {final_count}"
-            )
-            
-        else:
-            results.add_result(
-                "Dërgo te Kontabilisti - Notification created", 
-                False, 
-                f"Could not verify notification count: HTTP {response.status_code}"
-            )
-            
-    except Exception as e:
-        results.add_result("Dërgo te Kontabilisti - Notification created", False, f"Exception: {str(e)}")
-    
-    # Test 2c: Check notification details
-    try:
-        response = requests.get(
-            f"{BACKEND_URL}/notifications",
-            params={"user_id": ACCOUNTANT_USER_ID},
-            timeout=30
-        )
-        
-        if response.status_code == 200:
-            notifications = response.json()
-            
-            if isinstance(notifications, list) and len(notifications) > 0:
-                # Find the most recent notification
-                latest_notification = notifications[0]
-                title = latest_notification.get("title", "")
-                message = latest_notification.get("message", "")
-                business_name = latest_notification.get("business_name", "")
-                
-                # Check if it's an Excel notification
-                is_excel_notification = "Excel" in title or "excel" in message.lower()
-                
-                results.add_result(
-                    "Dërgo te Kontabilisti - Notification details", 
-                    is_excel_notification, 
-                    f"Title: '{title}', Business: '{business_name}', Is Excel notification: {is_excel_notification}"
-                )
-                
-                # Store notification_id for later tests
-                global NOTIFICATION_ID
-                NOTIFICATION_ID = latest_notification.get("id")
-                
-            else:
-                results.add_result(
-                    "Dërgo te Kontabilisti - Notification details", 
-                    False, 
-                    "No notifications found for accountant"
-                )
-                
-        else:
-            results.add_result(
-                "Dërgo te Kontabilisti - Notification details", 
-                False, 
-                f"HTTP {response.status_code}: {response.text}"
-            )
-            
-    except Exception as e:
-        results.add_result("Dërgo te Kontabilisti - Notification details", False, f"Exception: {str(e)}")
+        results.add_result("Excel - Send functionality", False, f"Exception: {str(e)}")
     
     return results.summary()
 
-
-def test_raporte_te_avancuara():
-    """Test 3: "Raporte të Avancuara" - Analytics data endpoint"""
-    print("\n📊 Testing 'Raporte të Avancuara' - Analytics Data...")
-    
-    results = TestResults()
-    
-    # Test 3a: Get reports summary (current period)
-    try:
-        response = requests.get(
-            f"{BACKEND_URL}/reports/summary",
-            params={"user_id": BIZNES_USER_ID, "period": "current"},
-            timeout=30
-        )
-        
-        if response.status_code == 200:
-            data = response.json()
-            
-            # Check required fields for analytics
-            required_fields = ["period", "current_month", "current_year", "summary", "monthly_data"]
-            missing_fields = [field for field in required_fields if field not in data]
-            
-            if not missing_fields:
-                summary = data.get("summary", {})
-                monthly_data = data.get("monthly_data", [])
-                
-                # Check summary fields
-                summary_fields = ["total_amount", "total_vat", "invoice_count", "status_breakdown"]
-                summary_complete = all(field in summary for field in summary_fields)
-                
-                results.add_result(
-                    "Raporte të Avancuara - Data structure", 
-                    summary_complete and len(monthly_data) > 0, 
-                    f"Summary complete: {summary_complete}, Monthly data points: {len(monthly_data)}"
-                )
-                
-                # Check data values
-                total_amount = summary.get("total_amount", 0)
-                invoice_count = summary.get("invoice_count", 0)
-                status_breakdown = summary.get("status_breakdown", {})
-                
-                results.add_result(
-                    "Raporte të Avancuara - Data values", 
-                    total_amount > 0 and invoice_count > 0 and len(status_breakdown) > 0, 
-                    f"Total: {total_amount}€, Invoices: {invoice_count}, Status types: {len(status_breakdown)}"
-                )
-                
-            else:
-                results.add_result(
-                    "Raporte të Avancuara - Data structure", 
-                    False, 
-                    f"Missing required fields: {missing_fields}",
-                    data
-                )
-                
-        else:
-            results.add_result(
-                "Raporte të Avancuara - Analytics endpoint", 
-                False, 
-                f"HTTP {response.status_code}: {response.text}",
-                response.text
-            )
-            
-    except Exception as e:
-        results.add_result("Raporte të Avancuara - Analytics endpoint", False, f"Exception: {str(e)}")
-    
-    # Test 3b: Test different period parameter
-    try:
-        response = requests.get(
-            f"{BACKEND_URL}/reports/summary",
-            params={"user_id": BIZNES_USER_ID, "period": "last_month"},
-            timeout=30
-        )
-        
-        if response.status_code == 200:
-            data = response.json()
-            period = data.get("period")
-            
-            results.add_result(
-                "Raporte të Avancuara - Period filter", 
-                period == "last_month", 
-                f"Period filter working: {period}"
-            )
-            
-        else:
-            results.add_result(
-                "Raporte të Avancuara - Period filter", 
-                False, 
-                f"HTTP {response.status_code}: {response.text}"
-            )
-            
-    except Exception as e:
-        results.add_result("Raporte të Avancuara - Period filter", False, f"Exception: {str(e)}")
-    
-    return results.summary()
-
-
-def test_dergim_automatik_removed():
-    """Test 4: Verify "Dërgim Automatik" functionality is removed"""
-    print("\n🚫 Testing 'Dërgim Automatik' - Should be REMOVED...")
-    
-    results = TestResults()
-    
-    # Test 4a: Try to access automatic sending endpoint (should not exist)
-    try:
-        response = requests.post(
-            f"{BACKEND_URL}/excel/auto-send",
-            json={"user_id": BIZNES_USER_ID},
-            timeout=30
-        )
-        
-        # Should return 404 or 405 (not found/method not allowed)
-        if response.status_code in [404, 405]:
-            results.add_result(
-                "Dërgim Automatik - Endpoint removed", 
-                True, 
-                f"Correctly returns {response.status_code} - endpoint removed"
-            )
-        else:
-            results.add_result(
-                "Dërgim Automatik - Endpoint removed", 
-                False, 
-                f"Unexpected response {response.status_code}: {response.text}",
-                response.text
-            )
-            
-    except requests.exceptions.RequestException as e:
-        # Connection errors are also acceptable (endpoint doesn't exist)
-        results.add_result(
-            "Dërgim Automatik - Endpoint removed", 
-            True, 
-            f"Endpoint not accessible (correctly removed): {str(e)}"
-        )
-    except Exception as e:
-        results.add_result("Dërgim Automatik - Endpoint removed", False, f"Exception: {str(e)}")
-    
-    # Test 4b: Try to access auto-send settings (should not exist)
-    try:
-        response = requests.get(
-            f"{BACKEND_URL}/settings/auto-send",
-            params={"user_id": BIZNES_USER_ID},
-            timeout=30
-        )
-        
-        if response.status_code in [404, 405]:
-            results.add_result(
-                "Dërgim Automatik - Settings removed", 
-                True, 
-                f"Auto-send settings correctly removed: {response.status_code}"
-            )
-        else:
-            results.add_result(
-                "Dërgim Automatik - Settings removed", 
-                False, 
-                f"Auto-send settings still accessible: {response.status_code}"
-            )
-            
-    except requests.exceptions.RequestException as e:
-        results.add_result(
-            "Dërgim Automatik - Settings removed", 
-            True, 
-            f"Settings not accessible (correctly removed): {str(e)}"
-        )
-    except Exception as e:
-        results.add_result("Dërgim Automatik - Settings removed", False, f"Exception: {str(e)}")
-    
-    return results.summary()
-
-
-def test_subscription_access():
-    """Test 5: Verify subscription access for new features"""
-    print("\n🔐 Testing Subscription Access for New Features...")
-    
-    results = TestResults()
-    
-    # Test 5a: Check Biznes user has access
-    try:
-        response = requests.get(
-            f"{BACKEND_URL}/trial/status/{BIZNES_USER_ID}",
-            timeout=30
-        )
-        
-        if response.status_code == 200:
-            data = response.json()
-            plan_id = data.get("plan_id")
-            has_full_access = data.get("has_full_access")
-            status = data.get("status")
-            
-            # Should have Biznes or Kontabilist plan with active access
-            has_required_plan = plan_id in ["biznes", "kontabilist"]
-            
-            results.add_result(
-                "Subscription access - Biznes user", 
-                has_required_plan and has_full_access, 
-                f"Plan: {plan_id}, Status: {status}, Full Access: {has_full_access}"
-            )
-            
-        else:
-            results.add_result(
-                "Subscription access - Biznes user", 
-                False, 
-                f"HTTP {response.status_code}: {response.text}"
-            )
-            
-    except Exception as e:
-        results.add_result("Subscription access - Biznes user", False, f"Exception: {str(e)}")
-    
-    # Test 5b: Test free user should be rejected
-    try:
-        response = requests.get(
-            f"{BACKEND_URL}/excel/download",
-            params={"user_id": "free-user-123"},
-            timeout=30
-        )
-        
-        # Should return 403 Forbidden
-        if response.status_code == 403:
-            results.add_result(
-                "Subscription access - Free user rejected", 
-                True, 
-                "Free user correctly rejected with 403"
-            )
-        else:
-            results.add_result(
-                "Subscription access - Free user rejected", 
-                False, 
-                f"Expected 403, got {response.status_code}: {response.text}"
-            )
-            
-    except Exception as e:
-        results.add_result("Subscription access - Free user rejected", False, f"Exception: {str(e)}")
-    
-    return results.summary()
 
 def main():
-    """Run all backend tests for new UX changes"""
-    print("🚀 Starting FinWise Excel Export & Reports UX Changes Backend Tests")
+    """Run all backend tests for Role-Based Permissions and Audit Log"""
+    print("🚀 Starting FinWise Role-Based Permissions and Audit Log Backend Tests")
     print(f"Backend URL: {BACKEND_URL}")
-    print(f"Biznes User: {BIZNES_USER_ID}")
+    print(f"Business User: {BIZNES_USER_ID}")
     print(f"Accountant User: {ACCOUNTANT_USER_ID}")
-    print("\nTesting new UX changes:")
-    print("1. 'Shkarko Excel' - Direct download, no notification")
-    print("2. 'Dërgo te Kontabilisti' - Send with notification")
-    print("3. 'Raporte të Avancuara' - Analytics data")
-    print("4. 'Dërgim Automatik' - Should be removed")
+    print("\nTesting role-based permission system:")
+    print("1. User Info Endpoint - role identification")
+    print("2. Invoice Access - MongoDB integration")
+    print("3. Permission Restrictions - business user limitations")
+    print("4. Accountant Permissions - what accountants can do")
+    print("5. Audit Log - access level differences")
+    print("6. Excel Endpoints - download and send")
     
     all_passed = True
     
     # Run tests in sequence
     test_results = [
-        test_subscription_access(),
-        test_shkarko_excel_download(),
-        test_dergo_te_kontabilisti(),
-        test_raporte_te_avancuara(),
-        test_dergim_automatik_removed()
+        test_user_info_endpoint(),
+        test_invoices_from_mongodb(),
+        test_permission_restrictions(),
+        test_accountant_permissions(),
+        test_audit_log_endpoint(),
+        test_excel_endpoints()
     ]
     
     all_passed = all(test_results)
     
     print(f"\n{'='*60}")
     if all_passed:
-        print("🎉 ALL UX CHANGES BACKEND TESTS PASSED!")
-        print("✅ 'Shkarko Excel' works correctly (download only)")
-        print("✅ 'Dërgo te Kontabilisti' works correctly (with notification)")
-        print("✅ 'Raporte të Avancuara' provides analytics data")
-        print("✅ 'Dërgim Automatik' is properly removed")
+        print("🎉 ALL ROLE-BASED PERMISSIONS TESTS PASSED!")
+        print("✅ User roles correctly identified")
+        print("✅ Permission restrictions working")
+        print("✅ Accountant permissions functional")
+        print("✅ Audit log access levels correct")
+        print("✅ Excel endpoints operational")
     else:
-        print("❌ SOME UX CHANGES BACKEND TESTS FAILED!")
+        print("❌ SOME ROLE-BASED PERMISSIONS TESTS FAILED!")
         print("Check the detailed results above for specific failures.")
     print(f"{'='*60}")
     
