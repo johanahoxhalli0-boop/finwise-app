@@ -176,7 +176,8 @@ class Notification(BaseModel):
     type: NotificationType = NotificationType.EXPORT_READY
     title: str
     message: str
-    export_job_id: str
+    export_job_id: Optional[str] = None  # For EXPORT_READY notifications
+    invoice_id: Optional[str] = None  # For INVOICE_FLAG notifications
     is_read: bool = False
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
