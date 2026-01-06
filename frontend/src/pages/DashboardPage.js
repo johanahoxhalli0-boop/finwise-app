@@ -430,19 +430,31 @@ const DashboardPage = () => {
                   {demoInvoices.map((invoice) => (
                     <div 
                       key={invoice.id}
-                      className="flex items-center justify-between p-3 bg-muted/50 rounded-lg"
+                      className={`flex items-center justify-between p-3 rounded-lg ${
+                        invoice.status === 'Me Probleme' ? 'bg-red-50 border border-red-100' : 'bg-muted/50'
+                      }`}
                     >
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-background flex items-center justify-center border">
-                          <Receipt className="w-5 h-5 text-muted-foreground" />
+                        <div className={`w-10 h-10 rounded-lg flex items-center justify-center border ${
+                          invoice.status === 'Me Probleme' ? 'bg-red-100 border-red-200' : 'bg-background'
+                        }`}>
+                          <Receipt className={`w-5 h-5 ${
+                            invoice.status === 'Me Probleme' ? 'text-red-500' : 'text-muted-foreground'
+                          }`} />
                         </div>
                         <div>
-                          <p className="font-medium">{invoice.name}</p>
-                          <p className="text-xs text-muted-foreground">{invoice.date}</p>
+                          <p className="font-medium">{invoice.furnitori}</p>
+                          <p className="text-xs text-muted-foreground">{invoice.pershkrimi} • {invoice.date}</p>
+                          {invoice.issue_hint && (
+                            <p className="text-xs text-red-600 mt-0.5">{invoice.issue_hint}</p>
+                          )}
                         </div>
                       </div>
                       <div className="flex items-center gap-3">
-                        <span className="font-semibold">{invoice.amount}</span>
+                        <div className="text-right">
+                          <span className="font-semibold">{invoice.amount}</span>
+                          <p className="text-xs text-muted-foreground">TVSH: {invoice.tvsh}</p>
+                        </div>
                         <Badge className={getStatusColor(invoice.status)}>
                           {invoice.status}
                         </Badge>
