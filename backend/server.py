@@ -1739,6 +1739,93 @@ async def get_reports_summary(user_id: str, period: str = "current"):
     }
 
 
+# ============================================
+# Invoice Action Endpoints (Approve / Flag)
+# ============================================
+
+class InvoiceActionRequest(BaseModel):
+    invoice_id: int
+    action: str  # "approve" or "flag"
+    new_status: Optional[str] = None  # For flag: "Në Pritje" or "Aprovuar"
+    comment: Optional[str] = None
+    updated_data: Optional[dict] = None  # For editing invoice fields
+
+class FlagNotificationRequest(BaseModel):
+    business_user_id: str
+    invoice_id: int
+    message: str
+
+
+@api_router.post("/invoices/action")
+async def invoice_action(request: InvoiceActionRequest):
+    """Handle invoice approve or flag action"""
+    
+    invoice_id = request.invoice_id
+    action = request.action
+    
+    if action == "approve":
+        # Simple approve - change status to "Aprovuar"
+        logger.info(f"✅ Invoice {invoice_id} approved")
+        return {
+            "status": "success",
+            "action": "approve",
+            "invoice_id": invoice_id,
+            "new_status": "Aprovuar",
+            "message": f"Fatura #{invoice_id} u aprovua me sukses"
+        }
+    
+    elif action == "flag":
+        new_status = request.new_status or "Në Pritje"
+        comment = request.comment
+        updated_data = request.updated_data or {}
+        
+        logger.info(f"🚩 Invoice {invoice_id} flagged with status {new_status}")
+        
+        return {
+            "status": "success",
+            "action": "flag",
+            "invoice_id": invoice_id,
+            "new_status": new_status,
+            "comment": comment,
+            "updated_data": updated_data,
+            "message": f"Fatura #{invoice_id} u përditësua"
+        }
+    
+    else:
+        raise HTTPException(status_code=400, detail=f"Unknown action: {action}")
+
+
+@api_router.post("/invoices/flag-notify")
+async def notify_business_about_flag(request: FlagNotificationRequest):
+    """Create notification for business user when accountant flags an invoice"""
+    
+    now = datetime.now(timezone.utc)
+    
+    # Create notification for business user
+    notification = {
+        "id": str(uuid.uuid4()),
+        "to_user_id": request.business_user_id,
+        "business_id": "demo-business-001",
+        "business_name": "Kontabilisti juaj",
+        "type": "INVOICE_FLAG",
+        "title": "Kërkohet korrigjim",
+        "message": request.message,
+        "export_job_id": "",  # Not related to export
+        "invoice_id": request.invoice_id,
+        "is_read": False,
+        "created_at": now.isoformat(),
+    }
+    await db.notifications.insert_one(notification)
+    
+    logger.info(f"🔔 Flag notification created for user {request.business_user_id}")
+    
+    return {
+        "status": "success",
+        "notification_id": notification["id"],
+        "message": "Biznesi u njoftua për korrigjimin e kërkuar"
+    }
+
+
 @api_router.post("/exports/excel", response_model=ExportJobResponse)
 async def create_excel_export(request: CreateExportRequest):
     """Create an Excel export job - only for Biznes/Kontabilist with ACTIVE subscription"""
