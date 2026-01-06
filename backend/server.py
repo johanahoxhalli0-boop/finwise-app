@@ -74,6 +74,79 @@ class WebhookEvent(BaseModel):
     status: str = "processed"
 
 
+# ============================================
+# Export Job & Notification Enums and Models
+# ============================================
+
+class ExportJobStatus(str, Enum):
+    PROCESSING = "PROCESSING"
+    DONE = "DONE"
+    FAILED = "FAILED"
+
+class NotificationType(str, Enum):
+    EXPORT_READY = "EXPORT_READY"
+
+class ExportJob(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    business_id: str
+    requested_by_user_id: str
+    status: ExportJobStatus = ExportJobStatus.PROCESSING
+    invoice_count: int = 0
+    file_path: Optional[str] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    completed_at: Optional[datetime] = None
+
+class Notification(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    to_user_id: str
+    business_id: str
+    business_name: str
+    type: NotificationType = NotificationType.EXPORT_READY
+    title: str
+    message: str
+    export_job_id: str
+    is_read: bool = False
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class Business(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+    owner_user_id: str
+    accountant_id: Optional[str] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+# Request/Response models for exports and notifications
+class CreateExportRequest(BaseModel):
+    user_id: str
+
+class ExportJobResponse(BaseModel):
+    id: str
+    business_id: str
+    status: ExportJobStatus
+    invoice_count: int
+    file_path: Optional[str] = None
+    created_at: str
+    completed_at: Optional[str] = None
+
+class NotificationResponse(BaseModel):
+    id: str
+    to_user_id: str
+    business_id: str
+    business_name: str
+    type: NotificationType
+    title: str
+    message: str
+    export_job_id: str
+    is_read: bool
+    created_at: str
+
+
 # Define Models
 class StatusCheck(BaseModel):
     model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
