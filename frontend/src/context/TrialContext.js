@@ -48,7 +48,7 @@ export const FEATURES = {
     id: 'api_access',
     name: 'API Akses',
     requiredPlan: 'biznes',
-    description: 'Akses në API për integrime',
+    description: 'Lidhje teknike për integrim direkt me sisteme të jashtme (ERP, programe kontabiliteti ose sisteme financiare). Nuk është për përdorim manual ose Excel.',
   },
   
   // Kontabilist features
