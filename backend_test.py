@@ -728,12 +728,11 @@ def test_excel_preview_modals():
         )
         
         if response.status_code == 200:
-            data = response.json()
-            notifications = data.get("notifications", [])
+            notifications = response.json()  # Direct list, not wrapped in dict
             
             # Look for notification about flagged invoice
             flagged_notification = False
-            if notifications:
+            if notifications and isinstance(notifications, list):
                 for notif in notifications:
                     message = notif.get("message", "") if isinstance(notif, dict) else ""
                     if "flag" in message.lower() or "probleme" in message.lower():
@@ -743,7 +742,7 @@ def test_excel_preview_modals():
             results.add_result(
                 "Task 4.3 - Notification created when flagging", 
                 flagged_notification, 
-                f"Found flagged notification: {flagged_notification}, Total notifications: {len(notifications)}"
+                f"Found flagged notification: {flagged_notification}, Total notifications: {len(notifications) if notifications else 0}"
             )
         else:
             results.add_result(
