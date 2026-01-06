@@ -343,6 +343,15 @@ const PricingCard = ({ plan, isYearly, onLockedFeatureClick, onStartTrial, onDem
               <span className="font-medium">Provë falas: {plan.trialDays} ditë (pa kartë krediti)</span>
             </div>
           )}
+          {/* Free eligibility for accountant plan */}
+          {plan.freeEligible && (
+            <div className="mt-2 px-3 py-1.5 bg-violet-50 dark:bg-violet-950/30 rounded-lg border border-violet-200 dark:border-violet-800">
+              <p className="text-xs font-medium text-violet-700 dark:text-violet-400 flex items-center gap-1">
+                <Sparkles className="w-3 h-3" />
+                FALAS mbi {plan.freeThreshold} biznese aktive
+              </p>
+            </div>
+          )}
         </div>
 
         <div className="space-y-3">
