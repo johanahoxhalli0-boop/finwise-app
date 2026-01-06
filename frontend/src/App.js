@@ -18,8 +18,11 @@ import axios from "axios";
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
-// Trial duration constant
-const TRIAL_DAYS = 14;
+// Trial duration constant (7 days for all plans)
+const TRIAL_DAYS = 7;
+
+// Accountant free eligibility threshold
+const ACCOUNTANT_FREE_THRESHOLD = 10;
 
 // Pricing data - Updated with 3 plans: Business 25€, Kontabilist 49€, Enterprise 99€
 const pricingPlans = [
