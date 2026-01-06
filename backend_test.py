@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
-Backend API Testing for FinWise Role-Based Permissions and Audit Log
-Tests the role-based permission system:
-1. User Info Endpoint - returns correct role information
-2. Invoice Access - returns invoices from MongoDB
-3. Permission Tests - business vs accountant permissions
-4. Audit Log - limited vs full access based on role
-5. Excel Endpoints - download and send functionality
+Backend API Testing for FinWise Subscription Plans and Feature Gating
+Tests the new subscription plan system:
+1. User Plan Derivation - returns correct plan based on role
+2. API Access Status - Enterprise plan gating
+3. API Keys Endpoint - Enterprise only access
+4. API Key Regeneration - Enterprise only access
+5. Legacy Role-Based Permissions - existing functionality
 """
 
 import requests
@@ -17,9 +17,10 @@ from pathlib import Path
 # Backend URL from frontend .env
 BACKEND_URL = "https://finwise-rbac.preview.emergentagent.com/api"
 
-# Test credentials
-BIZNES_USER_ID = "demo-user-123"
-ACCOUNTANT_USER_ID = "accountant-user-001"
+# Test credentials for subscription plan testing
+BIZNES_USER_ID = "demo-user-123"           # Should get BUSINESS plan
+ACCOUNTANT_USER_ID = "accountant-user-001" # Should get ACCOUNTANT plan  
+ENTERPRISE_USER_ID = "enterprise-user-001" # Should get ENTERPRISE plan
 
 class TestResults:
     def __init__(self):
