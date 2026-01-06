@@ -225,7 +225,9 @@ export const TrialProvider = ({ children }) => {
       return false;
     }
     
-    const currentPlanLevel = PLAN_HIERARCHY[trialStatus.plan_id] || 0;
+    // Normalize plan_id to lowercase for comparison
+    const planId = (trialStatus.plan_id || '').toLowerCase();
+    const currentPlanLevel = PLAN_HIERARCHY[planId] || PLAN_HIERARCHY[trialStatus.plan_id] || 0;
     const requiredPlanLevel = PLAN_HIERARCHY[feature.requiredPlan] || 0;
     
     return currentPlanLevel >= requiredPlanLevel;
@@ -243,7 +245,8 @@ export const TrialProvider = ({ children }) => {
 
   // Get all features available for a specific plan
   const getFeaturesForPlan = (planId) => {
-    const planLevel = PLAN_HIERARCHY[planId] || 0;
+    const normalizedPlanId = (planId || '').toLowerCase();
+    const planLevel = PLAN_HIERARCHY[normalizedPlanId] || PLAN_HIERARCHY[planId] || 0;
     return Object.values(FEATURES).filter(feature => {
       const featureLevel = PLAN_HIERARCHY[feature.requiredPlan] || 0;
       return featureLevel <= planLevel;
