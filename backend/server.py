@@ -1827,68 +1827,23 @@ async def generate_excel_file(invoices: list, month_name: str, year: int):
     return wb
 
 
-# Demo invoice data for current month - expanded with all fields
-def get_demo_invoices():
-    return [
-        {
-            "id": 1,
-            "date": "2025-01-05",
-            "furnitori": "ABC Shpk",
-            "pershkrimi": "Materiale zyre",
-            "amount": "250.00€",
-            "tvsh": "50.00€",
-            "status": "Aprovuar",
-            "issue_hint": "",
-        },
-        {
-            "id": 2,
-            "date": "2025-01-04",
-            "furnitori": "XYZ Ltd",
-            "pershkrimi": "Shërbime konsulence",
-            "amount": "180.50€",
-            "tvsh": "36.10€",
-            "status": "Në Pritje",
-            "issue_hint": "Pret aprovimin",
-        },
-        {
-            "id": 3,
-            "date": "2025-01-03",
-            "furnitori": "Delta Shpk",
-            "pershkrimi": "Paisje elektronike",
-            "amount": "420.00€",
-            "tvsh": "84.00€",
-            "status": "Me Probleme",
-            "issue_hint": "Kërkon verifikim - NIPT i pasaktë",
-        },
-        {
-            "id": 4,
-            "date": "2025-01-02",
-            "furnitori": "Omega Trade",
-            "pershkrimi": "Transport mallrash",
-            "amount": "95.00€",
-            "tvsh": "19.00€",
-            "status": "Aprovuar",
-            "issue_hint": "",
-        },
-        {
-            "id": 5,
-            "date": "2025-01-01",
-            "furnitori": "Beta Services",
-            "pershkrimi": "Mirëmbajtje software",
-            "amount": "320.00€",
-            "tvsh": "64.00€",
-            "status": "Me Probleme",
-            "issue_hint": "Mungon firma dixhitale",
-        },
-    ]
-
-
 @api_router.get("/excel/download")
 async def download_excel(user_id: str):
     """Download Excel for personal use - no notification to accountant"""
     from fastapi.responses import FileResponse
     
     await check_biznes_access(user_id)
+    user = await get_user_with_role(user_id)
+    
+    # Ensure demo data exists
+    await ensure_demo_data()
+    
+    # Get business for user
+    business_id = user.get("business_id") or "demo-business-001"
+    if user.get("role") == UserRole.ACCOUNTANT:
+        # Accountant uses first linked business
+        linked = user.get("linked_business_ids", [])
+        business_id = linked[0] if linked else "demo-business-001"
     
     # Get current month info
     now = datetime.now(timezone.utc)
@@ -1897,7 +1852,8 @@ async def download_excel(user_id: str):
     month_name = month_names[now.month - 1]
     year = now.year
     
-    # Generate Excel
+    # Get invoices from MongoDB
+    invoices = await get_invoices_from_db(business_id)
     invoices = get_demo_invoices()
     wb = await generate_excel_file(invoices, month_name, year)
     
