@@ -720,6 +720,7 @@ const DashboardPage = React.lazy(() => import('@/pages/DashboardPage'));
 const CheckoutPage = React.lazy(() => import('@/pages/CheckoutPage'));
 const CheckoutSuccessPage = React.lazy(() => import('@/pages/CheckoutSuccessPage'));
 const CheckoutCancelPage = React.lazy(() => import('@/pages/CheckoutCancelPage'));
+const ReportsPage = React.lazy(() => import('@/pages/ReportsPage'));
 
 function App() {
   // Demo user IDs - use URL params to switch between business and accountant
@@ -744,6 +745,7 @@ function App() {
                 <Route path="/" element={<Home />} />
                 <Route path="/pricing" element={<PricingPage />} />
                 <Route path="/dashboard" element={<DashboardPage />} />
+                <Route path="/reports" element={<ReportsPage />} />
                 <Route path="/checkout" element={<CheckoutPage />} />
                 <Route path="/checkout/success" element={<CheckoutSuccessPage />} />
                 <Route path="/checkout/cancel" element={<CheckoutCancelPage />} />
