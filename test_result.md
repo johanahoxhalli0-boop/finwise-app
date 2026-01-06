@@ -4,122 +4,58 @@
 - Main agent updates this file before calling testing agent
 - Testing agent reads and follows the test_plan
 
-backend:
-  - task: "Excel Export for Biznes User"
-    implemented: true
-    working: true
-    file: "server.py"
-    stuck_count: 0
-    priority: "high"
-    needs_retesting: false
-    status_history:
-        - working: true
-          agent: "testing"
-          comment: "✅ BACKEND TESTS PASSED - Excel export creation works correctly. Biznes user (demo-user-123) can create exports, free users are properly rejected with 403. Export job created with ID and status DONE, 3 invoices processed."
-  
-  - task: "Accountant Receives Notification"
-    implemented: true
-    working: true
-    file: "server.py"
-    stuck_count: 0
-    priority: "high"
-    needs_retesting: false
-    status_history:
-        - working: true
-          agent: "testing"
-          comment: "✅ BACKEND TESTS PASSED - Notification system working correctly. Accountant (accountant-user-001) receives notifications with title 'Excel export gati' from 'Demo Biznes SH.P.K'. Unread count API returns correct count."
-  
-  - task: "Download Excel Works"
-    implemented: true
-    working: true
-    file: "server.py"
-    stuck_count: 0
-    priority: "high"
-    needs_retesting: false
-    status_history:
-        - working: true
-          agent: "testing"
-          comment: "✅ BACKEND TESTS PASSED - Excel download functionality working. File downloads successfully (5165 bytes), correct Content-Type (application/vnd.openxmlformats-officedocument.spreadsheetml.sheet), proper Excel format."
-  
-  - task: "Mark as Read"
-    implemented: true
-    working: true
-    file: "server.py"
-    stuck_count: 0
-    priority: "medium"
-    needs_retesting: false
-    status_history:
-        - working: true
-          agent: "testing"
-          comment: "✅ BACKEND TESTS PASSED - Mark as read functionality working correctly. Individual notification marking works, mark all notifications works, unread count properly updates to 0 after marking all as read."
+## Tasks to Test
 
-frontend:
-  - task: "Excel Export for Biznes User"
-    implemented: true
-    working: "NA"
-    file: "App.js"
-    stuck_count: 0
-    priority: "high"
-    needs_retesting: true
-    status_history:
-        - working: "NA"
-          agent: "testing"
-          comment: "Frontend testing not performed - system limitations prevent UI testing. Backend APIs are fully functional."
-  
-  - task: "Accountant Receives Notification"
-    implemented: true
-    working: "NA"
-    file: "App.js"
-    stuck_count: 0
-    priority: "high"
-    needs_retesting: true
-    status_history:
-        - working: "NA"
-          agent: "testing"
-          comment: "Frontend testing not performed - system limitations prevent UI testing. Backend APIs are fully functional."
-  
-  - task: "Download Excel Works"
-    implemented: true
-    working: "NA"
-    file: "App.js"
-    stuck_count: 0
-    priority: "high"
-    needs_retesting: true
-    status_history:
-        - working: "NA"
-          agent: "testing"
-          comment: "Frontend testing not performed - system limitations prevent UI testing. Backend APIs are fully functional."
-  
-  - task: "Mark as Read"
-    implemented: true
-    working: "NA"
-    file: "App.js"
-    stuck_count: 0
-    priority: "medium"
-    needs_retesting: true
-    status_history:
-        - working: "NA"
-          agent: "testing"
-          comment: "Frontend testing not performed - system limitations prevent UI testing. Backend APIs are fully functional."
+### Task 1: "Shkarko Excel" button
+- **Status**: needs_testing
+- **Priority**: high
+- **Test scenarios**:
+  1. Click "Shkarko Excel" button on /dashboard
+  2. Verify file downloads directly (faturat.xlsx)
+  3. Verify toast shows "Excel u shkarkua"
+  4. Verify NO notification is sent to accountant
 
-metadata:
-  created_by: "main_agent"
-  version: "1.0"
-  test_sequence: 1
-  run_ui: false
+### Task 2: "Dërgo te Kontabilisti" button  
+- **Status**: needs_testing
+- **Priority**: high
+- **Test scenarios**:
+  1. Click "Dërgo te Kontabilisti" button
+  2. Verify modal appears with title "Po dërgoni Excel-in e muajit aktual"
+  3. Click "Dërgo te Kontabilisti" in modal to confirm
+  4. Verify toast shows "Excel u dërgua"
+  5. Verify notification is created for accountant
 
-test_plan:
-  current_focus:
-    - "Excel Export for Biznes User"
-    - "Accountant Receives Notification"
-    - "Download Excel Works"
-    - "Mark as Read"
-  stuck_tasks: []
-  test_all: false
-  test_priority: "high_first"
+### Task 3: "Raporte të Avancuara" page
+- **Status**: needs_testing
+- **Priority**: high  
+- **Test scenarios**:
+  1. Navigate to /reports
+  2. Verify charts load: "Të Ardhurat Mujore", "Statusi i Faturave"
+  3. Verify "Përmbledhje TVSH" and "Krahasimi Muaj–Muaj" cards
+  4. Verify period filter works
+  5. Verify info banner text is correct
 
-agent_communication:
-    - agent: "main"
-      message: "Implemented in-app notifications for Excel export. Biznes user creates export, accountant receives notification with download button."
-    - agent: "testing"
-      message: "✅ ALL BACKEND TESTS PASSED! Excel export and notifications system is fully functional. All 5 test categories passed (10/10 individual tests). Subscription validation works, export creation works for Biznes users and rejects free users, notifications are created and retrieved correctly, Excel files download properly (5165 bytes, correct MIME type), and mark-as-read functionality works for both individual and bulk operations. Frontend testing not performed due to system limitations but all backend APIs are working correctly."
+### Task 4: "Dërgim Automatik" removed
+- **Status**: needs_testing
+- **Priority**: medium
+- **Test scenarios**:
+  1. Verify button does NOT exist on dashboard
+  2. Verify no related functionality
+
+## API Endpoints to Test
+- GET /api/excel/download?user_id=X - Downloads Excel (no notification)
+- POST /api/excel/send - Sends to accountant + creates notification
+- GET /api/reports/summary - Returns analytics data
+
+## Test URLs
+- http://localhost:3000/dashboard - Business user dashboard
+- http://localhost:3000/dashboard?user=accountant - Accountant view
+- http://localhost:3000/reports - Reports page
+
+## Test Credentials
+- Biznes User: demo-user-123
+- Accountant User: accountant-user-001
+
+## agent_communication
+- agent: main
+- message: Implemented new UX for Export & Send. "Shkarko Excel" downloads only, "Dërgo te Kontabilisti" sends with notification. "Raporte të Avancuara" is now a full analytics page. "Dërgim Automatik" removed.
