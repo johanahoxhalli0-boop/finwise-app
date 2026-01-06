@@ -589,7 +589,7 @@ def test_me_probleme_flow():
         
         if response.status_code == 400:
             response_text = response.text
-            expected_message = "comment"
+            expected_message = "komentin"  # Albanian word for comment
             
             results.add_result(
                 "Task 3.5 - Accountant flag without comment fails", 
