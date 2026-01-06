@@ -1,20 +1,46 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { FileSpreadsheet, Send, Calendar, Receipt, Calculator, Loader2, AlertTriangle, UserCircle, Table2, CheckCircle2, Clock } from 'lucide-react';
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { 
+  FileSpreadsheet, Send, Calendar, Receipt, Calculator, Loader2, 
+  AlertTriangle, UserCircle, Table2, CheckCircle2, Clock, Check,
+  Flag, Edit3, X, Save
+} from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import axios from 'axios';
+
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const API = `${BACKEND_URL}/api`;
 
 const SendExcelModal = ({ 
   isOpen, 
   onClose, 
   onConfirm, 
   loading = false,
-  invoices = [],
-  businessName = "Demo Biznes SH.P.K"
+  invoices: initialInvoices = [],
+  onInvoicesChange,
+  businessName = "Demo Biznes SH.P.K",
+  businessUserId = "demo-user-123"
 }) => {
+  const [invoices, setInvoices] = useState(initialInvoices);
+  const [editingInvoice, setEditingInvoice] = useState(null);
+  const [editSheetOpen, setEditSheetOpen] = useState(false);
+  const [actionLoading, setActionLoading] = useState(null);
+  const [editForm, setEditForm] = useState({});
+
+  // Sync invoices when prop changes
+  React.useEffect(() => {
+    setInvoices(initialInvoices);
+  }, [initialInvoices]);
+
   // Get current month info
   const now = new Date();
   const monthNames = [
@@ -24,7 +50,7 @@ const SendExcelModal = ({
   const currentMonth = monthNames[now.getMonth()];
   const currentYear = now.getFullYear();
   
-  // Calculate totals from invoices
+  // Calculate totals
   const parseAmount = (amountStr) => {
     const num = parseFloat(amountStr?.replace('€', '').replace(',', '.').trim() || '0');
     return isNaN(num) ? 0 : num;
@@ -33,6 +59,113 @@ const SendExcelModal = ({
   const totalAmount = invoices.reduce((sum, inv) => sum + parseAmount(inv.amount), 0);
   const problemCount = invoices.filter(inv => inv.status === 'Me Probleme').length;
   const problematicInvoices = invoices.filter(inv => inv.status === 'Me Probleme');
+
+  // Handle approve action
+  const handleApprove = async (invoice) => {
+    setActionLoading(invoice.id);
+    
+    try {
+      await axios.post(`${API}/invoices/action`, {
+        invoice_id: invoice.id,
+        action: "approve"
+      });
+      
+      // Update local state
+      const updatedInvoices = invoices.map(inv => 
+        inv.id === invoice.id 
+          ? { ...inv, status: 'Aprovuar', issue_hint: '' }
+          : inv
+      );
+      setInvoices(updatedInvoices);
+      
+      // Notify parent
+      if (onInvoicesChange) {
+        onInvoicesChange(updatedInvoices);
+      }
+    } catch (err) {
+      console.error('Error approving invoice:', err);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  // Open edit sheet
+  const handleOpenEdit = (invoice) => {
+    setEditingInvoice(invoice);
+    setEditForm({
+      date: invoice.date,
+      furnitori: invoice.furnitori,
+      pershkrimi: invoice.pershkrimi,
+      amount: invoice.amount.replace('€', '').trim(),
+      tvsh: invoice.tvsh.replace('€', '').trim(),
+      status: 'Në Pritje',
+      comment: '',
+      notifyBusiness: false,
+    });
+    setEditSheetOpen(true);
+  };
+
+  // Handle save edit
+  const handleSaveEdit = async () => {
+    if (!editingInvoice) return;
+    
+    setActionLoading(editingInvoice.id);
+    
+    try {
+      // Call flag action
+      await axios.post(`${API}/invoices/action`, {
+        invoice_id: editingInvoice.id,
+        action: "flag",
+        new_status: editForm.status,
+        comment: editForm.comment,
+        updated_data: {
+          date: editForm.date,
+          furnitori: editForm.furnitori,
+          pershkrimi: editForm.pershkrimi,
+          amount: editForm.amount,
+          tvsh: editForm.tvsh,
+        }
+      });
+      
+      // If notify business is checked, send notification
+      if (editForm.notifyBusiness && editForm.comment) {
+        await axios.post(`${API}/invoices/flag-notify`, {
+          business_user_id: businessUserId,
+          invoice_id: editingInvoice.id,
+          message: `Fatura #${editingInvoice.id} kërkon korrigjim: ${editForm.comment}`
+        });
+      }
+      
+      // Update local state
+      const updatedInvoices = invoices.map(inv => 
+        inv.id === editingInvoice.id 
+          ? { 
+              ...inv, 
+              date: editForm.date,
+              furnitori: editForm.furnitori,
+              pershkrimi: editForm.pershkrimi,
+              amount: `${editForm.amount}€`,
+              tvsh: `${editForm.tvsh}€`,
+              status: editForm.status,
+              issue_hint: editForm.comment || inv.issue_hint,
+            }
+          : inv
+      );
+      setInvoices(updatedInvoices);
+      
+      // Notify parent
+      if (onInvoicesChange) {
+        onInvoicesChange(updatedInvoices);
+      }
+      
+      setEditSheetOpen(false);
+      setEditingInvoice(null);
+    } catch (err) {
+      console.error('Error saving edit:', err);
+    } finally {
+      setActionLoading(null);
+    }
+  };
 
   // Status badge styling
   const getStatusBadge = (status) => {
@@ -64,7 +197,7 @@ const SendExcelModal = ({
   };
 
   // Truncate text with tooltip
-  const TruncatedText = ({ text, maxLength = 20 }) => {
+  const TruncatedText = ({ text, maxLength = 18 }) => {
     if (!text) return <span className="text-muted-foreground">—</span>;
     
     if (text.length <= maxLength) {
@@ -85,247 +218,469 @@ const SendExcelModal = ({
     );
   };
 
-  // Invoice row component
-  const InvoiceRow = ({ invoice, isProblematic = false }) => (
-    <div 
-      className={`grid grid-cols-12 gap-3 py-2.5 px-3 border-b last:border-0 items-center ${
-        invoice.status === 'Me Probleme' ? 'bg-red-50/50' : 'hover:bg-muted/30'
-      }`}
-    >
-      {/* Data - 2 cols */}
-      <div className="col-span-2 text-sm text-muted-foreground">
-        {invoice.date}
+  // Invoice row component with actions
+  const InvoiceRow = ({ invoice, showActions = false }) => {
+    const isProblematic = invoice.status === 'Me Probleme';
+    const isLoading = actionLoading === invoice.id;
+    
+    return (
+      <div 
+        className={`grid grid-cols-12 gap-2 py-2.5 px-3 border-b last:border-0 items-center ${
+          isProblematic ? 'bg-red-50/50' : 'hover:bg-muted/30'
+        }`}
+      >
+        {/* Data - 2 cols */}
+        <div className="col-span-2 text-sm text-muted-foreground">
+          {invoice.date}
+        </div>
+        
+        {/* Furnitori - 2 cols */}
+        <div className="col-span-2 font-medium text-sm">
+          <TruncatedText text={invoice.furnitori} maxLength={12} />
+        </div>
+        
+        {/* Përshkrimi - 2 cols */}
+        <div className="col-span-2 text-sm text-muted-foreground">
+          <TruncatedText text={invoice.pershkrimi} maxLength={14} />
+        </div>
+        
+        {/* Shuma - 1 col */}
+        <div className="col-span-1 text-sm font-semibold text-right">
+          {invoice.amount}
+        </div>
+        
+        {/* Status - 2 cols */}
+        <div className="col-span-2 flex justify-center">
+          {getStatusBadge(invoice.status)}
+        </div>
+        
+        {/* Actions - 3 cols (only for problematic) */}
+        <div className="col-span-3 flex justify-end gap-1">
+          {isProblematic ? (
+            <>
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 px-2 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
+                      onClick={() => handleApprove(invoice)}
+                      disabled={isLoading}
+                    >
+                      {isLoading ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <>
+                          <Check className="w-4 h-4 mr-1" />
+                          <span className="text-xs">Aprovo</span>
+                        </>
+                      )}
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>Aprovo faturën</TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+              
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 px-2 text-amber-600 hover:text-amber-700 hover:bg-amber-50"
+                      onClick={() => handleOpenEdit(invoice)}
+                      disabled={isLoading}
+                    >
+                      <Flag className="w-4 h-4 mr-1" />
+                      <span className="text-xs">Edito</span>
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>Edito / Sinjalizjo</TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+            </>
+          ) : (
+            <span className="text-xs text-muted-foreground">—</span>
+          )}
+        </div>
       </div>
-      
-      {/* Furnitori - 3 cols */}
-      <div className="col-span-3 font-medium text-sm">
-        <TruncatedText text={invoice.furnitori} maxLength={15} />
-      </div>
-      
-      {/* Përshkrimi - 3 cols */}
-      <div className="col-span-3 text-sm text-muted-foreground">
-        <TruncatedText text={invoice.pershkrimi} maxLength={18} />
-      </div>
-      
-      {/* Shuma - 2 cols */}
-      <div className="col-span-2 text-sm font-semibold text-right">
-        {invoice.amount}
-      </div>
-      
-      {/* Status - 2 cols */}
-      <div className="col-span-2 flex justify-end">
-        {getStatusBadge(invoice.status)}
-      </div>
-    </div>
-  );
+    );
+  };
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent 
-        className="sm:max-w-[850px] max-h-[90vh] p-0 gap-0 overflow-hidden" 
-        data-testid="send-excel-modal"
-      >
-        {/* Header */}
-        <DialogHeader className="p-6 pb-4 border-b">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-100 to-emerald-200 flex items-center justify-center flex-shrink-0">
-              <Send className="w-6 h-6 text-emerald-600" />
+    <>
+      <Dialog open={isOpen} onOpenChange={onClose}>
+        <DialogContent 
+          className="sm:max-w-[900px] max-h-[90vh] p-0 gap-0 overflow-hidden" 
+          data-testid="send-excel-modal"
+        >
+          {/* Header */}
+          <DialogHeader className="p-6 pb-4 border-b">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-100 to-emerald-200 flex items-center justify-center flex-shrink-0">
+                <Send className="w-6 h-6 text-emerald-600" />
+              </div>
+              <div className="flex-1">
+                <DialogTitle className="text-xl">Po dërgoni Excel-in e muajit aktual</DialogTitle>
+                <DialogDescription className="mt-1">
+                  Kontabilisti do të njoftohet dhe Excel-i do të shfaqet në dashboard-in e tij.
+                </DialogDescription>
+              </div>
             </div>
-            <div className="flex-1">
-              <DialogTitle className="text-xl">Po dërgoni Excel-in e muajit aktual</DialogTitle>
-              <DialogDescription className="mt-1">
-                Kontabilisti do të njoftohet dhe Excel-i do të shfaqet në dashboard-in e tij.
-              </DialogDescription>
-            </div>
-          </div>
-        </DialogHeader>
+          </DialogHeader>
 
-        {/* Content */}
-        <div className="p-6 space-y-5 overflow-y-auto max-h-[calc(90vh-200px)]">
-          {/* Summary Cards Row */}
-          <div className="flex items-center gap-4">
-            {/* Period */}
-            <div className="flex items-center gap-3 flex-1 bg-muted/50 rounded-lg p-3">
-              <div className="w-10 h-10 rounded-lg bg-emerald-100 flex items-center justify-center">
-                <Calendar className="w-5 h-5 text-emerald-600" />
+          {/* Content */}
+          <div className="p-6 space-y-5 overflow-y-auto max-h-[calc(90vh-200px)]">
+            {/* Summary Cards Row */}
+            <div className="flex items-center gap-3">
+              {/* Period */}
+              <div className="flex items-center gap-3 flex-1 bg-muted/50 rounded-lg p-3">
+                <div className="w-9 h-9 rounded-lg bg-emerald-100 flex items-center justify-center">
+                  <Calendar className="w-4 h-4 text-emerald-600" />
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Periudha</p>
+                  <p className="font-semibold text-sm">{currentMonth} {currentYear}</p>
+                </div>
               </div>
-              <div>
-                <p className="text-xs text-muted-foreground">Periudha</p>
-                <p className="font-semibold">{currentMonth} {currentYear}</p>
+              
+              {/* Invoice Count */}
+              <div className="flex items-center gap-2 bg-muted/50 rounded-lg p-3">
+                <Receipt className="w-4 h-4 text-muted-foreground" />
+                <div>
+                  <p className="text-xs text-muted-foreground">Fatura</p>
+                  <p className="font-semibold text-sm">{invoices.length}</p>
+                </div>
+              </div>
+              
+              {/* Total Amount */}
+              <div className="flex items-center gap-2 bg-muted/50 rounded-lg p-3">
+                <Calculator className="w-4 h-4 text-muted-foreground" />
+                <div>
+                  <p className="text-xs text-muted-foreground">Totali</p>
+                  <p className="font-semibold text-sm">{totalAmount.toFixed(2)}€</p>
+                </div>
+              </div>
+              
+              {/* Problems */}
+              <div className={`flex items-center gap-2 rounded-lg p-3 ${
+                problemCount > 0 ? 'bg-red-50 border border-red-200' : 'bg-muted/50'
+              }`}>
+                <AlertTriangle className={`w-4 h-4 ${problemCount > 0 ? 'text-red-500' : 'text-muted-foreground'}`} />
+                <div>
+                  <p className="text-xs text-muted-foreground">Probleme</p>
+                  <p className={`font-semibold text-sm ${problemCount > 0 ? 'text-red-600' : ''}`}>{problemCount}</p>
+                </div>
               </div>
             </div>
-            
-            {/* Invoice Count */}
-            <div className="flex items-center gap-3 bg-muted/50 rounded-lg p-3">
-              <Receipt className="w-5 h-5 text-muted-foreground" />
-              <div>
-                <p className="text-xs text-muted-foreground">Fatura</p>
-                <p className="font-semibold">{invoices.length}</p>
-              </div>
-            </div>
-            
-            {/* Total Amount */}
-            <div className="flex items-center gap-3 bg-muted/50 rounded-lg p-3">
-              <Calculator className="w-5 h-5 text-muted-foreground" />
-              <div>
-                <p className="text-xs text-muted-foreground">Totali</p>
-                <p className="font-semibold">{totalAmount.toFixed(2)}€</p>
-              </div>
-            </div>
-            
-            {/* Problems */}
-            <div className={`flex items-center gap-3 rounded-lg p-3 ${
-              problemCount > 0 ? 'bg-red-50 border border-red-200' : 'bg-muted/50'
-            }`}>
-              <AlertTriangle className={`w-5 h-5 ${problemCount > 0 ? 'text-red-500' : 'text-muted-foreground'}`} />
-              <div>
-                <p className="text-xs text-muted-foreground">Probleme</p>
-                <p className={`font-semibold ${problemCount > 0 ? 'text-red-600' : ''}`}>{problemCount}</p>
-              </div>
-            </div>
-          </div>
 
-          {/* Excel Preview with Tabs */}
-          <div className="border rounded-xl overflow-hidden">
-            {/* Header */}
-            <div className="bg-emerald-600 text-white px-4 py-2.5 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <FileSpreadsheet className="w-4 h-4" />
-                <span className="font-medium">Pamja e Excel-it</span>
+            {/* Excel Preview with Tabs */}
+            <div className="border rounded-xl overflow-hidden">
+              {/* Header */}
+              <div className="bg-emerald-600 text-white px-4 py-2.5 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <FileSpreadsheet className="w-4 h-4" />
+                  <span className="font-medium">Pamja e Excel-it</span>
+                </div>
+                <Badge variant="secondary" className="bg-emerald-700/50 text-white border-0">
+                  <Table2 className="w-3 h-3 mr-1" />
+                  2 Sheets
+                </Badge>
               </div>
-              <Badge variant="secondary" className="bg-emerald-700/50 text-white border-0">
-                <Table2 className="w-3 h-3 mr-1" />
-                2 Sheets
-              </Badge>
-            </div>
-            
-            <Tabs defaultValue="all" className="w-full">
-              <TabsList className="w-full justify-start rounded-none border-b bg-muted/30 p-0 h-auto">
-                <TabsTrigger 
-                  value="all" 
-                  className="rounded-none border-b-2 border-transparent data-[state=active]:border-emerald-600 data-[state=active]:bg-transparent data-[state=active]:shadow-none px-5 py-2.5 font-medium"
-                >
-                  Të gjitha
-                  <Badge variant="secondary" className="ml-2 bg-emerald-100 text-emerald-700">
-                    {invoices.length}
-                  </Badge>
-                </TabsTrigger>
-                <TabsTrigger 
-                  value="problems" 
-                  className="rounded-none border-b-2 border-transparent data-[state=active]:border-red-500 data-[state=active]:bg-transparent data-[state=active]:shadow-none px-5 py-2.5 font-medium"
-                >
-                  Problematikat
-                  <Badge 
-                    variant="secondary" 
-                    className={`ml-2 ${problemCount > 0 ? 'bg-red-100 text-red-700' : 'bg-muted text-muted-foreground'}`}
+              
+              <Tabs defaultValue="all" className="w-full">
+                <TabsList className="w-full justify-start rounded-none border-b bg-muted/30 p-0 h-auto">
+                  <TabsTrigger 
+                    value="all" 
+                    className="rounded-none border-b-2 border-transparent data-[state=active]:border-emerald-600 data-[state=active]:bg-transparent data-[state=active]:shadow-none px-5 py-2.5 font-medium"
                   >
-                    {problemCount}
-                  </Badge>
-                </TabsTrigger>
-              </TabsList>
-              
-              {/* Sheet 1: Të gjitha */}
-              <TabsContent value="all" className="mt-0">
-                {/* Table Header */}
-                <div className="grid grid-cols-12 gap-3 py-2 px-3 bg-muted/50 border-b text-xs font-medium text-muted-foreground">
-                  <div className="col-span-2">Data</div>
-                  <div className="col-span-3">Furnitori</div>
-                  <div className="col-span-3">Përshkrimi</div>
-                  <div className="col-span-2 text-right">Shuma</div>
-                  <div className="col-span-2 text-right">Status</div>
-                </div>
+                    Të gjitha
+                    <Badge variant="secondary" className="ml-2 bg-emerald-100 text-emerald-700">
+                      {invoices.length}
+                    </Badge>
+                  </TabsTrigger>
+                  <TabsTrigger 
+                    value="problems" 
+                    className="rounded-none border-b-2 border-transparent data-[state=active]:border-red-500 data-[state=active]:bg-transparent data-[state=active]:shadow-none px-5 py-2.5 font-medium"
+                  >
+                    Problematikat
+                    <Badge 
+                      variant="secondary" 
+                      className={`ml-2 ${problemCount > 0 ? 'bg-red-100 text-red-700' : 'bg-muted text-muted-foreground'}`}
+                    >
+                      {problemCount}
+                    </Badge>
+                  </TabsTrigger>
+                </TabsList>
                 
-                {/* Table Body */}
-                <ScrollArea className="max-h-[200px]">
-                  <div>
-                    {invoices.map((invoice, i) => (
-                      <InvoiceRow key={i} invoice={invoice} />
-                    ))}
+                {/* Sheet 1: Të gjitha */}
+                <TabsContent value="all" className="mt-0">
+                  {/* Table Header */}
+                  <div className="grid grid-cols-12 gap-2 py-2 px-3 bg-muted/50 border-b text-xs font-medium text-muted-foreground">
+                    <div className="col-span-2">Data</div>
+                    <div className="col-span-2">Furnitori</div>
+                    <div className="col-span-2">Përshkrimi</div>
+                    <div className="col-span-1 text-right">Shuma</div>
+                    <div className="col-span-2 text-center">Status</div>
+                    <div className="col-span-3 text-right">Veprime</div>
                   </div>
-                </ScrollArea>
-              </TabsContent>
-              
-              {/* Sheet 2: Problematikat */}
-              <TabsContent value="problems" className="mt-0">
-                {/* Table Header */}
-                <div className="grid grid-cols-12 gap-3 py-2 px-3 bg-red-50 border-b text-xs font-medium text-red-700">
-                  <div className="col-span-2">Data</div>
-                  <div className="col-span-3">Furnitori</div>
-                  <div className="col-span-3">Përshkrimi</div>
-                  <div className="col-span-2 text-right">Shuma</div>
-                  <div className="col-span-2 text-right">Status</div>
-                </div>
-                
-                {/* Table Body */}
-                {problematicInvoices.length > 0 ? (
-                  <ScrollArea className="max-h-[200px]">
+                  
+                  {/* Table Body */}
+                  <ScrollArea className="max-h-[220px]">
                     <div>
-                      {problematicInvoices.map((invoice, i) => (
-                        <InvoiceRow key={i} invoice={invoice} isProblematic />
+                      {invoices.map((invoice, i) => (
+                        <InvoiceRow key={invoice.id} invoice={invoice} showActions />
                       ))}
                     </div>
                   </ScrollArea>
-                ) : (
-                  <div className="py-8 text-center text-muted-foreground">
-                    <CheckCircle2 className="w-8 h-8 mx-auto mb-2 text-emerald-500" />
-                    <p className="text-sm">Asnjë faturë me probleme</p>
-                    <p className="text-xs text-muted-foreground mt-1">Sheet-i ekziston por është bosh</p>
+                </TabsContent>
+                
+                {/* Sheet 2: Problematikat */}
+                <TabsContent value="problems" className="mt-0">
+                  {/* Table Header */}
+                  <div className="grid grid-cols-12 gap-2 py-2 px-3 bg-red-50 border-b text-xs font-medium text-red-700">
+                    <div className="col-span-2">Data</div>
+                    <div className="col-span-2">Furnitori</div>
+                    <div className="col-span-2">Përshkrimi</div>
+                    <div className="col-span-1 text-right">Shuma</div>
+                    <div className="col-span-2 text-center">Status</div>
+                    <div className="col-span-3 text-right">Veprime</div>
                   </div>
+                  
+                  {/* Table Body */}
+                  {problematicInvoices.length > 0 ? (
+                    <ScrollArea className="max-h-[220px]">
+                      <div>
+                        {problematicInvoices.map((invoice, i) => (
+                          <InvoiceRow key={invoice.id} invoice={invoice} showActions />
+                        ))}
+                      </div>
+                    </ScrollArea>
+                  ) : (
+                    <div className="py-8 text-center text-muted-foreground">
+                      <CheckCircle2 className="w-8 h-8 mx-auto mb-2 text-emerald-500" />
+                      <p className="text-sm font-medium">Të gjitha faturat janë në rregull!</p>
+                      <p className="text-xs text-muted-foreground mt-1">Asnjë faturë me probleme</p>
+                    </div>
+                  )}
+                </TabsContent>
+              </Tabs>
+            </div>
+
+            {/* Info Note */}
+            <p className="text-xs text-muted-foreground text-center">
+              Excel-i final përfshin të gjitha kolonat. Veprimet ndryshojnë statusin në kohë reale.
+            </p>
+
+            {/* Recipient Info */}
+            <div className="flex items-center gap-3 p-4 bg-blue-50 rounded-xl border border-blue-100">
+              <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center">
+                <UserCircle className="w-5 h-5 text-blue-600" />
+              </div>
+              <div className="flex-1">
+                <p className="font-medium text-blue-900">Kontabilisti juaj</p>
+                <p className="text-sm text-blue-600">Do të marrë njoftim brenda app-it</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Footer */}
+          <DialogFooter className="p-4 border-t bg-muted/30">
+            <div className="flex items-center justify-between w-full">
+              <div className="text-sm text-muted-foreground">
+                {problemCount > 0 && (
+                  <span className="text-amber-600">
+                    <AlertTriangle className="w-4 h-4 inline mr-1" />
+                    {problemCount} fatura me probleme
+                  </span>
                 )}
-              </TabsContent>
-            </Tabs>
+              </div>
+              <div className="flex items-center gap-3">
+                <Button 
+                  variant="outline" 
+                  onClick={onClose}
+                  disabled={loading}
+                  className="px-6"
+                >
+                  Anulo
+                </Button>
+                <Button 
+                  onClick={() => onConfirm(invoices)}
+                  disabled={loading}
+                  className="px-6 bg-emerald-600 hover:bg-emerald-700"
+                  data-testid="confirm-send-excel"
+                >
+                  {loading ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      Duke dërguar...
+                    </>
+                  ) : (
+                    <>
+                      <Send className="w-4 h-4 mr-2" />
+                      Dërgo te Kontabilisti
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit/Flag Side Sheet */}
+      <Sheet open={editSheetOpen} onOpenChange={setEditSheetOpen}>
+        <SheetContent className="sm:max-w-md" data-testid="edit-invoice-sheet">
+          <SheetHeader>
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-lg bg-amber-100 flex items-center justify-center">
+                <Edit3 className="w-5 h-5 text-amber-600" />
+              </div>
+              <div>
+                <SheetTitle>Edito Faturën #{editingInvoice?.id}</SheetTitle>
+                <SheetDescription>
+                  Ndrysho të dhënat ose sinjalizoje për korrigjim
+                </SheetDescription>
+              </div>
+            </div>
+          </SheetHeader>
+
+          <div className="py-6 space-y-4">
+            {/* Date */}
+            <div className="space-y-2">
+              <Label htmlFor="date">Data</Label>
+              <Input
+                id="date"
+                type="date"
+                value={editForm.date || ''}
+                onChange={(e) => setEditForm({ ...editForm, date: e.target.value })}
+              />
+            </div>
+
+            {/* Supplier */}
+            <div className="space-y-2">
+              <Label htmlFor="furnitori">Furnitori</Label>
+              <Input
+                id="furnitori"
+                value={editForm.furnitori || ''}
+                onChange={(e) => setEditForm({ ...editForm, furnitori: e.target.value })}
+              />
+            </div>
+
+            {/* Description */}
+            <div className="space-y-2">
+              <Label htmlFor="pershkrimi">Përshkrimi</Label>
+              <Input
+                id="pershkrimi"
+                value={editForm.pershkrimi || ''}
+                onChange={(e) => setEditForm({ ...editForm, pershkrimi: e.target.value })}
+              />
+            </div>
+
+            {/* Amount & VAT */}
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="amount">Shuma (€)</Label>
+                <Input
+                  id="amount"
+                  type="number"
+                  step="0.01"
+                  value={editForm.amount || ''}
+                  onChange={(e) => setEditForm({ ...editForm, amount: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="tvsh">TVSH (€)</Label>
+                <Input
+                  id="tvsh"
+                  type="number"
+                  step="0.01"
+                  value={editForm.tvsh || ''}
+                  onChange={(e) => setEditForm({ ...editForm, tvsh: e.target.value })}
+                />
+              </div>
+            </div>
+
+            {/* Status */}
+            <div className="space-y-2">
+              <Label>Statusi i ri</Label>
+              <Select 
+                value={editForm.status} 
+                onValueChange={(value) => setEditForm({ ...editForm, status: value })}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Aprovuar">
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                      Aprovuar
+                    </div>
+                  </SelectItem>
+                  <SelectItem value="Në Pritje">
+                    <div className="flex items-center gap-2">
+                      <Clock className="w-4 h-4 text-amber-500" />
+                      Në Pritje
+                    </div>
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Comment */}
+            <div className="space-y-2">
+              <Label htmlFor="comment">Koment / Shënim</Label>
+              <Textarea
+                id="comment"
+                placeholder="Shënime shtesë ose arsye për ndryshimin..."
+                value={editForm.comment || ''}
+                onChange={(e) => setEditForm({ ...editForm, comment: e.target.value })}
+                rows={3}
+              />
+            </div>
+
+            {/* Notify Business Checkbox */}
+            <div className="flex items-center gap-3 p-3 bg-amber-50 rounded-lg border border-amber-100">
+              <input
+                type="checkbox"
+                id="notifyBusiness"
+                checked={editForm.notifyBusiness || false}
+                onChange={(e) => setEditForm({ ...editForm, notifyBusiness: e.target.checked })}
+                className="w-4 h-4 rounded border-amber-300 text-amber-600 focus:ring-amber-500"
+              />
+              <label htmlFor="notifyBusiness" className="text-sm">
+                <span className="font-medium text-amber-900">Njofto biznesin</span>
+                <p className="text-xs text-amber-600">Biznesi do të marrë njoftim për korrigjimin e kërkuar</p>
+              </label>
+            </div>
           </div>
 
-          {/* Info Note */}
-          <p className="text-xs text-muted-foreground text-center">
-            Excel-i final përfshin të gjitha kolonat: Nr/ID, Data, Furnitori, Përshkrimi, Shuma, TVSH, Status, IssueHint, Shënim Kontabilisti
-          </p>
-
-          {/* Recipient Info */}
-          <div className="flex items-center gap-3 p-4 bg-blue-50 rounded-xl border border-blue-100">
-            <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center">
-              <UserCircle className="w-5 h-5 text-blue-600" />
-            </div>
-            <div className="flex-1">
-              <p className="font-medium text-blue-900">Kontabilisti juaj</p>
-              <p className="text-sm text-blue-600">Do të marrë njoftim brenda app-it</p>
-            </div>
-          </div>
-        </div>
-
-        {/* Footer */}
-        <DialogFooter className="p-4 border-t bg-muted/30">
-          <div className="flex items-center justify-end gap-3 w-full">
+          <SheetFooter className="flex-row gap-3">
             <Button 
               variant="outline" 
-              onClick={onClose}
-              disabled={loading}
-              className="px-6"
+              onClick={() => setEditSheetOpen(false)}
+              className="flex-1"
             >
               Anulo
             </Button>
             <Button 
-              onClick={onConfirm}
-              disabled={loading}
-              className="px-6 bg-emerald-600 hover:bg-emerald-700"
-              data-testid="confirm-send-excel"
+              onClick={handleSaveEdit}
+              disabled={actionLoading === editingInvoice?.id}
+              className="flex-1 bg-amber-600 hover:bg-amber-700"
             >
-              {loading ? (
-                <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Duke dërguar...
-                </>
+              {actionLoading === editingInvoice?.id ? (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
               ) : (
-                <>
-                  <Send className="w-4 h-4 mr-2" />
-                  Dërgo te Kontabilisti
-                </>
+                <Save className="w-4 h-4 mr-2" />
               )}
+              Ruaj Ndryshimet
             </Button>
-          </div>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
+    </>
   );
 };
 
