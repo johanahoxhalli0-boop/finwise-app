@@ -331,6 +331,13 @@ const PricingCard = ({ plan, isYearly, onLockedFeatureClick, onStartTrial, onDem
               </Badge>
             </div>
           )}
+          {/* Trial info - shown under price */}
+          {plan.trialDays && !isDemoMode && (
+            <div className="mt-3 flex items-center gap-2 text-sm text-emerald-600 dark:text-emerald-400">
+              <Clock className="w-4 h-4" />
+              <span className="font-medium">Provë falas: {plan.trialDays} ditë (pa kartë krediti)</span>
+            </div>
+          )}
         </div>
 
         <div className="space-y-3">
