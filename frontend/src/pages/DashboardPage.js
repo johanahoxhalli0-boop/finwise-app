@@ -743,17 +743,18 @@ const DashboardPage = () => {
         onClose={() => setShowSendExcelModal(false)}
         onConfirm={handleConfirmSendExcel}
         loading={sendLoading}
-        invoices={invoices}
+        invoices={excelPreview?.invoices || invoices}
         onInvoicesChange={setInvoices}
         onInvoiceAction={handleInvoiceAction}
         businessName="Demo Biznes SH.P.K"
         businessUserId={CURRENT_USER_ID}
         userRole={userRole}
+        excelPreview={excelPreview}
       />
       
       {/* Download Excel Preview Modal */}
       <Dialog open={showDownloadModal} onOpenChange={setShowDownloadModal}>
-        <DialogContent className="sm:max-w-lg" data-testid="download-excel-modal">
+        <DialogContent className="sm:max-w-[700px]" data-testid="download-excel-modal">
           <DialogHeader>
             <div className="mx-auto w-14 h-14 rounded-full bg-gradient-to-br from-blue-100 to-blue-200 flex items-center justify-center mb-3">
               <Download className="w-7 h-7 text-blue-600" />
@@ -770,34 +771,53 @@ const DashboardPage = () => {
               <div className="flex items-center justify-between">
                 <span className="text-sm text-blue-700">Periudha:</span>
                 <span className="font-medium text-blue-900">
-                  {new Date().toLocaleDateString('sq-AL', { month: 'long', year: 'numeric' })}
+                  {excelPreview?.period?.display || new Date().toLocaleDateString('sq-AL', { month: 'long', year: 'numeric' })}
+                </span>
+              </div>
+              <div className="flex items-center justify-between mt-2">
+                <span className="text-sm text-blue-700">Totali:</span>
+                <span className="font-medium text-blue-900">
+                  {formatAmount(excelPreview?.stats?.total_amount || 0)}
                 </span>
               </div>
             </div>
 
-            {/* Summary */}
-            <div className="grid grid-cols-3 gap-3">
-              <div className="text-center p-3 bg-muted/50 rounded-lg">
-                <p className="text-2xl font-bold">{invoiceStats.total}</p>
+            {/* Summary - Status counters */}
+            <div className="grid grid-cols-4 gap-2">
+              <div className="text-center p-2 bg-muted/50 rounded-lg">
+                <p className="text-xl font-bold">{excelPreview?.stats?.total || invoiceStats.total}</p>
                 <p className="text-xs text-muted-foreground">Fatura</p>
               </div>
-              <div className="text-center p-3 bg-emerald-50 rounded-lg">
-                <p className="text-2xl font-bold text-emerald-600">{invoiceStats.approved}</p>
+              <div className="text-center p-2 bg-emerald-50 rounded-lg">
+                <p className="text-xl font-bold text-emerald-600">{excelPreview?.stats?.approved || invoiceStats.approved}</p>
                 <p className="text-xs text-emerald-600">Aprovuara</p>
               </div>
-              <div className="text-center p-3 bg-red-50 rounded-lg">
-                <p className="text-2xl font-bold text-red-600">{invoiceStats.problems}</p>
+              <div className="text-center p-2 bg-amber-50 rounded-lg">
+                <p className="text-xl font-bold text-amber-600">{excelPreview?.stats?.pending || invoiceStats.pending}</p>
+                <p className="text-xs text-amber-600">Në Pritje</p>
+              </div>
+              <div className="text-center p-2 bg-red-50 rounded-lg">
+                <p className="text-xl font-bold text-red-600">{excelPreview?.stats?.problems || invoiceStats.problems}</p>
                 <p className="text-xs text-red-600">Me Probleme</p>
               </div>
             </div>
 
-            {/* Invoice Preview */}
+            {/* Invoice Preview - Compact Table */}
             <div className="border rounded-lg overflow-hidden">
-              <div className="bg-muted/50 px-3 py-2 text-xs font-medium text-muted-foreground border-b">
-                Faturat që do të përfshihen:
+              <div className="bg-muted/50 px-3 py-2 text-xs font-medium text-muted-foreground border-b flex justify-between">
+                <span>Faturat që do të përfshihen:</span>
+                <span>({excelPreview?.invoices?.length || invoices.length} fatura)</span>
               </div>
-              <div className="max-h-[150px] overflow-y-auto">
-                {invoices.slice(0, 5).map((inv) => (
+              <div className="max-h-[180px] overflow-y-auto">
+                {/* Compact table header */}
+                <div className="grid grid-cols-12 gap-1 px-3 py-1.5 bg-muted/30 text-xs font-medium text-muted-foreground border-b">
+                  <div className="col-span-2">Data</div>
+                  <div className="col-span-3">Furnitori</div>
+                  <div className="col-span-2 text-right">Shuma</div>
+                  <div className="col-span-2 text-right">TVSH</div>
+                  <div className="col-span-3 text-center">Status</div>
+                </div>
+                {(excelPreview?.invoices || invoices).map((inv) => (
                   <div key={inv.id} className="flex items-center justify-between px-3 py-2 border-b last:border-0 text-sm">
                     <span className="truncate flex-1">{inv.furnitori}</span>
                     <span className="text-muted-foreground ml-2">{formatAmount(inv.amount)}</span>
