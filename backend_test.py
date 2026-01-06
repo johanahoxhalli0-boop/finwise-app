@@ -510,30 +510,39 @@ def test_subscription_access():
     return results.summary()
 
 def main():
-    """Run all backend tests"""
-    print("🚀 Starting FinWise Excel Export & Notifications Backend Tests")
+    """Run all backend tests for new UX changes"""
+    print("🚀 Starting FinWise Excel Export & Reports UX Changes Backend Tests")
     print(f"Backend URL: {BACKEND_URL}")
     print(f"Biznes User: {BIZNES_USER_ID}")
     print(f"Accountant User: {ACCOUNTANT_USER_ID}")
+    print("\nTesting new UX changes:")
+    print("1. 'Shkarko Excel' - Direct download, no notification")
+    print("2. 'Dërgo te Kontabilisti' - Send with notification")
+    print("3. 'Raporte të Avancuara' - Analytics data")
+    print("4. 'Dërgim Automatik' - Should be removed")
     
     all_passed = True
     
     # Run tests in sequence
     test_results = [
-        test_subscription_validation(),
-        test_excel_export_creation(),
-        test_notifications_system(),
-        test_excel_download(),
-        test_mark_as_read()
+        test_subscription_access(),
+        test_shkarko_excel_download(),
+        test_dergo_te_kontabilisti(),
+        test_raporte_te_avancuara(),
+        test_dergim_automatik_removed()
     ]
     
     all_passed = all(test_results)
     
     print(f"\n{'='*60}")
     if all_passed:
-        print("🎉 ALL BACKEND TESTS PASSED!")
+        print("🎉 ALL UX CHANGES BACKEND TESTS PASSED!")
+        print("✅ 'Shkarko Excel' works correctly (download only)")
+        print("✅ 'Dërgo te Kontabilisti' works correctly (with notification)")
+        print("✅ 'Raporte të Avancuara' provides analytics data")
+        print("✅ 'Dërgim Automatik' is properly removed")
     else:
-        print("❌ SOME BACKEND TESTS FAILED!")
+        print("❌ SOME UX CHANGES BACKEND TESTS FAILED!")
         print("Check the detailed results above for specific failures.")
     print(f"{'='*60}")
     
