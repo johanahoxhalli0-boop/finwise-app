@@ -520,6 +520,14 @@ const DashboardPage = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-background to-muted/30">
+      {/* Trial Expired Full-Screen Blocker */}
+      {showExpiredBlocker && (
+        <TrialExpiredBlocker 
+          planName={subscription?.plan || currentPlan}
+          onClose={() => setShowExpiredBlocker(false)}
+        />
+      )}
+
       {/* Trial Banner */}
       <TrialBanner onUpgradeClick={() => navigate('/pricing')} />
 
