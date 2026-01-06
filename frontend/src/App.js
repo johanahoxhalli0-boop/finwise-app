@@ -366,17 +366,17 @@ const PricingCard = ({ plan, isYearly, onLockedFeatureClick, onStartTrial, onDem
           }`}
           variant={plan.popular || (isCurrentPlan && isTrialActive) ? 'default' : 'outline'}
           size="lg"
-          onClick={handleStartTrial}
+          onClick={handleClick}
           disabled={isButtonDisabled()}
           data-testid={`cta-btn-${plan.id}`}
         >
-          {startingTrial && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+          {(startingTrial || switching) && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
           {getButtonText()}
-          {!isButtonDisabled() && !startingTrial && <ArrowRight className="w-4 h-4 ml-2" />}
+          {!isButtonDisabled() && !startingTrial && !switching && <ArrowRight className="w-4 h-4 ml-2" />}
         </Button>
         <p className="text-xs text-muted-foreground text-center flex items-center justify-center gap-1">
           <Clock className="w-3 h-3" />
-          {isTrialUsed ? "Pa kartë krediti" : plan.trial}
+          {isDemoMode ? "Ndrysho planin menjëherë" : (isTrialUsed ? "Pa kartë krediti" : plan.trial)}
         </p>
       </CardFooter>
     </Card>
