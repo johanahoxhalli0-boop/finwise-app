@@ -396,8 +396,21 @@ const PricingPageContent = () => {
   const [trialStartedModal, setTrialStartedModal] = useState({ isOpen: false, planName: '', daysRemaining: 0 });
   const [showExpiredModal, setShowExpiredModal] = useState(false);
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const { toast } = useToast();
   
-  const { startTrial, isTrialExpired, fetchTrialStatus, trialStatus } = useTrialContext();
+  const { startTrial, isTrialExpired, fetchTrialStatus, trialStatus, currentPlan } = useTrialContext();
+
+  // Check if user is in demo mode (coming from dashboard or has user param)
+  const isDemoMode = searchParams.get('demo') === 'true' || searchParams.get('user') !== null;
+  
+  // Get demo user ID based on URL params
+  const getDemoUserId = () => {
+    const userType = searchParams.get('user');
+    if (userType === 'accountant') return 'accountant-user-001';
+    if (userType === 'enterprise') return 'enterprise-user-001';
+    return 'demo-user-123';
+  };
 
   // Check for expired trial on mount
   useEffect(() => {
@@ -418,6 +431,55 @@ const PricingPageContent = () => {
         isOpen: true, 
         planName, 
         daysRemaining: result.data.days_remaining 
+      });
+    }
+  };
+
+  // Handle demo switch from pricing cards
+  const handleDemoSwitch = async (planId) => {
+    const userId = getDemoUserId();
+    
+    // Map plan ID to role and plan
+    const planConfig = {
+      business: { role: 'business', plan: 'BUSINESS' },
+      accountant: { role: 'accountant', plan: 'ACCOUNTANT' },
+      enterprise: { role: 'accountant', plan: 'ENTERPRISE' },
+    };
+    
+    const config = planConfig[planId] || planConfig.business;
+    
+    try {
+      const response = await axios.post(`${API}/demo/switch`, {
+        user_id: userId,
+        role: config.role,
+        plan: config.plan,
+      });
+      
+      if (response.data.ok) {
+        toast({
+          title: "✅ Plani u ndryshua",
+          description: response.data.message,
+        });
+        
+        // Redirect to dashboard with appropriate user param
+        let dashboardUrl = '/dashboard';
+        if (config.role === 'accountant' && config.plan === 'ENTERPRISE') {
+          dashboardUrl = '/dashboard?user=enterprise';
+        } else if (config.role === 'accountant') {
+          dashboardUrl = '/dashboard?user=accountant';
+        }
+        
+        // Small delay before navigation for toast to show
+        setTimeout(() => {
+          navigate(dashboardUrl);
+        }, 500);
+      }
+    } catch (err) {
+      console.error('Demo switch error:', err);
+      toast({
+        title: "Gabim",
+        description: err.response?.data?.detail || "Ndodhi një gabim. Provo përsëri.",
+        variant: "destructive",
       });
     }
   };
