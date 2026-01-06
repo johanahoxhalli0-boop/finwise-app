@@ -2773,7 +2773,8 @@ async def get_current_user(user_id: str):
     # Get effective plan (derived from role if not set)
     effective_plan = get_effective_plan(user)
     
-    return {
+    # Base response
+    response = {
         "id": user.get("id"),
         "email": user.get("email"),
         "name": user.get("name"),
@@ -2782,6 +2783,26 @@ async def get_current_user(user_id: str):
         "business_id": user.get("business_id"),
         "linked_business_ids": user.get("linked_business_ids", []),
     }
+    
+    # Add accountant eligibility info if user is accountant
+    role = user.get("role", "")
+    if role in ["accountant", UserRole.ACCOUNTANT]:
+        eligibility = await compute_accountant_eligibility(user_id)
+        response["active_business_count"] = eligibility["active_business_count"]
+        response["free_eligible"] = eligibility["free_eligible"]
+        response["effective_plan_status"] = eligibility["effective_plan_status"]
+        
+        # If eligible for free, update plan status
+        if eligibility["free_eligible"]:
+            response["plan_status_message"] = f"FALAS - Keni {eligibility['active_business_count']} biznese aktive"
+        elif eligibility["effective_plan_status"] == "PAID_REQUIRED":
+            response["plan_status_message"] = "Kërkohet abonim 49€/muaj ose 10 biznese aktive"
+        elif eligibility["effective_plan_status"] == "TRIAL":
+            response["plan_status_message"] = "Trial aktiv"
+        elif eligibility["effective_plan_status"] == "ACTIVE":
+            response["plan_status_message"] = "Abonimi aktiv"
+    
+    return response
 
 
 # ============================================
