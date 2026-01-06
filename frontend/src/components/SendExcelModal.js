@@ -673,13 +673,23 @@ const SendExcelModal = ({
               <div>
                 <SheetTitle>Edito Faturën #{editingInvoice?.id}</SheetTitle>
                 <SheetDescription>
-                  Ndrysho të dhënat ose sinjalizoje për korrigjim
+                  {isAccountant 
+                    ? 'Ndrysho të dhënat ose sinjalizoje për korrigjim'
+                    : 'Ndrysho të dhënat e faturës'}
                 </SheetDescription>
               </div>
             </div>
           </SheetHeader>
 
           <div className="py-6 space-y-4">
+            {/* Show lock warning for business on approved */}
+            {!isAccountant && editingInvoice?.status === 'Aprovuar' && (
+              <div className="flex items-center gap-2 p-3 bg-red-50 rounded-lg border border-red-100 text-red-700 text-sm">
+                <Lock className="w-4 h-4" />
+                Fatura është aprovuar - shumat nuk mund të ndryshohen
+              </div>
+            )}
+
             {/* Date */}
             <div className="space-y-2">
               <Label htmlFor="date">Data</Label>
@@ -711,56 +721,72 @@ const SendExcelModal = ({
               />
             </div>
 
-            {/* Amount & VAT */}
+            {/* Amount & VAT - locked for business on approved invoices */}
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="amount">Shuma (€)</Label>
+                <Label htmlFor="amount" className="flex items-center gap-1">
+                  Shuma (€)
+                  {!isAccountant && editingInvoice?.status === 'Aprovuar' && (
+                    <Lock className="w-3 h-3 text-red-500" />
+                  )}
+                </Label>
                 <Input
                   id="amount"
                   type="number"
                   step="0.01"
                   value={editForm.amount || ''}
                   onChange={(e) => setEditForm({ ...editForm, amount: e.target.value })}
+                  disabled={!isAccountant && editingInvoice?.status === 'Aprovuar'}
+                  className={!isAccountant && editingInvoice?.status === 'Aprovuar' ? 'bg-muted' : ''}
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="tvsh">TVSH (€)</Label>
+                <Label htmlFor="tvsh" className="flex items-center gap-1">
+                  TVSH (€)
+                  {!isAccountant && editingInvoice?.status === 'Aprovuar' && (
+                    <Lock className="w-3 h-3 text-red-500" />
+                  )}
+                </Label>
                 <Input
                   id="tvsh"
                   type="number"
                   step="0.01"
                   value={editForm.tvsh || ''}
                   onChange={(e) => setEditForm({ ...editForm, tvsh: e.target.value })}
+                  disabled={!isAccountant && editingInvoice?.status === 'Aprovuar'}
+                  className={!isAccountant && editingInvoice?.status === 'Aprovuar' ? 'bg-muted' : ''}
                 />
               </div>
             </div>
 
-            {/* Status */}
-            <div className="space-y-2">
-              <Label>Statusi i ri</Label>
-              <Select 
-                value={editForm.status} 
-                onValueChange={(value) => setEditForm({ ...editForm, status: value })}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Aprovuar">
-                    <div className="flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                      Aprovuar
-                    </div>
-                  </SelectItem>
-                  <SelectItem value="Në Pritje">
-                    <div className="flex items-center gap-2">
-                      <Clock className="w-4 h-4 text-amber-500" />
-                      Në Pritje
-                    </div>
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+            {/* Status - only accountant can change */}
+            {isAccountant && (
+              <div className="space-y-2">
+                <Label>Statusi i ri</Label>
+                <Select 
+                  value={editForm.status} 
+                  onValueChange={(value) => setEditForm({ ...editForm, status: value })}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Aprovuar">
+                      <div className="flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                        Aprovuar
+                      </div>
+                    </SelectItem>
+                    <SelectItem value="Në Pritje">
+                      <div className="flex items-center gap-2">
+                        <Clock className="w-4 h-4 text-amber-500" />
+                        Në Pritje
+                      </div>
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
 
             {/* Comment */}
             <div className="space-y-2">
@@ -774,10 +800,11 @@ const SendExcelModal = ({
               />
             </div>
 
-            {/* Notify Business Checkbox */}
-            <div className="flex items-center gap-3 p-3 bg-amber-50 rounded-lg border border-amber-100">
-              <input
-                type="checkbox"
+            {/* Notify Business Checkbox - only for accountant */}
+            {isAccountant && (
+              <div className="flex items-center gap-3 p-3 bg-amber-50 rounded-lg border border-amber-100">
+                <input
+                  type="checkbox"
                 id="notifyBusiness"
                 checked={editForm.notifyBusiness || false}
                 onChange={(e) => setEditForm({ ...editForm, notifyBusiness: e.target.checked })}
