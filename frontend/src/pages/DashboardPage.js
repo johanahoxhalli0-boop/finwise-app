@@ -46,11 +46,58 @@ const DashboardPage = () => {
   const [sendLoading, setSendLoading] = useState(false);
   const [downloadLoading, setDownloadLoading] = useState(false);
 
-  // Demo invoice data
+  // Demo invoice data - expanded with all fields for accountant
   const demoInvoices = [
-    { id: 1, name: 'Fatura #001', amount: '250.00€', status: 'Aprovuar', date: '2025-01-05' },
-    { id: 2, name: 'Fatura #002', amount: '180.50€', status: 'Në Pritje', date: '2025-01-04' },
-    { id: 3, name: 'Fatura #003', amount: '420.00€', status: 'Me Probleme', date: '2025-01-03' },
+    {
+      id: 1,
+      date: '2025-01-05',
+      furnitori: 'ABC Shpk',
+      pershkrimi: 'Materiale zyre',
+      amount: '250.00€',
+      tvsh: '50.00€',
+      status: 'Aprovuar',
+      issue_hint: '',
+    },
+    {
+      id: 2,
+      date: '2025-01-04',
+      furnitori: 'XYZ Ltd',
+      pershkrimi: 'Shërbime konsulence',
+      amount: '180.50€',
+      tvsh: '36.10€',
+      status: 'Në Pritje',
+      issue_hint: 'Pret aprovimin',
+    },
+    {
+      id: 3,
+      date: '2025-01-03',
+      furnitori: 'Delta Shpk',
+      pershkrimi: 'Paisje elektronike',
+      amount: '420.00€',
+      tvsh: '84.00€',
+      status: 'Me Probleme',
+      issue_hint: 'Kërkon verifikim - NIPT i pasaktë',
+    },
+    {
+      id: 4,
+      date: '2025-01-02',
+      furnitori: 'Omega Trade',
+      pershkrimi: 'Transport mallrash',
+      amount: '95.00€',
+      tvsh: '19.00€',
+      status: 'Aprovuar',
+      issue_hint: '',
+    },
+    {
+      id: 5,
+      date: '2025-01-01',
+      furnitori: 'Beta Services',
+      pershkrimi: 'Mirëmbajtje software',
+      amount: '320.00€',
+      tvsh: '64.00€',
+      status: 'Me Probleme',
+      issue_hint: 'Mungon firma dixhitale',
+    },
   ];
 
   // Open Stripe Customer Portal
