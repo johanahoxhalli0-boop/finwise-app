@@ -107,6 +107,13 @@ const DashboardPage = () => {
   // Excel preview data
   const [excelPreview, setExcelPreview] = useState(null);
 
+  // Invoice Details Modal state
+  const [selectedInvoice, setSelectedInvoice] = useState(null);
+  const [invoiceModalOpen, setInvoiceModalOpen] = useState(false);
+  const [editMode, setEditMode] = useState(false);
+  const [editForm, setEditForm] = useState({});
+  const [saveLoading, setSaveLoading] = useState(false);
+
   // Fetch current user info
   const fetchUserInfo = useCallback(async () => {
     try {
