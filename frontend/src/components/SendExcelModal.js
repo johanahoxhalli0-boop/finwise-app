@@ -12,7 +12,7 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { 
   FileSpreadsheet, Send, Calendar, Receipt, Calculator, Loader2, 
   AlertTriangle, UserCircle, Table2, CheckCircle2, Clock, Check,
-  Flag, Edit3, X, Save
+  Flag, Edit3, X, Save, Lock
 } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import axios from 'axios';
@@ -27,14 +27,19 @@ const SendExcelModal = ({
   loading = false,
   invoices: initialInvoices = [],
   onInvoicesChange,
+  onInvoiceAction,
   businessName = "Demo Biznes SH.P.K",
-  businessUserId = "demo-user-123"
+  businessUserId = "demo-user-123",
+  userRole = "business"
 }) => {
   const [invoices, setInvoices] = useState(initialInvoices);
   const [editingInvoice, setEditingInvoice] = useState(null);
   const [editSheetOpen, setEditSheetOpen] = useState(false);
   const [actionLoading, setActionLoading] = useState(null);
   const [editForm, setEditForm] = useState({});
+  const [flagComment, setFlagComment] = useState('');
+
+  const isAccountant = userRole === 'accountant';
 
   // Sync invoices when prop changes
   React.useEffect(() => {
@@ -52,28 +57,41 @@ const SendExcelModal = ({
   
   // Calculate totals
   const parseAmount = (amountStr) => {
+    if (typeof amountStr === 'number') return amountStr;
     const num = parseFloat(amountStr?.replace('€', '').replace(',', '.').trim() || '0');
     return isNaN(num) ? 0 : num;
+  };
+  
+  const formatAmount = (amount) => {
+    if (typeof amount === 'number') return `${amount.toFixed(2)}€`;
+    return amount;
   };
   
   const totalAmount = invoices.reduce((sum, inv) => sum + parseAmount(inv.amount), 0);
   const problemCount = invoices.filter(inv => inv.status === 'Me Probleme').length;
   const problematicInvoices = invoices.filter(inv => inv.status === 'Me Probleme');
 
-  // Handle approve action
+  // Handle approve action - only accountant can approve
   const handleApprove = async (invoice) => {
+    if (!isAccountant) return;
+    
     setActionLoading(invoice.id);
     
     try {
-      await axios.post(`${API}/invoices/action`, {
-        invoice_id: invoice.id,
-        action: "approve"
-      });
+      if (onInvoiceAction) {
+        await onInvoiceAction(invoice.id, 'approve');
+      } else {
+        await axios.post(`${API}/invoices/action`, {
+          user_id: businessUserId,
+          invoice_id: invoice.id,
+          action: "approve"
+        });
+      }
       
       // Update local state
       const updatedInvoices = invoices.map(inv => 
         inv.id === invoice.id 
-          ? { ...inv, status: 'Aprovuar', issue_hint: '' }
+          ? { ...inv, status: 'Aprovuar', issue_hint: '', problem_comment: null }
           : inv
       );
       setInvoices(updatedInvoices);
