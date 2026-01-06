@@ -4,6 +4,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { useToast } from '@/hooks/use-toast';
+import { Toaster } from '@/components/ui/toaster';
 import { 
   Receipt, FileSpreadsheet, Send, Mail, Building2, 
   BarChart3, Code, Lock, Sparkles, Upload, CheckCircle2,
@@ -13,6 +15,8 @@ import { useTrialContext, FEATURES, getPlanDisplayName } from '@/context/TrialCo
 import FeatureGate, { useFeatureAccess } from '@/components/FeatureGate';
 import TrialBanner from '@/components/TrialBanner';
 import TrialExpiredModal from '@/components/TrialExpiredModal';
+import NotificationBell from '@/components/NotificationBell';
+import { useNotifications } from '@/context/NotificationContext';
 import axios from 'axios';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -23,6 +27,7 @@ const DEMO_USER_ID = 'demo-user-123';
 
 const DashboardPage = () => {
   const navigate = useNavigate();
+  const { toast } = useToast();
   const { 
     currentPlan, 
     hasFullAccess, 
@@ -33,8 +38,10 @@ const DashboardPage = () => {
     trialStatus
   } = useTrialContext();
   const { checkAccess, FeatureModal } = useFeatureAccess();
+  const { createExcelExport } = useNotifications();
   const [showExpiredModal, setShowExpiredModal] = useState(false);
   const [portalLoading, setPortalLoading] = useState(false);
+  const [exportLoading, setExportLoading] = useState(false);
 
   // Demo invoice data
   const demoInvoices = [
