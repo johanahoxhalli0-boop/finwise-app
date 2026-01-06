@@ -211,7 +211,8 @@ class NotificationResponse(BaseModel):
     type: NotificationType
     title: str
     message: str
-    export_job_id: str
+    export_job_id: Optional[str] = None
+    invoice_id: Optional[str] = None  # For INVOICE_FLAG notifications
     is_read: bool
     created_at: str
 
