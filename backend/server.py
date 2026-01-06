@@ -907,6 +907,10 @@ async def handle_checkout_completed(session):
     trial_end_date = None
     subscription_end = now + timedelta(days=365 if billing_cycle == "yearly" else 30)
     
+    # Determine subscription plan from plan_id
+    plan_config = PLAN_CONFIG.get(plan_id.lower(), {})
+    subscription_plan = plan_config.get('subscription_plan', 'BUSINESS')
+    
     # If we have a subscription ID, fetch the actual status from Stripe
     if stripe_subscription_id:
         try:
@@ -965,6 +969,13 @@ async def handle_checkout_completed(session):
         }
         await db.subscriptions.insert_one(new_sub)
         logger.info(f"✅ New subscription CREATED for user {user_id}: plan={plan_id}, status={status}")
+    
+    # Update user's plan in users collection
+    await db.users.update_one(
+        {"id": user_id},
+        {"$set": {"plan": subscription_plan, "updated_at": now.isoformat()}}
+    )
+    logger.info(f"✅ User plan updated: {user_id} -> {subscription_plan}")
 
 
 async def handle_invoice_payment_succeeded(invoice):
