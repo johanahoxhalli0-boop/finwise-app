@@ -557,7 +557,7 @@ async def create_checkout_session(request: CreateCheckoutRequest):
                     "plan_id": plan_id,
                 },
             },
-            locale="sq",  # Albanian locale if supported, otherwise defaults
+            locale="auto",  # Auto-detect locale (Albanian not supported by Stripe)
             allow_promotion_codes=True,
         )
         
