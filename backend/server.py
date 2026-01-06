@@ -87,6 +87,8 @@ class NotificationType(str, Enum):
     EXPORT_READY = "EXPORT_READY"
     INVOICE_FLAG = "INVOICE_FLAG"
     INVOICE_CORRECTION = "INVOICE_CORRECTION"
+    TRIAL_WARNING = "TRIAL_WARNING"      # 3 days before trial ends
+    TRIAL_EXPIRED = "TRIAL_EXPIRED"      # Trial has ended
 
 # ============================================
 # User Role System
