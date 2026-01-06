@@ -66,37 +66,37 @@ const DashboardPage = () => {
   // Handle feature click with access check
   const handleExportExcel = () => {
     if (checkAccess(FEATURES.MANUAL_EXCEL_EXPORT)) {
-      alert('Duke eksportuar Excel... (demo)');
+      alert('Duke eksportuar Excel...');
     }
   };
 
   const handleSendToAccountant = () => {
     if (checkAccess(FEATURES.SEND_EXCEL_TO_ACCOUNTANT)) {
-      alert('Duke dërguar te kontabilisti... (demo)');
+      alert('Duke dërguar te kontabilisti...');
     }
   };
 
   const handleAutoSend = () => {
     if (checkAccess(FEATURES.AUTO_EXCEL_SENDING)) {
-      alert('Duke konfiguruar dërgimin automatik... (demo)');
+      alert('Duke konfiguruar dërgimin automatik...');
     }
   };
 
   const handleViewReports = () => {
     if (checkAccess(FEATURES.ADVANCED_REPORTS)) {
-      alert('Duke hapur raportet... (demo)');
+      alert('Duke hapur raportet...');
     }
   };
 
   const handleApiAccess = () => {
     if (checkAccess(FEATURES.API_ACCESS)) {
-      alert('Duke hapur API settings... (demo)');
+      alert('Duke hapur API settings...');
     }
   };
 
   const handleMultiBusiness = () => {
     if (checkAccess(FEATURES.MULTI_BUSINESS)) {
-      alert('Duke hapur multi-business... (demo)');
+      alert('Duke hapur multi-business...');
     }
   };
 

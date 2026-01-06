@@ -262,6 +262,9 @@ export const TrialProvider = ({ children }) => {
     fetchTrialStatus();
   }, [fetchTrialStatus]);
 
+  // Check if subscription is in an active paid state (not trial)
+  const isActivePaidSubscription = ['active', 'past_due'].includes(trialStatus.status);
+  
   const value = {
     trialStatus,
     loading,
@@ -278,12 +281,14 @@ export const TrialProvider = ({ children }) => {
     getFeaturesForPlan,
     getLockedFeatures,
     // Convenience getters
-    isTrialExpired: trialStatus.status === 'expired' && trialStatus.is_trial_used,
+    // Trial is only expired if status is 'expired', trial was used, AND user is NOT in active/past_due state
+    isTrialExpired: trialStatus.status === 'expired' && trialStatus.is_trial_used && !isActivePaidSubscription,
     isTrialActive: trialStatus.is_trial_active,
     hasFullAccess: trialStatus.has_full_access,
     daysRemaining: trialStatus.days_remaining,
     currentPlan: trialStatus.plan_id,
     currentPlanLevel: PLAN_HIERARCHY[trialStatus.plan_id] || 0,
+    isActivePaidSubscription,
   };
 
   return (
