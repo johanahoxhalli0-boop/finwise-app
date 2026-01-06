@@ -97,56 +97,13 @@ const DashboardPage = () => {
     fetchUserInfo();
     fetchInvoices();
   }, [fetchUserInfo, fetchInvoices]);
-      issue_hint: '',
-    },
-    {
-      id: 2,
-      date: '2025-01-04',
-      furnitori: 'XYZ Ltd',
-      pershkrimi: 'Shërbime konsulence',
-      amount: '180.50€',
-      tvsh: '36.10€',
-      status: 'Në Pritje',
-      issue_hint: 'Pret aprovimin',
-    },
-    {
-      id: 3,
-      date: '2025-01-03',
-      furnitori: 'Delta Shpk',
-      pershkrimi: 'Paisje elektronike',
-      amount: '420.00€',
-      tvsh: '84.00€',
-      status: 'Me Probleme',
-      issue_hint: 'Kërkon verifikim - NIPT i pasaktë',
-    },
-    {
-      id: 4,
-      date: '2025-01-02',
-      furnitori: 'Omega Trade',
-      pershkrimi: 'Transport mallrash',
-      amount: '95.00€',
-      tvsh: '19.00€',
-      status: 'Aprovuar',
-      issue_hint: '',
-    },
-    {
-      id: 5,
-      date: '2025-01-01',
-      furnitori: 'Beta Services',
-      pershkrimi: 'Mirëmbajtje software',
-      amount: '320.00€',
-      tvsh: '64.00€',
-      status: 'Me Probleme',
-      issue_hint: 'Mungon firma dixhitale',
-    },
-  ]);
 
   // Open Stripe Customer Portal
   const handleOpenCustomerPortal = async () => {
     setPortalLoading(true);
     try {
       const response = await axios.post(`${API}/stripe/customer-portal`, {
-        user_id: DEMO_USER_ID,
+        user_id: CURRENT_USER_ID,
         return_url: window.location.href,
       });
       
@@ -161,23 +118,29 @@ const DashboardPage = () => {
     }
   };
 
-  // Handle "Shkarko Excel" button click - downloads file directly
-  const handleDownloadExcel = async () => {
+  // Handle "Shkarko Excel" button click - opens preview modal first
+  const handleDownloadExcel = () => {
     if (checkAccess(FEATURES.DOWNLOAD_EXCEL)) {
-      setDownloadLoading(true);
+      setShowDownloadModal(true);
+    }
+  };
+
+  // Actually download the Excel file
+  const handleConfirmDownload = async () => {
+    setDownloadLoading(true);
+    
+    try {
+      const response = await axios.get(`${API}/excel/download`, {
+        params: { user_id: CURRENT_USER_ID },
+        responseType: 'blob'
+      });
       
-      try {
-        const response = await axios.get(`${API}/excel/download`, {
-          params: { user_id: DEMO_USER_ID },
-          responseType: 'blob'
-        });
-        
-        // Get filename from header or use default
-        const contentDisposition = response.headers['content-disposition'];
-        let filename = 'faturat.xlsx';
-        if (contentDisposition) {
-          const match = contentDisposition.match(/filename="?([^"]+)"?/);
-          if (match) filename = match[1];
+      // Get filename from header or use default
+      const contentDisposition = response.headers['content-disposition'];
+      let filename = 'faturat.xlsx';
+      if (contentDisposition) {
+        const match = contentDisposition.match(/filename="?([^"]+)"?/);
+        if (match) filename = match[1];
         }
         
         // Create download link
