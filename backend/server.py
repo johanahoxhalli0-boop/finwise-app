@@ -560,24 +560,50 @@ async def cancel_subscription(user_id: str):
 # ============================================
 
 # Plan configurations with prices in cents (EUR)
+# Updated pricing: Business 25€, Accountant 49€, Enterprise 99€
 PLAN_CONFIG = {
+    'business': {
+        'name': 'Biznes',
+        'monthly_price': 2500,  # 25€ in cents
+        'yearly_price': 25000,  # 250€ in cents
+        'description': 'Perfekt për bizneset e vogla',
+        'subscription_plan': 'BUSINESS',
+    },
+    'accountant': {
+        'name': 'Kontabilist',
+        'monthly_price': 4900,  # 49€ in cents
+        'yearly_price': 49000,  # 490€ in cents
+        'description': 'Ideale për kontabilistë profesionalë',
+        'subscription_plan': 'ACCOUNTANT',
+    },
+    'enterprise': {
+        'name': 'Enterprise',
+        'monthly_price': 9900,  # 99€ in cents
+        'yearly_price': 99000,  # 990€ in cents
+        'description': 'Zgjidhje e plotë me API Akses dhe Multi-Biznes',
+        'subscription_plan': 'ENTERPRISE',
+    },
+    # Keep old plan names for backwards compatibility
     'fillestar': {
         'name': 'Fillestar',
-        'monthly_price': 1500,  # 15€ in cents
+        'monthly_price': 1500,  # 15€ in cents (legacy)
         'yearly_price': 15000,  # 150€ in cents
         'description': 'Perfekt për bizneset e vogla dhe freelancers',
+        'subscription_plan': 'BUSINESS',
     },
     'biznes': {
         'name': 'Biznes',
         'monthly_price': 2500,  # 25€ in cents
         'yearly_price': 25000,  # 250€ in cents
         'description': 'Ideale për kompani në rritje me volum më të lartë',
+        'subscription_plan': 'BUSINESS',
     },
     'kontabilist': {
         'name': 'Kontabilist PRO',
         'monthly_price': 4900,  # 49€ in cents
         'yearly_price': 49000,  # 490€ in cents
         'description': 'Zgjidhje e plotë për kontabilistë dhe studio',
+        'subscription_plan': 'ACCOUNTANT',
     },
 }
 
