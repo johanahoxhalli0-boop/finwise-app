@@ -418,7 +418,7 @@ const DashboardPage = () => {
           </div>
         </div>
 
-        {/* Quick Stats */}
+        {/* Quick Stats - Now from MongoDB */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
           <Card>
             <CardContent className="p-4">
@@ -427,7 +427,7 @@ const DashboardPage = () => {
                   <Receipt className="w-5 h-5 text-blue-600" />
                 </div>
                 <div>
-                  <p className="text-2xl font-bold">24</p>
+                  <p className="text-2xl font-bold">{invoicesLoading ? '-' : invoiceStats.total}</p>
                   <p className="text-xs text-muted-foreground">Fatura Totale</p>
                 </div>
               </div>
@@ -440,7 +440,7 @@ const DashboardPage = () => {
                   <CheckCircle2 className="w-5 h-5 text-emerald-600" />
                 </div>
                 <div>
-                  <p className="text-2xl font-bold">18</p>
+                  <p className="text-2xl font-bold">{invoicesLoading ? '-' : invoiceStats.approved}</p>
                   <p className="text-xs text-muted-foreground">Aprovuara</p>
                 </div>
               </div>
@@ -453,7 +453,7 @@ const DashboardPage = () => {
                   <Clock className="w-5 h-5 text-amber-600" />
                 </div>
                 <div>
-                  <p className="text-2xl font-bold">4</p>
+                  <p className="text-2xl font-bold">{invoicesLoading ? '-' : invoiceStats.pending}</p>
                   <p className="text-xs text-muted-foreground">Në Pritje</p>
                 </div>
               </div>
@@ -466,7 +466,7 @@ const DashboardPage = () => {
                   <AlertTriangle className="w-5 h-5 text-red-600" />
                 </div>
                 <div>
-                  <p className="text-2xl font-bold">2</p>
+                  <p className="text-2xl font-bold">{invoicesLoading ? '-' : invoiceStats.problems}</p>
                   <p className="text-xs text-muted-foreground">Me Probleme</p>
                 </div>
               </div>
@@ -481,50 +481,67 @@ const DashboardPage = () => {
               <CardHeader className="flex flex-row items-center justify-between">
                 <div>
                   <CardTitle>Faturat e Fundit</CardTitle>
-                  <CardDescription>Lista e faturave të skanuara</CardDescription>
+                  <CardDescription>
+                    {isAccountant ? 'Rishikoni dhe aprovoni faturat' : 'Lista e faturave të skanuara'}
+                  </CardDescription>
                 </div>
-                <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700">
-                  <Upload className="w-4 h-4 mr-2" />
-                  Ngarko Faturë
-                </Button>
+                {/* Only business can upload invoices */}
+                {!isAccountant && (
+                  <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700">
+                    <Upload className="w-4 h-4 mr-2" />
+                    Ngarko Faturë
+                  </Button>
+                )}
               </CardHeader>
               <CardContent>
-                <div className="space-y-3">
-                  {invoices.map((invoice) => (
-                    <div 
-                      key={invoice.id}
-                      className={`flex items-center justify-between p-3 rounded-lg ${
-                        invoice.status === 'Me Probleme' ? 'bg-red-50 border border-red-100' : 'bg-muted/50'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className={`w-10 h-10 rounded-lg flex items-center justify-center border ${
-                          invoice.status === 'Me Probleme' ? 'bg-red-100 border-red-200' : 'bg-background'
-                        }`}>
-                          <Receipt className={`w-5 h-5 ${
-                            invoice.status === 'Me Probleme' ? 'text-red-500' : 'text-muted-foreground'
-                          }`} />
+                {invoicesLoading ? (
+                  <div className="flex items-center justify-center py-8">
+                    <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {invoices.map((invoice) => (
+                      <div 
+                        key={invoice.id}
+                        className={`flex items-center justify-between p-3 rounded-lg ${
+                          invoice.status === 'Me Probleme' ? 'bg-red-50 border border-red-100' : 'bg-muted/50'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className={`w-10 h-10 rounded-lg flex items-center justify-center border ${
+                            invoice.status === 'Me Probleme' ? 'bg-red-100 border-red-200' : 'bg-background'
+                          }`}>
+                            <Receipt className={`w-5 h-5 ${
+                              invoice.status === 'Me Probleme' ? 'text-red-500' : 'text-muted-foreground'
+                            }`} />
+                          </div>
+                          <div>
+                            <p className="font-medium">{invoice.furnitori}</p>
+                            <p className="text-xs text-muted-foreground">{invoice.pershkrimi} • {invoice.date}</p>
+                            {invoice.issue_hint && (
+                              <p className="text-xs text-red-600 mt-0.5">{invoice.issue_hint}</p>
+                            )}
+                            {/* Show problem comment for flagged invoices */}
+                            {invoice.status === 'Me Probleme' && invoice.problem_comment && (
+                              <p className="text-xs text-red-700 mt-1 bg-red-100 px-2 py-0.5 rounded inline-block">
+                                💬 {invoice.problem_comment}
+                              </p>
+                            )}
+                          </div>
                         </div>
-                        <div>
-                          <p className="font-medium">{invoice.furnitori}</p>
-                          <p className="text-xs text-muted-foreground">{invoice.pershkrimi} • {invoice.date}</p>
-                          {invoice.issue_hint && (
-                            <p className="text-xs text-red-600 mt-0.5">{invoice.issue_hint}</p>
-                          )}
+                        <div className="flex items-center gap-3">
+                          <div className="text-right">
+                            <span className="font-semibold">{formatAmount(invoice.amount)}</span>
+                            <p className="text-xs text-muted-foreground">TVSH: {formatAmount(invoice.tvsh)}</p>
+                          </div>
+                          <Badge className={getStatusColor(invoice.status)}>
+                            {invoice.status}
+                          </Badge>
                         </div>
                       </div>
-                      <div className="flex items-center gap-3">
-                        <div className="text-right">
-                          <span className="font-semibold">{invoice.amount}</span>
-                          <p className="text-xs text-muted-foreground">TVSH: {invoice.tvsh}</p>
-                        </div>
-                        <Badge className={getStatusColor(invoice.status)}>
-                          {invoice.status}
-                        </Badge>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
               </CardContent>
             </Card>
           </div>
