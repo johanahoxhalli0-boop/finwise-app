@@ -20,6 +20,7 @@ import { useTrialContext, FEATURES, getPlanDisplayName } from '@/context/TrialCo
 import FeatureGate, { useFeatureAccess } from '@/components/FeatureGate';
 import TrialBanner from '@/components/TrialBanner';
 import TrialExpiredModal from '@/components/TrialExpiredModal';
+import TrialExpiredBlocker from '@/components/TrialExpiredBlocker';
 import SendExcelModal from '@/components/SendExcelModal';
 import NotificationBell from '@/components/NotificationBell';
 import DemoSwitcher from '@/components/DemoSwitcher';
