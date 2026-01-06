@@ -186,6 +186,24 @@ const DashboardPage = () => {
             <p className="text-muted-foreground mt-1">Menaxhoni faturat tuaja</p>
           </div>
           <div className="flex items-center gap-3">
+            {/* Customer Portal Button - Only show if user has Stripe subscription */}
+            {hasFullAccess && trialStatus.stripe_customer_id && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleOpenCustomerPortal}
+                disabled={portalLoading}
+                data-testid="customer-portal-btn"
+              >
+                {portalLoading ? (
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                ) : (
+                  <CreditCard className="w-4 h-4 mr-2" />
+                )}
+                Menaxho Faturimin
+              </Button>
+            )}
+            
             {/* Plan Badge */}
             <Badge 
               variant="secondary" 
@@ -200,6 +218,7 @@ const DashboardPage = () => {
               <Sparkles className="w-3 h-3 mr-1" />
               {hasFullAccess ? getPlanDisplayName(currentPlan) : 'Pa Plan'}
               {isTrialActive && ` (Trial: ${daysRemaining} ditë)`}
+              {trialStatus.status === 'trialing' && ' (Stripe Trial)'}
             </Badge>
           </div>
         </div>
