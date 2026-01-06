@@ -26,13 +26,15 @@ const ReportsPage = () => {
   const [loading, setLoading] = useState(true);
   const [reportData, setReportData] = useState(null);
 
-  // Check access on mount
+  // Check access only once on mount
+  const hasAccess = canAccessFeature(FEATURES.ADVANCED_REPORTS);
+  
   useEffect(() => {
-    if (!canAccessFeature(FEATURES.ADVANCED_REPORTS)) {
-      // Will show upgrade modal
+    if (!hasAccess) {
       checkAccess(FEATURES.ADVANCED_REPORTS);
     }
-  }, [canAccessFeature, checkAccess]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Fetch report data
   useEffect(() => {
@@ -50,10 +52,12 @@ const ReportsPage = () => {
       }
     };
     
-    if (hasFullAccess) {
+    if (hasAccess) {
       fetchReports();
+    } else {
+      setLoading(false);
     }
-  }, [period, hasFullAccess]);
+  }, [period, hasAccess]);
 
   // Simple bar chart component
   const BarChart = ({ data }) => {
