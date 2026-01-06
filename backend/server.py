@@ -55,10 +55,23 @@ class PlanType(str, Enum):
 
 # Subscription status enum
 class SubscriptionStatus(str, Enum):
-    TRIAL = "trial"
-    ACTIVE = "active"
-    EXPIRED = "expired"
-    CANCELLED = "cancelled"
+    TRIAL = "trial"           # Local trial (without Stripe)
+    TRIALING = "trialing"     # Stripe trial period
+    ACTIVE = "active"         # Active paid subscription
+    PAST_DUE = "past_due"     # Payment failed but still active
+    EXPIRED = "expired"       # Subscription ended
+    CANCELLED = "cancelled"   # User cancelled
+
+
+# Webhook Event Model (for idempotency)
+class WebhookEvent(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    stripe_event_id: str
+    event_type: str
+    processed_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    status: str = "processed"
 
 
 # Define Models
