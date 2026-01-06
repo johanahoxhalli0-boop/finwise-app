@@ -103,13 +103,6 @@ const DashboardPage = () => {
     setExportLoading(false);
   };
 
-  const handleSendToAccountant = () => {
-    if (checkAccess(FEATURES.SEND_EXCEL_TO_ACCOUNTANT)) {
-      // This now opens the same modal as "Dërgo Excel"
-      setShowSendExcelModal(true);
-    }
-  };
-
   const handleAutoSend = () => {
     if (checkAccess(FEATURES.AUTO_EXCEL_SENDING)) {
       toast({
