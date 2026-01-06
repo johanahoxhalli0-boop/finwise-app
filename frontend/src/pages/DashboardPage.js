@@ -141,31 +141,31 @@ const DashboardPage = () => {
       if (contentDisposition) {
         const match = contentDisposition.match(/filename="?([^"]+)"?/);
         if (match) filename = match[1];
-        }
-        
-        // Create download link
-        const url = window.URL.createObjectURL(new Blob([response.data]));
-        const link = document.createElement('a');
-        link.href = url;
-        link.setAttribute('download', filename);
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        window.URL.revokeObjectURL(url);
-        
-        toast({
-          title: "✅ Excel u shkarkua",
-          description: "Skedari u ruajt në pajisjen tuaj.",
-        });
-      } catch (err) {
-        toast({
-          title: "❌ Gabim",
-          description: err.response?.data?.detail || "Gabim në shkarkimin e Excel-it",
-          variant: "destructive",
-        });
-      } finally {
-        setDownloadLoading(false);
       }
+      
+      // Create download link
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', filename);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      
+      setShowDownloadModal(false);
+      toast({
+        title: "✅ Excel u shkarkua",
+        description: "Skedari u ruajt në pajisjen tuaj.",
+      });
+    } catch (err) {
+      toast({
+        title: "❌ Gabim",
+        description: err.response?.data?.detail || "Gabim në shkarkimin e Excel-it",
+        variant: "destructive",
+      });
+    } finally {
+      setDownloadLoading(false);
     }
   };
 
@@ -182,7 +182,7 @@ const DashboardPage = () => {
     
     try {
       const response = await axios.post(`${API}/excel/send`, {
-        user_id: DEMO_USER_ID
+        user_id: CURRENT_USER_ID
       });
       
       setShowSendExcelModal(false);
@@ -202,6 +202,35 @@ const DashboardPage = () => {
     }
   };
 
+  // Handle invoice action (approve/flag) - callback from SendExcelModal
+  const handleInvoiceAction = async (invoiceId, action, data = {}) => {
+    try {
+      const response = await axios.post(`${API}/invoices/action`, {
+        user_id: CURRENT_USER_ID,
+        invoice_id: invoiceId,
+        action: action,
+        ...data
+      });
+      
+      // Refresh invoices after action
+      await fetchInvoices();
+      
+      toast({
+        title: action === 'approve' ? "✅ Fatura u aprovua" : "📝 Fatura u përditësua",
+        description: response.data.message,
+      });
+      
+      return response.data;
+    } catch (err) {
+      toast({
+        title: "❌ Gabim",
+        description: err.response?.data?.detail || "Gabim në veprimin e faturës",
+        variant: "destructive",
+      });
+      throw err;
+    }
+  };
+
   // Navigate to Reports page
   const handleViewReports = () => {
     if (checkAccess(FEATURES.ADVANCED_REPORTS)) {
@@ -209,10 +238,16 @@ const DashboardPage = () => {
     }
   };
 
-  // Open API Access info modal
+  // Open API Access info modal - only for accountant
   const handleApiAccess = () => {
-    if (checkAccess(FEATURES.API_ACCESS)) {
+    if (isAccountant && checkAccess(FEATURES.API_ACCESS)) {
       setShowApiModal(true);
+    } else if (!isAccountant) {
+      toast({
+        title: "🔒 Nuk keni akses",
+        description: "API Akses është vetëm për kontabilistët",
+        variant: "destructive",
+      });
     }
   };
 
