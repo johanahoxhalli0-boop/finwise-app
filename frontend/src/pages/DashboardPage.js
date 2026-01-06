@@ -317,46 +317,6 @@ const DashboardPage = () => {
     }
   };
 
-  // Feature button with lock state
-  const FeatureButton = ({ feature, icon: Icon, children, onClick, variant = 'outline', loading = false, className = '', hidden = false, ...props }) => {
-    if (hidden) return null;
-    
-    const hasAccess = canAccessFeature(feature);
-    const tooltipText = `🔒 E disponueshme vetëm në planin ${getPlanDisplayName(feature.requiredPlan)}`;
-
-    return (
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant={variant}
-              onClick={onClick}
-              disabled={loading}
-              className={`relative w-full justify-start ${!hasAccess ? 'opacity-70' : ''} ${className}`}
-              data-testid={`feature-btn-${feature.id}`}
-              {...props}
-            >
-              {loading ? (
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-              ) : !hasAccess ? (
-                <Lock className="w-4 h-4 mr-2 text-amber-500" />
-              ) : Icon ? (
-                <Icon className="w-4 h-4 mr-2" />
-              ) : null}
-              {children}
-            </Button>
-          </TooltipTrigger>
-          {!hasAccess && (
-            <TooltipContent side="top" className="flex items-center gap-1.5 max-w-xs">
-              <Lock className="w-3 h-3 flex-shrink-0" />
-              <span>{tooltipText}</span>
-            </TooltipContent>
-          )}
-        </Tooltip>
-      </TooltipProvider>
-    );
-  };
-
   // Format amount for display
   const formatAmount = (amount) => {
     if (typeof amount === 'number') return `${amount.toFixed(2)}€`;
