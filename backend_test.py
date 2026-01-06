@@ -440,13 +440,330 @@ def test_audit_log_endpoint():
     return results.summary()
 
 
-def test_excel_endpoints():
-    """Test 6: Excel Endpoints - Download and Send"""
-    print("\n📊 Testing Excel Endpoints...")
+def test_me_probleme_flow():
+    """Test 6: Task 3 - 'Me Probleme' Flow Tests"""
+    print("\n🚨 Testing 'Me Probleme' Flow (Task 3)...")
     
     results = TestResults()
     
-    # Test 6a: Excel download should work
+    # Test 6a: Business CANNOT approve invoices
+    try:
+        response = requests.post(
+            f"{BACKEND_URL}/invoices/action",
+            json={
+                "user_id": BIZNES_USER_ID,
+                "invoice_id": "inv-003",
+                "action": "approve"
+            },
+            timeout=30
+        )
+        
+        if response.status_code == 403:
+            response_text = response.text
+            expected_message = "Vetëm kontabilisti"
+            
+            results.add_result(
+                "Task 3.1 - Business CANNOT approve", 
+                expected_message in response_text, 
+                f"Correctly blocked with 403: {response_text}"
+            )
+        else:
+            results.add_result(
+                "Task 3.1 - Business CANNOT approve", 
+                False, 
+                f"Expected 403, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Task 3.1 - Business CANNOT approve", False, f"Exception: {str(e)}")
+    
+    # Test 6b: Business CANNOT flag invoices
+    try:
+        response = requests.post(
+            f"{BACKEND_URL}/invoices/action",
+            json={
+                "user_id": BIZNES_USER_ID,
+                "invoice_id": "inv-003",
+                "action": "flag",
+                "comment": "test"
+            },
+            timeout=30
+        )
+        
+        if response.status_code == 403:
+            results.add_result(
+                "Task 3.2 - Business CANNOT flag", 
+                True, 
+                f"Correctly blocked with 403: {response.text}"
+            )
+        else:
+            results.add_result(
+                "Task 3.2 - Business CANNOT flag", 
+                False, 
+                f"Expected 403, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Task 3.2 - Business CANNOT flag", False, f"Exception: {str(e)}")
+    
+    # Test 6c: Business CAN edit problematic invoice fields
+    try:
+        response = requests.post(
+            f"{BACKEND_URL}/invoices/action",
+            json={
+                "user_id": BIZNES_USER_ID,
+                "invoice_id": "inv-003",
+                "action": "update",
+                "updated_data": {"pershkrimi": "Updated description"}
+            },
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            status = data.get("status")
+            
+            results.add_result(
+                "Task 3.3 - Business CAN edit problematic invoice", 
+                status == "success", 
+                f"Edit successful: {status}"
+            )
+        else:
+            results.add_result(
+                "Task 3.3 - Business CAN edit problematic invoice", 
+                False, 
+                f"Expected 200, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Task 3.3 - Business CAN edit problematic invoice", False, f"Exception: {str(e)}")
+    
+    # Test 6d: Business CANNOT set status to Aprovuar
+    try:
+        response = requests.post(
+            f"{BACKEND_URL}/invoices/action",
+            json={
+                "user_id": BIZNES_USER_ID,
+                "invoice_id": "inv-003",
+                "action": "update",
+                "new_status": "Aprovuar"
+            },
+            timeout=30
+        )
+        
+        if response.status_code == 403:
+            response_text = response.text
+            expected_message = "kontabilist"
+            
+            results.add_result(
+                "Task 3.4 - Business CANNOT set status to Aprovuar", 
+                expected_message in response_text.lower(), 
+                f"Correctly blocked with 403: {response_text}"
+            )
+        else:
+            results.add_result(
+                "Task 3.4 - Business CANNOT set status to Aprovuar", 
+                False, 
+                f"Expected 403, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Task 3.4 - Business CANNOT set status to Aprovuar", False, f"Exception: {str(e)}")
+    
+    # Test 6e: Accountant flag without comment fails
+    try:
+        response = requests.post(
+            f"{BACKEND_URL}/invoices/action",
+            json={
+                "user_id": ACCOUNTANT_USER_ID,
+                "invoice_id": "inv-002",
+                "action": "flag"
+                # No comment provided
+            },
+            timeout=30
+        )
+        
+        if response.status_code == 400:
+            response_text = response.text
+            expected_message = "comment"
+            
+            results.add_result(
+                "Task 3.5 - Accountant flag without comment fails", 
+                expected_message in response_text.lower(), 
+                f"Correctly requires comment: {response_text}"
+            )
+        else:
+            results.add_result(
+                "Task 3.5 - Accountant flag without comment fails", 
+                False, 
+                f"Expected 400, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Task 3.5 - Accountant flag without comment fails", False, f"Exception: {str(e)}")
+    
+    # Test 6f: Accountant flag with comment succeeds
+    try:
+        response = requests.post(
+            f"{BACKEND_URL}/invoices/action",
+            json={
+                "user_id": ACCOUNTANT_USER_ID,
+                "invoice_id": "inv-002",
+                "action": "flag",
+                "comment": "NIPT problem detected"
+            },
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            status = data.get("status")
+            
+            results.add_result(
+                "Task 3.6 - Accountant flag with comment succeeds", 
+                status == "success", 
+                f"Flag with comment successful: {status}"
+            )
+        else:
+            results.add_result(
+                "Task 3.6 - Accountant flag with comment succeeds", 
+                False, 
+                f"Expected 200, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Task 3.6 - Accountant flag with comment succeeds", False, f"Exception: {str(e)}")
+    
+    return results.summary()
+
+
+def test_excel_preview_modals():
+    """Test 7: Task 4 - Excel Preview Modals"""
+    print("\n📊 Testing Excel Preview Modals (Task 4)...")
+    
+    results = TestResults()
+    
+    # Test 7a: Excel preview endpoint
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/excel/preview",
+            params={"user_id": BIZNES_USER_ID},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            period = data.get("period")
+            stats = data.get("stats")
+            invoices = data.get("invoices")
+            
+            has_period = period and "month" in period and "year" in period
+            has_stats = stats and "total" in stats and "total_amount" in stats
+            has_invoices = invoices and isinstance(invoices, list)
+            
+            results.add_result(
+                "Task 4.1 - Excel preview endpoint", 
+                has_period and has_stats and has_invoices, 
+                f"Period: {period}, Stats keys: {list(stats.keys()) if stats else None}, Invoice count: {len(invoices) if invoices else 0}"
+            )
+        else:
+            results.add_result(
+                "Task 4.1 - Excel preview endpoint", 
+                False, 
+                f"Expected 200, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Task 4.1 - Excel preview endpoint", False, f"Exception: {str(e)}")
+    
+    # Test 7b: Invoice filter by status
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/invoices",
+            params={
+                "user_id": BIZNES_USER_ID,
+                "status_filter": "problematike"
+            },
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            invoices = data.get("invoices", [])
+            stats = data.get("stats")
+            
+            # Check that only problematic invoices are returned
+            problematic_only = all(inv.get("status") == "Me Probleme" for inv in invoices)
+            has_stats = stats and "total" in stats  # Stats should still show totals for ALL invoices
+            
+            results.add_result(
+                "Task 4.2 - Invoice filter by status", 
+                problematic_only and has_stats, 
+                f"Problematic invoices only: {problematic_only}, Invoice count: {len(invoices)}, Has stats: {has_stats}"
+            )
+        else:
+            results.add_result(
+                "Task 4.2 - Invoice filter by status", 
+                False, 
+                f"Expected 200, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Task 4.2 - Invoice filter by status", False, f"Exception: {str(e)}")
+    
+    # Test 7c: Verify notification created when flagging
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/notifications",
+            params={"user_id": BIZNES_USER_ID},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            notifications = data.get("notifications", [])
+            
+            # Look for notification about flagged invoice
+            flagged_notification = any(
+                "flag" in notif.get("message", "").lower() or 
+                "probleme" in notif.get("message", "").lower()
+                for notif in notifications
+            )
+            
+            results.add_result(
+                "Task 4.3 - Notification created when flagging", 
+                flagged_notification, 
+                f"Found flagged notification: {flagged_notification}, Total notifications: {len(notifications)}"
+            )
+        else:
+            results.add_result(
+                "Task 4.3 - Notification created when flagging", 
+                False, 
+                f"Expected 200, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Task 4.3 - Notification created when flagging", False, f"Exception: {str(e)}")
+    
+    return results.summary()
+
+
+def test_excel_endpoints():
+    """Test 8: Excel Endpoints - Download and Send (Legacy)"""
+    print("\n📊 Testing Excel Endpoints (Legacy)...")
+    
+    results = TestResults()
+    
+    # Test 8a: Excel download should work
     try:
         response = requests.get(
             f"{BACKEND_URL}/excel/download",
@@ -485,7 +802,7 @@ def test_excel_endpoints():
     except Exception as e:
         results.add_result("Excel - Download functionality", False, f"Exception: {str(e)}")
     
-    # Test 6b: Excel send should create notification
+    # Test 8b: Excel send should create notification
     try:
         response = requests.post(
             f"{BACKEND_URL}/excel/send",
