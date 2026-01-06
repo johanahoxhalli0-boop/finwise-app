@@ -7,7 +7,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { useToast } from '@/hooks/use-toast';
 import { Toaster } from '@/components/ui/toaster';
 import { 
-  Receipt, FileSpreadsheet, Send, Mail, Building2, 
+  Receipt, FileSpreadsheet, Send, Download, Building2, 
   BarChart3, Code, Lock, Sparkles, Upload, CheckCircle2,
   Clock, AlertTriangle, CreditCard, Settings, ExternalLink, Loader2
 } from 'lucide-react';
@@ -43,7 +43,8 @@ const DashboardPage = () => {
   const [showExpiredModal, setShowExpiredModal] = useState(false);
   const [showSendExcelModal, setShowSendExcelModal] = useState(false);
   const [portalLoading, setPortalLoading] = useState(false);
-  const [exportLoading, setExportLoading] = useState(false);
+  const [sendLoading, setSendLoading] = useState(false);
+  const [downloadLoading, setDownloadLoading] = useState(false);
 
   // Demo invoice data
   const demoInvoices = [
