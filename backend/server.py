@@ -1393,58 +1393,170 @@ async def check_biznes_access(user_id: str):
 
 
 async def generate_excel_file(invoices: list, month_name: str, year: int):
-    """Generate Excel file from invoice data"""
+    """Generate Excel file with 2 sheets: TeGjitha and Problematikat"""
     import openpyxl
-    from openpyxl.styles import Font, PatternFill, Alignment
+    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
     
     wb = openpyxl.Workbook()
-    ws = wb.active
-    ws.title = f"Faturat {month_name} {year}"
     
-    # Headers
-    headers = ["Nr", "Emri", "Shuma", "Statusi", "Data", "TVSH"]
+    # Common styles
     header_fill = PatternFill(start_color="2E7D32", end_color="2E7D32", fill_type="solid")
     header_font = Font(color="FFFFFF", bold=True)
+    problem_fill = PatternFill(start_color="FEE2E2", end_color="FEE2E2", fill_type="solid")
+    thin_border = Border(
+        left=Side(style='thin'),
+        right=Side(style='thin'),
+        top=Side(style='thin'),
+        bottom=Side(style='thin')
+    )
     
-    for col, header in enumerate(headers, 1):
-        cell = ws.cell(row=1, column=col, value=header)
+    # ============================================
+    # Sheet 1: TeGjitha (All invoices)
+    # ============================================
+    ws1 = wb.active
+    ws1.title = "TeGjitha"
+    
+    # Headers for Sheet 1
+    headers_all = ["Nr/ID", "Data", "Furnitori", "Përshkrimi", "Shuma", "TVSH", "Status", "IssueHint", "Shënim Kontabilisti"]
+    
+    for col, header in enumerate(headers_all, 1):
+        cell = ws1.cell(row=1, column=col, value=header)
         cell.fill = header_fill
         cell.font = header_font
-        cell.alignment = Alignment(horizontal="center")
+        cell.alignment = Alignment(horizontal="center", vertical="center")
+        cell.border = thin_border
     
-    # Data rows
+    # Data rows for Sheet 1
     for row, invoice in enumerate(invoices, 2):
-        ws.cell(row=row, column=1, value=row - 1)
-        ws.cell(row=row, column=2, value=invoice.get("name", ""))
-        ws.cell(row=row, column=3, value=invoice.get("amount", ""))
-        ws.cell(row=row, column=4, value=invoice.get("status", ""))
-        ws.cell(row=row, column=5, value=invoice.get("date", ""))
-        # Calculate VAT (20% of amount)
-        amount_str = invoice.get("amount", "0€").replace("€", "").replace(",", ".").strip()
-        try:
-            amount = float(amount_str)
-            vat = amount * 0.2
-            ws.cell(row=row, column=6, value=f"{vat:.2f}€")
-        except:
-            ws.cell(row=row, column=6, value="0.00€")
+        ws1.cell(row=row, column=1, value=invoice.get("id", row - 1)).border = thin_border
+        ws1.cell(row=row, column=2, value=invoice.get("date", "")).border = thin_border
+        ws1.cell(row=row, column=3, value=invoice.get("furnitori", "")).border = thin_border
+        ws1.cell(row=row, column=4, value=invoice.get("pershkrimi", "")).border = thin_border
+        ws1.cell(row=row, column=5, value=invoice.get("amount", "")).border = thin_border
+        ws1.cell(row=row, column=6, value=invoice.get("tvsh", "")).border = thin_border
+        ws1.cell(row=row, column=7, value=invoice.get("status", "")).border = thin_border
+        ws1.cell(row=row, column=8, value=invoice.get("issue_hint", "")).border = thin_border
+        ws1.cell(row=row, column=9, value="").border = thin_border  # Empty for accountant notes
+        
+        # Highlight problematic rows
+        if invoice.get("status") == "Me Probleme":
+            for c in range(1, 10):
+                ws1.cell(row=row, column=c).fill = problem_fill
     
-    # Adjust column widths
-    ws.column_dimensions['A'].width = 8
-    ws.column_dimensions['B'].width = 20
-    ws.column_dimensions['C'].width = 15
-    ws.column_dimensions['D'].width = 15
-    ws.column_dimensions['E'].width = 15
-    ws.column_dimensions['F'].width = 12
+    # Adjust column widths for Sheet 1
+    ws1.column_dimensions['A'].width = 8
+    ws1.column_dimensions['B'].width = 12
+    ws1.column_dimensions['C'].width = 20
+    ws1.column_dimensions['D'].width = 25
+    ws1.column_dimensions['E'].width = 12
+    ws1.column_dimensions['F'].width = 10
+    ws1.column_dimensions['G'].width = 14
+    ws1.column_dimensions['H'].width = 20
+    ws1.column_dimensions['I'].width = 25
+    
+    # ============================================
+    # Sheet 2: Problematikat (Only problematic)
+    # ============================================
+    ws2 = wb.create_sheet(title="Problematikat")
+    
+    # Headers for Sheet 2 (same + Prioritet)
+    headers_problems = ["Nr/ID", "Data", "Furnitori", "Përshkrimi", "Shuma", "TVSH", "Status", "IssueHint", "Shënim Kontabilisti", "Prioritet"]
+    
+    for col, header in enumerate(headers_problems, 1):
+        cell = ws2.cell(row=1, column=col, value=header)
+        cell.fill = PatternFill(start_color="DC2626", end_color="DC2626", fill_type="solid")
+        cell.font = header_font
+        cell.alignment = Alignment(horizontal="center", vertical="center")
+        cell.border = thin_border
+    
+    # Filter only problematic invoices
+    problematic = [inv for inv in invoices if inv.get("status") == "Me Probleme"]
+    
+    # Data rows for Sheet 2
+    for row, invoice in enumerate(problematic, 2):
+        ws2.cell(row=row, column=1, value=invoice.get("id", row - 1)).border = thin_border
+        ws2.cell(row=row, column=2, value=invoice.get("date", "")).border = thin_border
+        ws2.cell(row=row, column=3, value=invoice.get("furnitori", "")).border = thin_border
+        ws2.cell(row=row, column=4, value=invoice.get("pershkrimi", "")).border = thin_border
+        ws2.cell(row=row, column=5, value=invoice.get("amount", "")).border = thin_border
+        ws2.cell(row=row, column=6, value=invoice.get("tvsh", "")).border = thin_border
+        ws2.cell(row=row, column=7, value=invoice.get("status", "")).border = thin_border
+        ws2.cell(row=row, column=8, value=invoice.get("issue_hint", "")).border = thin_border
+        ws2.cell(row=row, column=9, value="").border = thin_border  # Empty for accountant notes
+        ws2.cell(row=row, column=10, value="").border = thin_border  # Empty for priority (Low/Med/High)
+        
+        # Highlight all rows in problem sheet
+        for c in range(1, 11):
+            ws2.cell(row=row, column=c).fill = problem_fill
+    
+    # Adjust column widths for Sheet 2
+    ws2.column_dimensions['A'].width = 8
+    ws2.column_dimensions['B'].width = 12
+    ws2.column_dimensions['C'].width = 20
+    ws2.column_dimensions['D'].width = 25
+    ws2.column_dimensions['E'].width = 12
+    ws2.column_dimensions['F'].width = 10
+    ws2.column_dimensions['G'].width = 14
+    ws2.column_dimensions['H'].width = 20
+    ws2.column_dimensions['I'].width = 25
+    ws2.column_dimensions['J'].width = 12
     
     return wb
 
 
-# Demo invoice data for current month
+# Demo invoice data for current month - expanded with all fields
 def get_demo_invoices():
     return [
-        {"id": 1, "name": "Fatura #001", "amount": "250.00€", "status": "Aprovuar", "date": "2025-01-05"},
-        {"id": 2, "name": "Fatura #002", "amount": "180.50€", "status": "Në Pritje", "date": "2025-01-04"},
-        {"id": 3, "name": "Fatura #003", "amount": "420.00€", "status": "Me Probleme", "date": "2025-01-03"},
+        {
+            "id": 1,
+            "date": "2025-01-05",
+            "furnitori": "ABC Shpk",
+            "pershkrimi": "Materiale zyre",
+            "amount": "250.00€",
+            "tvsh": "50.00€",
+            "status": "Aprovuar",
+            "issue_hint": "",
+        },
+        {
+            "id": 2,
+            "date": "2025-01-04",
+            "furnitori": "XYZ Ltd",
+            "pershkrimi": "Shërbime konsulence",
+            "amount": "180.50€",
+            "tvsh": "36.10€",
+            "status": "Në Pritje",
+            "issue_hint": "Pret aprovimin",
+        },
+        {
+            "id": 3,
+            "date": "2025-01-03",
+            "furnitori": "Delta Shpk",
+            "pershkrimi": "Paisje elektronike",
+            "amount": "420.00€",
+            "tvsh": "84.00€",
+            "status": "Me Probleme",
+            "issue_hint": "Kërkon verifikim - NIPT i pasaktë",
+        },
+        {
+            "id": 4,
+            "date": "2025-01-02",
+            "furnitori": "Omega Trade",
+            "pershkrimi": "Transport mallrash",
+            "amount": "95.00€",
+            "tvsh": "19.00€",
+            "status": "Aprovuar",
+            "issue_hint": "",
+        },
+        {
+            "id": 5,
+            "date": "2025-01-01",
+            "furnitori": "Beta Services",
+            "pershkrimi": "Mirëmbajtje software",
+            "amount": "320.00€",
+            "tvsh": "64.00€",
+            "status": "Me Probleme",
+            "issue_hint": "Mungon firma dixhitale",
+        },
     ]
 
 
