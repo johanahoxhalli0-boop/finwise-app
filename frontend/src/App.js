@@ -724,12 +724,13 @@ const CheckoutCancelPage = React.lazy(() => import('@/pages/CheckoutCancelPage')
 const ReportsPage = React.lazy(() => import('@/pages/ReportsPage'));
 
 function App() {
-  // Demo user IDs - use URL params to switch between business and accountant
+  // Demo user IDs - use URL params to switch between business, accountant, and enterprise
   const getDefaultUserId = () => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const userType = params.get('user');
       if (userType === 'accountant') return 'accountant-user-001';
+      if (userType === 'enterprise') return 'enterprise-user-001';
     }
     return 'demo-user-123';
   };
