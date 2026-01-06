@@ -3104,6 +3104,122 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+
+# ============================================
+# Trial Expiration Checker (Background Task)
+# ============================================
+
+import asyncio
+
+async def check_trial_expirations():
+    """
+    Check for trials that need warning notifications (3 days before expiry)
+    or have expired. Creates notifications and updates status.
+    """
+    now = datetime.now(timezone.utc)
+    warning_threshold = now + timedelta(days=3)  # 3 days from now
+    
+    try:
+        # Find trials that need warning (3 days left, warning not sent)
+        trials_needing_warning = await db.subscriptions.find({
+            "status": {"$in": [SubscriptionStatus.TRIAL, "trial"]},
+            "warning_sent": {"$ne": True},
+            "trial_end_date": {"$lte": warning_threshold.isoformat(), "$gt": now.isoformat()}
+        }, {"_id": 0}).to_list(100)
+        
+        for sub in trials_needing_warning:
+            user_id = sub.get("user_id")
+            trial_end_date = sub.get("trial_end_date")
+            plan_id = sub.get("plan_id", "free")
+            
+            # Calculate days left
+            if isinstance(trial_end_date, str):
+                trial_end = datetime.fromisoformat(trial_end_date.replace('Z', '+00:00'))
+            else:
+                trial_end = trial_end_date
+            days_left = max(0, (trial_end - now).days)
+            
+            # Create warning notification
+            notification = {
+                "id": str(uuid.uuid4()),
+                "to_user_id": user_id,
+                "business_id": "system",
+                "business_name": "FinWise",
+                "type": NotificationType.TRIAL_WARNING,
+                "title": "⏰ Prova falas po përfundon",
+                "message": f"Keni edhe {days_left} ditë në provën falas. Zgjidhni një plan për të vazhduar pa ndërprerje.",
+                "is_read": False,
+                "created_at": now.isoformat(),
+            }
+            await db.notifications.insert_one(notification)
+            
+            # Mark warning as sent
+            await db.subscriptions.update_one(
+                {"user_id": user_id},
+                {"$set": {"warning_sent": True, "updated_at": now.isoformat()}}
+            )
+            logger.info(f"📧 Sent trial warning notification to user {user_id}")
+        
+        # Find expired trials (trial_end_date passed, status still trial)
+        expired_trials = await db.subscriptions.find({
+            "status": {"$in": [SubscriptionStatus.TRIAL, "trial"]},
+            "trial_end_date": {"$lte": now.isoformat()}
+        }, {"_id": 0}).to_list(100)
+        
+        for sub in expired_trials:
+            user_id = sub.get("user_id")
+            expired_notification_sent = sub.get("expired_notification_sent", False)
+            
+            # Update status to expired
+            update_data = {
+                "status": SubscriptionStatus.EXPIRED,
+                "updated_at": now.isoformat()
+            }
+            
+            # Send expired notification only once
+            if not expired_notification_sent:
+                notification = {
+                    "id": str(uuid.uuid4()),
+                    "to_user_id": user_id,
+                    "business_id": "system",
+                    "business_name": "FinWise",
+                    "type": NotificationType.TRIAL_EXPIRED,
+                    "title": "❌ Prova falas përfundoi",
+                    "message": "Për të vazhduar përdorimin e FinWise, ju lutem zgjidhni një plan me pagesë.",
+                    "is_read": False,
+                    "created_at": now.isoformat(),
+                }
+                await db.notifications.insert_one(notification)
+                update_data["expired_notification_sent"] = True
+                logger.info(f"📧 Sent trial expired notification to user {user_id}")
+            
+            await db.subscriptions.update_one(
+                {"user_id": user_id},
+                {"$set": update_data}
+            )
+            logger.info(f"⏰ Trial expired for user {user_id}")
+            
+    except Exception as e:
+        logger.error(f"Error in trial expiration checker: {e}")
+
+
+async def trial_checker_loop():
+    """Background loop that checks trial expirations every 30 minutes"""
+    while True:
+        await check_trial_expirations()
+        await asyncio.sleep(30 * 60)  # Check every 30 minutes
+
+
+@app.on_event("startup")
+async def startup_event():
+    """Run on server startup"""
+    # Initial check for trial expirations
+    await check_trial_expirations()
+    # Start background task
+    asyncio.create_task(trial_checker_loop())
+    logger.info("✅ Trial expiration checker started")
+
+
 @app.on_event("shutdown")
 async def shutdown_db_client():
     client.close()
