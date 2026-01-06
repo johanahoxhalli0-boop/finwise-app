@@ -3,7 +3,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { FileSpreadsheet, Send, Calendar, Receipt, Calculator, Loader2, AlertTriangle, UserCircle, Table2 } from 'lucide-react';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { FileSpreadsheet, Send, Calendar, Receipt, Calculator, Loader2, AlertTriangle, UserCircle, Table2, CheckCircle2, Clock } from 'lucide-react';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 const SendExcelModal = ({ 
   isOpen, 
@@ -29,68 +31,169 @@ const SendExcelModal = ({
   };
   
   const totalAmount = invoices.reduce((sum, inv) => sum + parseAmount(inv.amount), 0);
-  const totalTvsh = invoices.reduce((sum, inv) => sum + parseAmount(inv.tvsh), 0);
   const problemCount = invoices.filter(inv => inv.status === 'Me Probleme').length;
   const problematicInvoices = invoices.filter(inv => inv.status === 'Me Probleme');
 
-  // Excel columns for preview
-  const columnsAll = ['Nr/ID', 'Data', 'Furnitori', 'Përshkrimi', 'Shuma', 'TVSH', 'Status', 'IssueHint', 'Shënim'];
-  const columnsProblem = ['Nr/ID', 'Data', 'Furnitori', 'Përshkrimi', 'Shuma', 'TVSH', 'Status', 'IssueHint', 'Shënim', 'Prioritet'];
+  // Status badge styling
+  const getStatusBadge = (status) => {
+    switch (status) {
+      case 'Aprovuar':
+        return (
+          <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100 text-xs px-2">
+            <CheckCircle2 className="w-3 h-3 mr-1" />
+            Aprovuar
+          </Badge>
+        );
+      case 'Në Pritje':
+        return (
+          <Badge className="bg-amber-100 text-amber-700 hover:bg-amber-100 text-xs px-2">
+            <Clock className="w-3 h-3 mr-1" />
+            Në Pritje
+          </Badge>
+        );
+      case 'Me Probleme':
+        return (
+          <Badge className="bg-red-100 text-red-700 hover:bg-red-100 text-xs px-2">
+            <AlertTriangle className="w-3 h-3 mr-1" />
+            Me Probleme
+          </Badge>
+        );
+      default:
+        return <Badge variant="secondary" className="text-xs">{status}</Badge>;
+    }
+  };
+
+  // Truncate text with tooltip
+  const TruncatedText = ({ text, maxLength = 20 }) => {
+    if (!text) return <span className="text-muted-foreground">—</span>;
+    
+    if (text.length <= maxLength) {
+      return <span>{text}</span>;
+    }
+    
+    return (
+      <TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span className="cursor-help">{text.slice(0, maxLength)}...</span>
+          </TooltipTrigger>
+          <TooltipContent side="top" className="max-w-xs">
+            <p>{text}</p>
+          </TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
+    );
+  };
+
+  // Invoice row component
+  const InvoiceRow = ({ invoice, isProblematic = false }) => (
+    <div 
+      className={`grid grid-cols-12 gap-3 py-2.5 px-3 border-b last:border-0 items-center ${
+        invoice.status === 'Me Probleme' ? 'bg-red-50/50' : 'hover:bg-muted/30'
+      }`}
+    >
+      {/* Data - 2 cols */}
+      <div className="col-span-2 text-sm text-muted-foreground">
+        {invoice.date}
+      </div>
+      
+      {/* Furnitori - 3 cols */}
+      <div className="col-span-3 font-medium text-sm">
+        <TruncatedText text={invoice.furnitori} maxLength={15} />
+      </div>
+      
+      {/* Përshkrimi - 3 cols */}
+      <div className="col-span-3 text-sm text-muted-foreground">
+        <TruncatedText text={invoice.pershkrimi} maxLength={18} />
+      </div>
+      
+      {/* Shuma - 2 cols */}
+      <div className="col-span-2 text-sm font-semibold text-right">
+        {invoice.amount}
+      </div>
+      
+      {/* Status - 2 cols */}
+      <div className="col-span-2 flex justify-end">
+        {getStatusBadge(invoice.status)}
+      </div>
+    </div>
+  );
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto" data-testid="send-excel-modal">
-        <DialogHeader>
-          <div className="mx-auto w-14 h-14 rounded-full bg-gradient-to-br from-emerald-100 to-emerald-200 flex items-center justify-center mb-3">
-            <Send className="w-7 h-7 text-emerald-600" />
+      <DialogContent 
+        className="sm:max-w-[850px] max-h-[90vh] p-0 gap-0 overflow-hidden" 
+        data-testid="send-excel-modal"
+      >
+        {/* Header */}
+        <DialogHeader className="p-6 pb-4 border-b">
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-100 to-emerald-200 flex items-center justify-center flex-shrink-0">
+              <Send className="w-6 h-6 text-emerald-600" />
+            </div>
+            <div className="flex-1">
+              <DialogTitle className="text-xl">Po dërgoni Excel-in e muajit aktual</DialogTitle>
+              <DialogDescription className="mt-1">
+                Kontabilisti do të njoftohet dhe Excel-i do të shfaqet në dashboard-in e tij.
+              </DialogDescription>
+            </div>
           </div>
-          <DialogTitle className="text-center text-xl">Po dërgoni Excel-in e muajit aktual</DialogTitle>
-          <DialogDescription className="text-center">
-            Kontabilisti do të njoftohet dhe Excel-i do të shfaqet në dashboard-in e tij.
-          </DialogDescription>
         </DialogHeader>
 
-        <div className="py-4 space-y-4">
-          {/* Period & Summary Info */}
-          <div className="bg-muted/50 rounded-lg p-4">
-            <div className="flex items-center gap-3 mb-3">
+        {/* Content */}
+        <div className="p-6 space-y-5 overflow-y-auto max-h-[calc(90vh-200px)]">
+          {/* Summary Cards Row */}
+          <div className="flex items-center gap-4">
+            {/* Period */}
+            <div className="flex items-center gap-3 flex-1 bg-muted/50 rounded-lg p-3">
               <div className="w-10 h-10 rounded-lg bg-emerald-100 flex items-center justify-center">
                 <Calendar className="w-5 h-5 text-emerald-600" />
               </div>
               <div>
-                <p className="font-medium">Periudha</p>
-                <p className="text-sm text-muted-foreground">{currentMonth} {currentYear}</p>
+                <p className="text-xs text-muted-foreground">Periudha</p>
+                <p className="font-semibold">{currentMonth} {currentYear}</p>
               </div>
             </div>
             
-            {/* Summary */}
-            <div className="grid grid-cols-3 gap-2 mt-4">
-              <div className="bg-background rounded-md p-2 border text-center">
-                <Receipt className="w-4 h-4 mx-auto text-muted-foreground" />
-                <p className="text-lg font-bold mt-1">{invoices.length}</p>
+            {/* Invoice Count */}
+            <div className="flex items-center gap-3 bg-muted/50 rounded-lg p-3">
+              <Receipt className="w-5 h-5 text-muted-foreground" />
+              <div>
                 <p className="text-xs text-muted-foreground">Fatura</p>
+                <p className="font-semibold">{invoices.length}</p>
               </div>
-              <div className="bg-background rounded-md p-2 border text-center">
-                <Calculator className="w-4 h-4 mx-auto text-muted-foreground" />
-                <p className="text-lg font-bold mt-1">{totalAmount.toFixed(0)}€</p>
+            </div>
+            
+            {/* Total Amount */}
+            <div className="flex items-center gap-3 bg-muted/50 rounded-lg p-3">
+              <Calculator className="w-5 h-5 text-muted-foreground" />
+              <div>
                 <p className="text-xs text-muted-foreground">Totali</p>
+                <p className="font-semibold">{totalAmount.toFixed(2)}€</p>
               </div>
-              <div className={`rounded-md p-2 border text-center ${problemCount > 0 ? 'bg-red-50 border-red-200' : 'bg-background'}`}>
-                <AlertTriangle className={`w-4 h-4 mx-auto ${problemCount > 0 ? 'text-red-500' : 'text-muted-foreground'}`} />
-                <p className={`text-lg font-bold mt-1 ${problemCount > 0 ? 'text-red-600' : ''}`}>{problemCount}</p>
+            </div>
+            
+            {/* Problems */}
+            <div className={`flex items-center gap-3 rounded-lg p-3 ${
+              problemCount > 0 ? 'bg-red-50 border border-red-200' : 'bg-muted/50'
+            }`}>
+              <AlertTriangle className={`w-5 h-5 ${problemCount > 0 ? 'text-red-500' : 'text-muted-foreground'}`} />
+              <div>
                 <p className="text-xs text-muted-foreground">Probleme</p>
+                <p className={`font-semibold ${problemCount > 0 ? 'text-red-600' : ''}`}>{problemCount}</p>
               </div>
             </div>
           </div>
 
-          {/* Excel Preview with 2 Sheets */}
-          <div className="border rounded-lg overflow-hidden">
-            <div className="bg-emerald-600 text-white px-3 py-2 flex items-center justify-between">
+          {/* Excel Preview with Tabs */}
+          <div className="border rounded-xl overflow-hidden">
+            {/* Header */}
+            <div className="bg-emerald-600 text-white px-4 py-2.5 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <FileSpreadsheet className="w-4 h-4" />
-                <span className="text-sm font-medium">Pamja e Excel-it</span>
+                <span className="font-medium">Pamja e Excel-it</span>
               </div>
-              <Badge variant="secondary" className="bg-emerald-700 text-white">
+              <Badge variant="secondary" className="bg-emerald-700/50 text-white border-0">
                 <Table2 className="w-3 h-3 mr-1" />
                 2 Sheets
               </Badge>
@@ -100,98 +203,86 @@ const SendExcelModal = ({
               <TabsList className="w-full justify-start rounded-none border-b bg-muted/30 p-0 h-auto">
                 <TabsTrigger 
                   value="all" 
-                  className="rounded-none border-b-2 border-transparent data-[state=active]:border-emerald-600 data-[state=active]:bg-transparent px-4 py-2"
+                  className="rounded-none border-b-2 border-transparent data-[state=active]:border-emerald-600 data-[state=active]:bg-transparent data-[state=active]:shadow-none px-5 py-2.5 font-medium"
                 >
-                  TeGjitha ({invoices.length})
+                  Të gjitha
+                  <Badge variant="secondary" className="ml-2 bg-emerald-100 text-emerald-700">
+                    {invoices.length}
+                  </Badge>
                 </TabsTrigger>
                 <TabsTrigger 
                   value="problems" 
-                  className={`rounded-none border-b-2 border-transparent data-[state=active]:border-red-500 data-[state=active]:bg-transparent px-4 py-2 ${problemCount > 0 ? 'text-red-600' : ''}`}
+                  className="rounded-none border-b-2 border-transparent data-[state=active]:border-red-500 data-[state=active]:bg-transparent data-[state=active]:shadow-none px-5 py-2.5 font-medium"
                 >
-                  Problematikat ({problemCount})
+                  Problematikat
+                  <Badge 
+                    variant="secondary" 
+                    className={`ml-2 ${problemCount > 0 ? 'bg-red-100 text-red-700' : 'bg-muted text-muted-foreground'}`}
+                  >
+                    {problemCount}
+                  </Badge>
                 </TabsTrigger>
               </TabsList>
               
-              {/* Sheet 1: TeGjitha */}
-              <TabsContent value="all" className="p-3 mt-0">
-                <div className="overflow-x-auto">
-                  <div className="min-w-max">
-                    {/* Headers */}
-                    <div className="grid grid-cols-9 gap-1 text-[10px] font-medium text-muted-foreground border-b pb-2 mb-2">
-                      {columnsAll.map((col, i) => (
-                        <div key={i} className="truncate px-1">{col}</div>
-                      ))}
-                    </div>
-                    {/* Rows */}
-                    {invoices.slice(0, 3).map((inv, i) => (
-                      <div 
-                        key={i} 
-                        className={`grid grid-cols-9 gap-1 text-[10px] py-1 ${inv.status === 'Me Probleme' ? 'bg-red-50' : ''}`}
-                      >
-                        <div className="px-1">{inv.id}</div>
-                        <div className="px-1 truncate">{inv.date}</div>
-                        <div className="px-1 truncate">{inv.furnitori}</div>
-                        <div className="px-1 truncate">{inv.pershkrimi?.slice(0, 10)}...</div>
-                        <div className="px-1">{inv.amount}</div>
-                        <div className="px-1">{inv.tvsh}</div>
-                        <div className={`px-1 truncate ${inv.status === 'Me Probleme' ? 'text-red-600 font-medium' : ''}`}>
-                          {inv.status}
-                        </div>
-                        <div className="px-1 truncate text-amber-600">{inv.issue_hint?.slice(0, 8)}...</div>
-                        <div className="px-1 text-muted-foreground italic">—</div>
-                      </div>
-                    ))}
-                    {invoices.length > 3 && (
-                      <div className="text-[10px] text-muted-foreground mt-1 px-1">
-                        ... dhe {invoices.length - 3} rreshta të tjera
-                      </div>
-                    )}
-                  </div>
+              {/* Sheet 1: Të gjitha */}
+              <TabsContent value="all" className="mt-0">
+                {/* Table Header */}
+                <div className="grid grid-cols-12 gap-3 py-2 px-3 bg-muted/50 border-b text-xs font-medium text-muted-foreground">
+                  <div className="col-span-2">Data</div>
+                  <div className="col-span-3">Furnitori</div>
+                  <div className="col-span-3">Përshkrimi</div>
+                  <div className="col-span-2 text-right">Shuma</div>
+                  <div className="col-span-2 text-right">Status</div>
                 </div>
+                
+                {/* Table Body */}
+                <ScrollArea className="max-h-[200px]">
+                  <div>
+                    {invoices.map((invoice, i) => (
+                      <InvoiceRow key={i} invoice={invoice} />
+                    ))}
+                  </div>
+                </ScrollArea>
               </TabsContent>
               
               {/* Sheet 2: Problematikat */}
-              <TabsContent value="problems" className="p-3 mt-0">
-                <div className="overflow-x-auto">
-                  <div className="min-w-max">
-                    {/* Headers */}
-                    <div className="grid grid-cols-10 gap-1 text-[10px] font-medium text-red-700 border-b border-red-200 pb-2 mb-2">
-                      {columnsProblem.map((col, i) => (
-                        <div key={i} className="truncate px-1">{col}</div>
+              <TabsContent value="problems" className="mt-0">
+                {/* Table Header */}
+                <div className="grid grid-cols-12 gap-3 py-2 px-3 bg-red-50 border-b text-xs font-medium text-red-700">
+                  <div className="col-span-2">Data</div>
+                  <div className="col-span-3">Furnitori</div>
+                  <div className="col-span-3">Përshkrimi</div>
+                  <div className="col-span-2 text-right">Shuma</div>
+                  <div className="col-span-2 text-right">Status</div>
+                </div>
+                
+                {/* Table Body */}
+                {problematicInvoices.length > 0 ? (
+                  <ScrollArea className="max-h-[200px]">
+                    <div>
+                      {problematicInvoices.map((invoice, i) => (
+                        <InvoiceRow key={i} invoice={invoice} isProblematic />
                       ))}
                     </div>
-                    {/* Rows */}
-                    {problematicInvoices.length > 0 ? (
-                      problematicInvoices.map((inv, i) => (
-                        <div 
-                          key={i} 
-                          className="grid grid-cols-10 gap-1 text-[10px] py-1 bg-red-50"
-                        >
-                          <div className="px-1">{inv.id}</div>
-                          <div className="px-1 truncate">{inv.date}</div>
-                          <div className="px-1 truncate">{inv.furnitori}</div>
-                          <div className="px-1 truncate">{inv.pershkrimi?.slice(0, 8)}...</div>
-                          <div className="px-1">{inv.amount}</div>
-                          <div className="px-1">{inv.tvsh}</div>
-                          <div className="px-1 text-red-600 font-medium">{inv.status}</div>
-                          <div className="px-1 truncate text-red-600">{inv.issue_hint?.slice(0, 6)}...</div>
-                          <div className="px-1 text-muted-foreground italic">—</div>
-                          <div className="px-1 text-muted-foreground italic">—</div>
-                        </div>
-                      ))
-                    ) : (
-                      <div className="text-[10px] text-muted-foreground text-center py-4">
-                        Asnjë faturë me probleme (sheet bosh me header)
-                      </div>
-                    )}
+                  </ScrollArea>
+                ) : (
+                  <div className="py-8 text-center text-muted-foreground">
+                    <CheckCircle2 className="w-8 h-8 mx-auto mb-2 text-emerald-500" />
+                    <p className="text-sm">Asnjë faturë me probleme</p>
+                    <p className="text-xs text-muted-foreground mt-1">Sheet-i ekziston por është bosh</p>
                   </div>
-                </div>
+                )}
               </TabsContent>
             </Tabs>
           </div>
 
+          {/* Info Note */}
+          <p className="text-xs text-muted-foreground text-center">
+            Excel-i final përfshin të gjitha kolonat: Nr/ID, Data, Furnitori, Përshkrimi, Shuma, TVSH, Status, IssueHint, Shënim Kontabilisti
+          </p>
+
           {/* Recipient Info */}
-          <div className="flex items-center gap-3 p-3 bg-blue-50 rounded-lg border border-blue-100">
+          <div className="flex items-center gap-3 p-4 bg-blue-50 rounded-xl border border-blue-100">
             <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center">
               <UserCircle className="w-5 h-5 text-blue-600" />
             </div>
@@ -202,33 +293,36 @@ const SendExcelModal = ({
           </div>
         </div>
 
-        <DialogFooter className="flex-col sm:flex-row gap-2">
-          <Button 
-            variant="outline" 
-            onClick={onClose}
-            disabled={loading}
-            className="w-full sm:w-auto"
-          >
-            Anulo
-          </Button>
-          <Button 
-            onClick={onConfirm}
-            disabled={loading}
-            className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700"
-            data-testid="confirm-send-excel"
-          >
-            {loading ? (
-              <>
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                Duke dërguar...
-              </>
-            ) : (
-              <>
-                <Send className="w-4 h-4 mr-2" />
-                Dërgo te Kontabilisti
-              </>
-            )}
-          </Button>
+        {/* Footer */}
+        <DialogFooter className="p-4 border-t bg-muted/30">
+          <div className="flex items-center justify-end gap-3 w-full">
+            <Button 
+              variant="outline" 
+              onClick={onClose}
+              disabled={loading}
+              className="px-6"
+            >
+              Anulo
+            </Button>
+            <Button 
+              onClick={onConfirm}
+              disabled={loading}
+              className="px-6 bg-emerald-600 hover:bg-emerald-700"
+              data-testid="confirm-send-excel"
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Duke dërguar...
+                </>
+              ) : (
+                <>
+                  <Send className="w-4 h-4 mr-2" />
+                  Dërgo te Kontabilisti
+                </>
+              )}
+            </Button>
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>
