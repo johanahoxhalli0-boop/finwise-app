@@ -207,12 +207,10 @@ const DashboardPage = () => {
     }
   };
 
+  // Open API Access info modal
   const handleApiAccess = () => {
     if (checkAccess(FEATURES.API_ACCESS)) {
-      toast({
-        title: "API Settings",
-        description: "Duke hapur konfigurimet API...",
-      });
+      setShowApiModal(true);
     }
   };
 
