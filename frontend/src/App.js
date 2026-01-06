@@ -18,6 +18,9 @@ import axios from "axios";
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
+// Trial duration constant
+const TRIAL_DAYS = 14;
+
 // Pricing data - Updated with 3 plans: Business 25€, Kontabilist 49€, Enterprise 99€
 const pricingPlans = [
   {
@@ -29,6 +32,7 @@ const pricingPlans = [
     icon: Building2,
     popular: false,
     color: "from-blue-500 to-blue-600",
+    trialDays: TRIAL_DAYS,
     features: [
       { name: "200 fatura/muaj skanim OCR", included: true },
       { name: "Eksport Excel i plotë", included: true },
