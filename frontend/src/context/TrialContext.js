@@ -12,7 +12,13 @@ const PLAN_HIERARCHY = {
   free: 0,
   fillestar: 1,
   biznes: 2,
+  business: 2,  // New plan name
   kontabilist: 3,
+  accountant: 3,  // New plan name
+  enterprise: 4,  // New Enterprise plan
+  BUSINESS: 2,    // Uppercase version
+  ACCOUNTANT: 3,  // Uppercase version
+  ENTERPRISE: 4,  // Uppercase version
 };
 
 // Feature definitions with required plan
@@ -21,63 +27,69 @@ export const FEATURES = {
   INVOICE_OCR: {
     id: 'invoice_ocr',
     name: 'Skanim OCR Faturash',
-    requiredPlan: 'fillestar',
+    requiredPlan: 'business',
     description: 'Skanoni faturat me teknologji OCR',
   },
   
-  // Biznes features
+  // Business features
   DOWNLOAD_EXCEL: {
     id: 'download_excel',
     name: 'Shkarko Excel',
-    requiredPlan: 'biznes',
+    requiredPlan: 'business',
     description: 'Shkarko Excel-in për përdorim personal/arkivim',
   },
   SEND_EXCEL_TO_ACCOUNTANT: {
     id: 'send_excel_to_accountant',
     name: 'Dërgo te Kontabilisti',
-    requiredPlan: 'biznes',
+    requiredPlan: 'business',
     description: 'Dërgo Excel-in te kontabilisti brenda app-it',
   },
   ADVANCED_REPORTS: {
     id: 'advanced_reports',
     name: 'Raporte të Avancuara',
-    requiredPlan: 'biznes',
+    requiredPlan: 'business',
     description: 'Analiza dhe raporte vizuale për performancën e biznesit',
   },
+  
+  // Enterprise-only features
   API_ACCESS: {
     id: 'api_access',
     name: 'API Akses',
-    requiredPlan: 'biznes',
-    description: 'Lidhje teknike për integrim direkt me sisteme të jashtme (ERP, programe kontabiliteti ose sisteme financiare). Nuk është për përdorim manual ose Excel.',
+    requiredPlan: 'enterprise',  // Now requires Enterprise plan
+    description: 'Lidhje teknike për integrim direkt me sisteme të jashtme (ERP, programe kontabiliteti ose sisteme financiare). Vetëm për planin Enterprise.',
   },
   
-  // Kontabilist features
+  // Kontabilist/Accountant features
   MULTI_BUSINESS: {
     id: 'multi_business',
     name: 'Multi-Biznes',
-    requiredPlan: 'kontabilist',
+    requiredPlan: 'enterprise',  // Now requires Enterprise plan
     description: 'Menaxhoni shumë biznese në një llogari',
   },
   PRIORITY_SUPPORT: {
     id: 'priority_support',
     name: 'Suport Prioritar 24/7',
-    requiredPlan: 'kontabilist',
+    requiredPlan: 'accountant',
     description: 'Suport i dedikuar me prioritet',
   },
   ACCOUNTING_INTEGRATION: {
     id: 'accounting_integration',
     name: 'Integrimi me Kontabilitet',
-    requiredPlan: 'kontabilist',
+    requiredPlan: 'accountant',
     description: 'Integrim direkt me softuerin e kontabilitetit',
   },
 };
 
 // Get plan display name
 export const getPlanDisplayName = (planId) => {
-  switch (planId) {
+  const id = planId?.toLowerCase();
+  switch (id) {
     case 'fillestar': return 'Fillestar';
-    case 'biznes': return 'Biznes';
-    case 'kontabilist': return 'Kontabilist PRO';
+    case 'biznes':
+    case 'business': return 'Biznes';
+    case 'kontabilist':
+    case 'accountant': return 'Kontabilist';
+    case 'enterprise': return 'Enterprise';
     default: return planId;
   }
 };
@@ -87,9 +99,12 @@ export const getPlanPrice = (planId, yearly = false) => {
   const prices = {
     fillestar: { monthly: 15, yearly: 150 },
     biznes: { monthly: 25, yearly: 250 },
+    business: { monthly: 25, yearly: 250 },
     kontabilist: { monthly: 49, yearly: 490 },
+    accountant: { monthly: 49, yearly: 490 },
+    enterprise: { monthly: 99, yearly: 990 },
   };
-  const plan = prices[planId] || { monthly: 0, yearly: 0 };
+  const plan = prices[planId?.toLowerCase()] || { monthly: 0, yearly: 0 };
   return yearly ? plan.yearly : plan.monthly;
 };
 
