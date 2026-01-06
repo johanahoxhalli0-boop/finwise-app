@@ -15,6 +15,7 @@ import { useTrialContext, FEATURES, getPlanDisplayName } from '@/context/TrialCo
 import FeatureGate, { useFeatureAccess } from '@/components/FeatureGate';
 import TrialBanner from '@/components/TrialBanner';
 import TrialExpiredModal from '@/components/TrialExpiredModal';
+import SendExcelModal from '@/components/SendExcelModal';
 import NotificationBell from '@/components/NotificationBell';
 import { useNotifications } from '@/context/NotificationContext';
 import axios from 'axios';
@@ -40,6 +41,7 @@ const DashboardPage = () => {
   const { checkAccess, FeatureModal } = useFeatureAccess();
   const { createExcelExport } = useNotifications();
   const [showExpiredModal, setShowExpiredModal] = useState(false);
+  const [showSendExcelModal, setShowSendExcelModal] = useState(false);
   const [portalLoading, setPortalLoading] = useState(false);
   const [exportLoading, setExportLoading] = useState(false);
 
