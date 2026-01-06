@@ -1005,6 +1005,232 @@ const DashboardPage = () => {
         </DialogContent>
       </Dialog>
       
+      {/* Invoice Details Modal */}
+      <Dialog open={invoiceModalOpen} onOpenChange={setInvoiceModalOpen}>
+        <DialogContent className="sm:max-w-[600px]" data-testid="invoice-details-modal">
+          <DialogHeader>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className={`w-12 h-12 rounded-lg flex items-center justify-center ${
+                  selectedInvoice?.status === 'Me Probleme' 
+                    ? 'bg-red-100' 
+                    : selectedInvoice?.status === 'Aprovuar'
+                    ? 'bg-emerald-100'
+                    : 'bg-amber-100'
+                }`}>
+                  <Receipt className={`w-6 h-6 ${
+                    selectedInvoice?.status === 'Me Probleme' 
+                      ? 'text-red-600' 
+                      : selectedInvoice?.status === 'Aprovuar'
+                      ? 'text-emerald-600'
+                      : 'text-amber-600'
+                  }`} />
+                </div>
+                <div>
+                  <DialogTitle>Detajet e Faturës</DialogTitle>
+                  <DialogDescription className="flex items-center gap-2 mt-1">
+                    <span>ID: {selectedInvoice?.id}</span>
+                    <Badge className={getStatusColor(selectedInvoice?.status || '')}>
+                      {selectedInvoice?.status}
+                    </Badge>
+                  </DialogDescription>
+                </div>
+              </div>
+              
+              {/* Edit button - only if user can edit */}
+              {!editMode && canBusinessEdit(selectedInvoice) && (
+                <Button 
+                  variant="outline" 
+                  size="sm"
+                  onClick={() => setEditMode(true)}
+                >
+                  <Edit3 className="w-4 h-4 mr-1" />
+                  Edito
+                </Button>
+              )}
+            </div>
+          </DialogHeader>
+
+          <div className="py-4 space-y-4">
+            {/* Locked Warning for Approved Invoices (Business only) */}
+            {!isAccountant && selectedInvoice?.status === 'Aprovuar' && (
+              <div className="flex items-center gap-2 p-3 bg-amber-50 rounded-lg border border-amber-200 text-amber-800 text-sm">
+                <Lock className="w-4 h-4 flex-shrink-0" />
+                <span>E aprovuar — vetëm kontabilisti mund të ndryshojë të dhënat financiare.</span>
+              </div>
+            )}
+            
+            {/* Problem Comment Alert */}
+            {selectedInvoice?.status === 'Me Probleme' && selectedInvoice?.problem_comment && (
+              <div className="flex items-start gap-2 p-3 bg-red-50 rounded-lg border border-red-200 text-red-800">
+                <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-sm font-medium">Koment nga Kontabilisti:</p>
+                  <p className="text-sm mt-1">{selectedInvoice.problem_comment}</p>
+                </div>
+              </div>
+            )}
+
+            {/* Invoice Fields */}
+            <div className="grid grid-cols-2 gap-4">
+              {/* Date */}
+              <div className="space-y-2">
+                <Label htmlFor="detail-date" className="flex items-center gap-1">
+                  <Calendar className="w-3 h-3" />
+                  Data
+                </Label>
+                {editMode ? (
+                  <Input
+                    id="detail-date"
+                    type="date"
+                    value={editForm.date}
+                    onChange={(e) => setEditForm({...editForm, date: e.target.value})}
+                  />
+                ) : (
+                  <p className="text-sm font-medium p-2 bg-muted/50 rounded">{selectedInvoice?.date}</p>
+                )}
+              </div>
+
+              {/* Supplier */}
+              <div className="space-y-2">
+                <Label htmlFor="detail-furnitori">Furnitori</Label>
+                {editMode ? (
+                  <Input
+                    id="detail-furnitori"
+                    value={editForm.furnitori}
+                    onChange={(e) => setEditForm({...editForm, furnitori: e.target.value})}
+                  />
+                ) : (
+                  <p className="text-sm font-medium p-2 bg-muted/50 rounded">{selectedInvoice?.furnitori}</p>
+                )}
+              </div>
+            </div>
+
+            {/* Description */}
+            <div className="space-y-2">
+              <Label htmlFor="detail-pershkrimi">Përshkrimi</Label>
+              {editMode ? (
+                <Input
+                  id="detail-pershkrimi"
+                  value={editForm.pershkrimi}
+                  onChange={(e) => setEditForm({...editForm, pershkrimi: e.target.value})}
+                />
+              ) : (
+                <p className="text-sm font-medium p-2 bg-muted/50 rounded">{selectedInvoice?.pershkrimi}</p>
+              )}
+            </div>
+
+            {/* Amount & VAT */}
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="detail-amount" className="flex items-center gap-1">
+                  Shuma (€)
+                  {!isAccountant && selectedInvoice?.status === 'Aprovuar' && (
+                    <Lock className="w-3 h-3 text-amber-500" />
+                  )}
+                </Label>
+                {editMode && canBusinessEdit(selectedInvoice) ? (
+                  <Input
+                    id="detail-amount"
+                    type="number"
+                    step="0.01"
+                    value={editForm.amount}
+                    onChange={(e) => setEditForm({...editForm, amount: e.target.value})}
+                  />
+                ) : (
+                  <p className="text-sm font-medium p-2 bg-muted/50 rounded">
+                    {formatAmount(selectedInvoice?.amount)}
+                  </p>
+                )}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="detail-tvsh" className="flex items-center gap-1">
+                  TVSH (€)
+                  {!isAccountant && selectedInvoice?.status === 'Aprovuar' && (
+                    <Lock className="w-3 h-3 text-amber-500" />
+                  )}
+                </Label>
+                {editMode && canBusinessEdit(selectedInvoice) ? (
+                  <Input
+                    id="detail-tvsh"
+                    type="number"
+                    step="0.01"
+                    value={editForm.tvsh}
+                    onChange={(e) => setEditForm({...editForm, tvsh: e.target.value})}
+                  />
+                ) : (
+                  <p className="text-sm font-medium p-2 bg-muted/50 rounded">
+                    {formatAmount(selectedInvoice?.tvsh)}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Business Note (when editing) */}
+            {editMode && (
+              <div className="space-y-2">
+                <Label htmlFor="detail-note" className="flex items-center gap-1">
+                  <MessageSquare className="w-3 h-3" />
+                  Shënim për Kontabilistin (opsional)
+                </Label>
+                <Textarea
+                  id="detail-note"
+                  placeholder="Shtoni një shënim nëse dëshironi..."
+                  value={editForm.businessNote}
+                  onChange={(e) => setEditForm({...editForm, businessNote: e.target.value})}
+                  rows={2}
+                />
+              </div>
+            )}
+
+            {/* Audit Info */}
+            {selectedInvoice?.approved_by && (
+              <div className="text-xs text-muted-foreground border-t pt-3">
+                <span>Aprovuar nga: {selectedInvoice.approved_by}</span>
+                {selectedInvoice.approved_at && (
+                  <span> • {new Date(selectedInvoice.approved_at).toLocaleDateString('sq-AL')}</span>
+                )}
+              </div>
+            )}
+          </div>
+
+          <DialogFooter className="flex gap-2">
+            {editMode ? (
+              <>
+                <Button 
+                  variant="outline"
+                  onClick={() => setEditMode(false)}
+                  className="flex-1"
+                >
+                  <X className="w-4 h-4 mr-1" />
+                  Anulo
+                </Button>
+                <Button 
+                  onClick={handleSaveInvoice}
+                  disabled={saveLoading}
+                  className="flex-1 bg-emerald-600 hover:bg-emerald-700"
+                >
+                  {saveLoading ? (
+                    <Loader2 className="w-4 h-4 mr-1 animate-spin" />
+                  ) : (
+                    <Save className="w-4 h-4 mr-1" />
+                  )}
+                  Ruaj
+                </Button>
+              </>
+            ) : (
+              <Button 
+                variant="outline"
+                onClick={handleCloseInvoiceModal}
+                className="w-full"
+              >
+                Mbyll
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      
       {/* Toast notifications */}
       <Toaster />
     </div>
