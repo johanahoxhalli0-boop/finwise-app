@@ -194,7 +194,7 @@ const DashboardPage = () => {
   };
 
   // Feature button with lock state
-  const FeatureButton = ({ feature, icon: Icon, children, onClick, variant = 'outline' }) => {
+  const FeatureButton = ({ feature, icon: Icon, children, onClick, variant = 'outline', loading = false, className = '', ...props }) => {
     const hasAccess = canAccessFeature(feature);
     const tooltipText = `🔒 E disponueshme vetëm në planin ${getPlanDisplayName(feature.requiredPlan)}`;
 
@@ -205,11 +205,18 @@ const DashboardPage = () => {
             <Button
               variant={variant}
               onClick={onClick}
-              className={`relative ${!hasAccess ? 'opacity-70' : ''}`}
+              disabled={loading}
+              className={`relative w-full justify-start ${!hasAccess ? 'opacity-70' : ''} ${className}`}
               data-testid={`feature-btn-${feature.id}`}
+              {...props}
             >
-              {!hasAccess && <Lock className="w-4 h-4 mr-2 text-amber-500" />}
-              {hasAccess && Icon && <Icon className="w-4 h-4 mr-2" />}
+              {loading ? (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              ) : !hasAccess ? (
+                <Lock className="w-4 h-4 mr-2 text-amber-500" />
+              ) : Icon ? (
+                <Icon className="w-4 h-4 mr-2" />
+              ) : null}
               {children}
             </Button>
           </TooltipTrigger>
