@@ -107,20 +107,65 @@ const SendExcelModal = ({
     }
   };
 
-  // Open edit sheet
+  // Open edit sheet - check edit permissions
   const handleOpenEdit = (invoice) => {
+    // Business cannot edit approved invoices
+    if (!isAccountant && invoice.status === 'Aprovuar') {
+      return;
+    }
+    
     setEditingInvoice(invoice);
     setEditForm({
       date: invoice.date,
       furnitori: invoice.furnitori,
       pershkrimi: invoice.pershkrimi,
-      amount: invoice.amount.replace('€', '').trim(),
-      tvsh: invoice.tvsh.replace('€', '').trim(),
-      status: 'Në Pritje',
+      amount: typeof invoice.amount === 'number' ? invoice.amount.toString() : invoice.amount.replace('€', '').trim(),
+      tvsh: typeof invoice.tvsh === 'number' ? invoice.tvsh.toString() : invoice.tvsh.replace('€', '').trim(),
+      status: invoice.status === 'Me Probleme' ? 'Në Pritje' : invoice.status,
       comment: '',
       notifyBusiness: false,
     });
+    setFlagComment('');
     setEditSheetOpen(true);
+  };
+
+  // Handle flag as problematic - only accountant
+  const handleFlag = async (invoice) => {
+    if (!isAccountant || !flagComment.trim()) return;
+    
+    setActionLoading(invoice.id);
+    
+    try {
+      if (onInvoiceAction) {
+        await onInvoiceAction(invoice.id, 'flag', { comment: flagComment });
+      } else {
+        await axios.post(`${API}/invoices/action`, {
+          user_id: businessUserId,
+          invoice_id: invoice.id,
+          action: "flag",
+          comment: flagComment
+        });
+      }
+      
+      // Update local state
+      const updatedInvoices = invoices.map(inv => 
+        inv.id === invoice.id 
+          ? { ...inv, status: 'Me Probleme', issue_hint: 'Kërkon korrigjim', problem_comment: flagComment }
+          : inv
+      );
+      setInvoices(updatedInvoices);
+      
+      // Notify parent
+      if (onInvoicesChange) {
+        onInvoicesChange(updatedInvoices);
+      }
+      
+      setFlagComment('');
+    } catch (err) {
+      console.error('Error flagging invoice:', err);
+    } finally {
+      setActionLoading(null);
+    }
   };
 
   // Handle save edit
@@ -130,24 +175,39 @@ const SendExcelModal = ({
     setActionLoading(editingInvoice.id);
     
     try {
-      // Call flag action
-      await axios.post(`${API}/invoices/action`, {
-        invoice_id: editingInvoice.id,
-        action: "flag",
-        new_status: editForm.status,
-        comment: editForm.comment,
-        updated_data: {
-          date: editForm.date,
-          furnitori: editForm.furnitori,
-          pershkrimi: editForm.pershkrimi,
-          amount: editForm.amount,
-          tvsh: editForm.tvsh,
-        }
-      });
+      const updateData = {
+        date: editForm.date,
+        furnitori: editForm.furnitori,
+        pershkrimi: editForm.pershkrimi,
+      };
+      
+      // Only accountant can edit amount/tvsh on approved invoices
+      if (isAccountant || editingInvoice.status !== 'Aprovuar') {
+        updateData.amount = parseFloat(editForm.amount);
+        updateData.tvsh = parseFloat(editForm.tvsh);
+      }
+      
+      if (onInvoiceAction) {
+        await onInvoiceAction(editingInvoice.id, 'update', {
+          updated_data: updateData,
+          new_status: isAccountant ? editForm.status : undefined,
+          comment: editForm.comment
+        });
+      } else {
+        await axios.post(`${API}/invoices/action`, {
+          user_id: businessUserId,
+          invoice_id: editingInvoice.id,
+          action: "update",
+          new_status: isAccountant ? editForm.status : undefined,
+          comment: editForm.comment,
+          updated_data: updateData
+        });
+      }
       
       // If notify business is checked, send notification
-      if (editForm.notifyBusiness && editForm.comment) {
+      if (editForm.notifyBusiness && editForm.comment && isAccountant) {
         await axios.post(`${API}/invoices/flag-notify`, {
+          user_id: businessUserId,
           business_user_id: businessUserId,
           invoice_id: editingInvoice.id,
           message: `Fatura #${editingInvoice.id} kërkon korrigjim: ${editForm.comment}`
@@ -162,9 +222,9 @@ const SendExcelModal = ({
               date: editForm.date,
               furnitori: editForm.furnitori,
               pershkrimi: editForm.pershkrimi,
-              amount: `${editForm.amount}€`,
-              tvsh: `${editForm.tvsh}€`,
-              status: editForm.status,
+              amount: parseFloat(editForm.amount),
+              tvsh: parseFloat(editForm.tvsh),
+              status: isAccountant ? editForm.status : inv.status,
               issue_hint: editForm.comment || inv.issue_hint,
             }
           : inv
