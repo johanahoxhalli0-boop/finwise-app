@@ -341,7 +341,8 @@ async def get_trial_status(user_id: str):
         trial_end_date=subscription.get("trial_end_date"),
         days_remaining=trial_status["days_remaining"],
         has_full_access=trial_status["has_full_access"],
-        is_trial_used=subscription.get("is_trial_used", False)
+        is_trial_used=subscription.get("is_trial_used", False),
+        stripe_customer_id=subscription.get("stripe_customer_id")
     )
 
 
