@@ -1,146 +1,154 @@
 <analysis>**original_problem_statement:**
-The user wants to continue building the FinWise SaaS project. The initial request was to create a pricing page with three tiers (Fillestar, Biznes, Kontabilist) with monthly/yearly toggles.
-Subsequent requests included:
-1.  Implement a 14-day free trial logic for all paid plans, showing banners and modals based on trial status (active, ending soon, expired).
-2.  Implement a plan-based paywall (feature locking) that shows an upgrade modal when a user tries to access a feature not included in their current plan.
-3.  Create a UI-only checkout page that displays the selected plan, price, and billing cycle.
-4.  Integrate Stripe for handling subscriptions. This includes creating Stripe Checkout sessions, handling success/cancel URLs, and processing webhook events to update the user's subscription status in the local database.
-5.  Implement the Stripe Customer Portal to allow users to manage their subscriptions (cancel, upgrade, view billing history).
-6.  Handle a comprehensive set of webhook events (, , , , ) with signature verification and idempotency.
-7.  Ensure the Stripe checkout process correctly initiates a 14-day trial for new subscriptions.
+The user has provided a comprehensive set of requirements to evolve the FinWise SaaS application. The core goals for this session are:
+
+1.  **Implement Role-Based Access Control (RBAC)**: Define  and  roles with specific permissions for invoice management. This includes moving all invoice data from hardcoded frontend values to a MongoDB collection and enforcing permissions securely on the backend.
+2.  **Create an Audit Log**: Track all changes made to invoices, storing them in a dedicated MongoDB collection and providing role-based access to the logs.
+3.  **Refine Invoice Workflows**:
+    *   Implement a Me Probleme (Problematic) flow where an accountant must provide a comment when flagging an invoice, which the business user can then see and act upon.
+    *   Improve the UI/UX for downloading and sending Excel reports by adding comprehensive preview modals that show invoice statuses, totals, and a compact table view without horizontal scrolling.
+4.  **Fix Bugs**: Resolve a bug where invoice list items were not clickable for the Business role, preventing them from viewing invoice details.
+5.  **Implement Subscription Plans & Gating**:
+    *   Set up three Stripe subscription plans:  (€25/mo),  (€49/mo), and  (€99/mo).
+    *   Connect these plans to the application's roles ( plan ->  role, / plans ->  role).
+    *   Gate features based on the subscribed plan. Notably, API Access should be exclusive to the  plan.
 
 **User's preferred language**: Albanian. The next agent MUST respond in Albanian.
 
 **what currently exists?**
-The project is a full-stack application (React frontend, FastAPI backend, MongoDB) for invoice management. The following features have been implemented and tested at a basic level:
-- A complete, responsive pricing page with monthly/yearly toggles.
-- A fully functional 14-day free trial system with backend logic and frontend UI (banners, modals).
-- A plan-based feature locking system demonstrated on a new  page.
-- A checkout page UI that dynamically displays plan details and pricing.
-- A complete Stripe integration in **Test Mode**. The application can create Stripe Checkout sessions, redirect users to Stripe for payment, and handle the  webhook to activate a subscription in the local database.
-- Placeholders for all required webhook handlers (, , etc.) have been added to the backend.
-- A Stripe Customer Portal endpoint has been created on the backend, and a Manage Billing button appears on the frontend dashboard for users with an active Stripe subscription.
+The application is a full-stack project (React/FastAPI/MongoDB). The key functionalities implemented and tested are:
+-   **Full RBAC System**:  and  roles are defined and enforced in the backend. User roles are stored in the database.
+-   **Database-Driven Invoices**: All invoice data has been migrated from hardcoded frontend arrays to a dedicated  collection in MongoDB. The dashboard fetches all data via API calls.
+-   **Audit Logging**: An  collection tracks all modifications to invoices, with an API endpoint to view them based on user role.
+-   **Refined Workflows**:
+    -   The Me Probleme flow is implemented, requiring comments and notifying the business.
+    -   Greatly improved Excel preview modals for both Download and Send to Accountant actions, featuring invoice counts, totals, status breakdowns, and a compact, responsive table preview.
+-   **Bug Fix**: A critical bug preventing business users from clicking on invoices to view details has been resolved. A new  was created to show this information.
+-   **Simple Authentication**: Authentication is handled via a request header () for demo purposes.
 
 **Last working item**:
-- **Last item agent was working on**: The agent was working on fulfilling the user's request to implement the Stripe Customer Portal and handle a comprehensive set of webhooks. The agent successfully added the backend endpoint for the Customer Portal, added the corresponding button to the frontend UI, and confirmed that clicking it generates a valid portal session URL from Stripe. The agent also added handlers for various webhook events like  and . The agent was in the process of verifying this full implementation after fixing an  on the backend.
-- **Status**: IN PROGRESS
-- **Agent Testing Done**: Y
-- **Which testing method agent to use?**: both
-- **User Testing Done**: N
+-   **Last item agent was working**: The agent had just started implementing the new task: **Set Stripe subscription pricing for 3 plans and enforce plan-based feature gating.** It was in the initial exploration phase, having identified the existing Stripe keys and backend code. It discovered that the file  does not exist, indicating a new page needs to be created or an existing one found and modified.
+-   **Status**: IN PROGRESS
+-   **Agent Testing Done**: N
+-   **Which testing method agent to use?**: both
+-   **User Testing Done**: N
 
 **All Pending/In progress Issue list**:
--   **Issue 1: Backend IndentationError (RESOLVED)**: The backend server was failing to start due to an  in . This was caused by duplicated code during an edit. The agent identified and removed the faulty code, and the backend now starts correctly.
+-   **Issue 1: Implement Stripe Subscription Plans and Feature Gating (P0)**
+    -   This is the current active task. The backend and frontend need to be updated to support three new subscription tiers (, , ) with corresponding pricing and feature locks.
 
 **In progress Task List**:
--   **Task 1: Finalize and Verify Full Stripe Subscription Lifecycle (P0)**
-    -   **Where to resume**: The core components are in place, but need end-to-end testing. The next steps are:
-        1.  Perform a full test purchase using Stripe's test card to create an active subscription.
-        2.  Use the Manage Billing button on the  to access the Stripe Customer Portal and verify that the active subscription appears and can be managed (e.g., canceled).
-        3.  Manually trigger or simulate the remaining webhook events (, , ) to ensure the handlers in  correctly update the subscription status in the MongoDB  collection.
-        4.  Verify the idempotency logic by sending the same webhook event ID twice to ensure it's processed only once.
-        5.  Verify that creating a new subscription via Stripe Checkout correctly starts with a  status for 14 days before becoming .
-    -   **What will be achieved with this?**: A robust, production-ready subscription management system that handles activations, trials, cancellations, payment failures, and billing management.
+-   **Task 1: Implement Stripe Subscription Plans and Feature Gating (P0)**
+    -   **Where to resume**:
+        1.  **Frontend**: Create a new pricing page (since  is missing) to display the three plans (Biznes 25€, Kontabilist 49€, Enterprise 99€) and handle the subscription checkout flow.
+        2.  **Backend ()**:
+            *   Modify the  to include the new plans and their Stripe Price IDs.
+            *   Create the corresponding Products and Prices in Stripe's test mode.
+            *   Update the  endpoint to accept a  parameter.
+            *   Enhance the Stripe webhook handler to update the user's  and  in the database upon successful subscription.
+            *   Implement backend logic to gate features based on the user's  (e.g., API Access for  only).
+    -   **What will be achieved with this?**: The application will have a complete, monetizable subscription model with clear feature differentiation between plans.
     -   **Status**: IN PROGRESS
-    -   **Should Test frontend/backend/both after fix?**: Both
-    -   **Blocked on something**: No
+    -   **Should Test frontend/backend/both after fix?**: both
+    -   **Blocked on something**: No.
 
 **Upcoming and Future Tasks**
-- There are no other explicit upcoming tasks. The primary goal is to complete and solidify the Stripe integration.
+-   **Future Tasks:**
+    -   **Full API Akses Implementation (P2)**: While the feature is now gated for the Enterprise plan, the actual backend and frontend work to expose a usable API for third parties is a future task.
+    -   **Real User Authentication (P1)**: Replace the simple  header-based authentication with a robust system (e.g., JWT) to manage user sessions securely.
+    -   **Real-time Notifications (P2)**: Upgrade the current notification polling system to use WebSockets for a true real-time experience, as previously suggested by the agent.
 
 **Completed work in this session**
-- **Pricing Page**: Created a responsive pricing page with three plans and a monthly/yearly toggle ().
-- **Trial Logic**: Implemented a 14-day trial system with backend status tracking () and frontend UI elements like banners and modals (, ).
-- **Feature Locking (Paywall)**: Built a feature-gating system () and a demo dashboard () to lock/unlock features based on the user's active plan.
-- **Checkout UI**: Created a UI-only checkout page () that adapts to the selected plan and billing cycle.
-- **Stripe Integration (Initial)**: Integrated Stripe Checkout for payments. This included backend endpoints to create sessions and a frontend flow to redirect to Stripe. Test keys were successfully added to  files.
-- **Stripe Webhook (Basic)**: Implemented the  webhook to activate user subscriptions in the database upon successful payment.
-- **Stripe Customer Portal (Basic)**: Implemented the backend endpoint and frontend UI to direct users to the Stripe Customer Portal.
-- **Webhook Handlers (Advanced)**: Added placeholder logic and handlers for , , , and .
+-   **RBAC and Data Migration**: Successfully migrated invoice data to MongoDB and built a complete Role-Based Access Control system for  and  roles.
+-   **Audit Log**: Implemented a comprehensive audit log for all invoice actions.
+-   **Workflow Enhancements**: Implemented the Me Probleme flow requiring accountant comments and created vastly improved, data-rich preview modals for all Excel export actions.
+-   **Bug Fix**: Fixed a critical UI bug where business users could not click on invoice rows to view details by implementing a new .
+-   **Testing**: Thoroughly tested all new features using a combination of manual  tests, screenshot verification, and the backend/frontend testing subagents.
 
 **Earlier issues found/mentioned but not fixed**
-- There are no known issues that were mentioned and not addressed.
+-   None.
 
 **Known issue recurrence from previous fork**
--   N/A
+-   **Issue**: During the bug-fix implementation, the agent got stuck in a loop trying to debug why the demo data in MongoDB was not seeding with the correct statuses. The root cause appeared to be a combination of stale data from previous runs and potential caching or hot-reload issues with the backend.
+-   **Recurrence count**: 1
+-   **Status**: RESOLVED (by manually clearing the DB and restarting), but the underlying flakiness might recur. The agent should be cautious about data seeding and ensure the database is in a clean state before testing.
 
 **Code Architecture**
 
 
 **Key Technical Concepts**
--   **Frontend**: React (Hooks, Context API for state management),  for navigation.
--   **Backend**: FastAPI, Pydantic for data modeling.
--   **Database**: MongoDB (accessed via  async driver).
--   **Payments**: Stripe API (Checkout Sessions, Customer Portal, Webhooks).
--   **Architecture**: Full-stack monolith with a React SPA consuming a FastAPI backend.
+-   **Backend**: FastAPI, MongoDB (motor), , .
+-   **Frontend**: React (Hooks, Context), , .
+-   **Architecture**: The backend is a large monolith () that has grown significantly in complexity. The frontend is now fully data-driven, fetching all state from the backend APIs. User identity is passed via an  header.
 
 **key DB schema**
--   **subscriptions**: 
--   **processed_events**:  (For Stripe webhook idempotency)
+-   **users**: 
+-   **invoices**: 
+-   **audit_logs**: 
 
 **changes in tech stack**
--   The  Python library was added to the backend.
+-   No changes to the core stack.
 
 **All files of reference**
--   : The single source of all backend logic, including API endpoints, database interactions, and Stripe integration. It was heavily modified.
--   : Contains the main application router and a significant amount of UI code for the pricing page. It was modified to add new routes and logic.
--   : Created to manage the global state related to the user's subscription, trial status, and plan.
--   : Created to serve as a demonstration of the feature locking/paywall functionality.
--   : Created to handle the UI for the checkout process before redirecting to Stripe.
--   : Created to handle the post-payment success state.
--   : Updated to include , , and .
--   : Updated to include .
+-   **/app/backend/server.py**: Heavily modified to implement RBAC, move all data persistence to MongoDB, add audit logging, and provide new endpoints for fetching data and previews. This is the primary file to modify for the new Stripe plan logic.
+-   **/app/frontend/src/pages/DashboardPage.js**: Completely refactored to remove hardcoded data. It now fetches user/invoice data from the API, implements UI-level role checks, and contains the logic for the new  and the improved .
+-   **/app/frontend/src/components/SendExcelModal.js**: Refactored to be more dynamic, accepting preview data as props and rendering a complex, role-aware UI.
+-   **/app/frontend/src/pages/PricingPage.js**: This file was found to be **missing**. It will need to be created to implement the new subscription task.
 
 **Areas that need refactoring**
--    has grown very large. It contains the main router, the entire pricing page component logic (), and the pricing card component logic (). These should be extracted into their own files inside  and  respectively to improve maintainability.
+-   **/app/backend/server.py**: This monolithic file is now extremely large (over 2500 lines) and difficult to maintain. It is a high-priority candidate for being broken down into a structured format (e.g., , , ).
+-   **/app/frontend/src/pages/DashboardPage.js**: While data has been moved out, this component still contains a large amount of logic, including multiple modal definitions. Some of this could be extracted into separate components or custom hooks.
 
 **key api endpoints**
--   : Fetches the current user's subscription/trial status.
--   : Creates a Stripe Checkout session and returns the URL.
--   : Endpoint for receiving and processing all Stripe webhook events.
--   : Creates and returns a URL for a Stripe Customer Portal session.
--   : Provides the Stripe publishable key to the frontend.
--   : A test endpoint to sync subscription status from Stripe.
+-   : Returns current user's info, including role and plan.
+-   : Fetches invoices, now with  and returns .
+-   : Handles invoice updates (approve, flag, edit) with full RBAC.
+-   : Returns the audit trail for an invoice.
+-   : New endpoint to get consistent data for preview modals.
+-   : **Needs modification** to accept a  parameter.
+-   : Handles Stripe events to update user subscription status. **Needs modification** to sync  and .
 
 **Critical Info for New Agent**
--   The application is configured to use the MongoDB database named  as defined in . All testing and verification scripts must target this database.
--   The Stripe integration is fully configured for **Test Mode**. The necessary keys are in the  files.
--   The Stripe Checkout session is hardcoded to use  in  because Stripe does not support Albanian ().
--   The user's active plan and trial status are managed centrally through  on the frontend, which fetches data from the  backend endpoint.
+-   **Authentication is mocked**: The system uses an  header or a  URL parameter to simulate different users. Do not build a full auth system unless requested.
+-   **Monolithic Backend**: Almost all backend logic resides in . Be prepared to navigate and modify this large file.
+-   **Missing Pricing Page**: You will need to create the frontend page for the subscription plans from scratch.
+-   **Plan vs. Role**: The user has specified a mapping:  plan maps to  role.  and  plans both map to the  role. The  plan unlocks additional features on top of the accountant's permissions.
 
 **documents and test reports created in this job**
-- N/A
+-   : Updated multiple times by both backend and frontend testing agents.
 
 **Last 10 User Messages and any pending HUMAN messages**
-1.  **User**: Instructed to implement Stripe webhooks for various events, the Customer Portal, webhook signature verification, and a 14-day trial via Stripe.
-2.  **User**: Provided the full Stripe Test keys after the agent noted the previous keys were truncated.
-3.  **User**: Confirmed that test payments are visible in the Stripe dashboard and provided the next steps: add /, implement webhooks, and sync subscription status.
-4.  **User**: After the agent set up placeholder env vars, the user requested to replace them with the actual test keys.  and  were provided (truncated).
-5.  **User**: Responded to the agent's prompt about Stripe keys, choosing to provide them via environment variables and instructing the agent to proceed with placeholders.
-6.  **User**: Requested the agent to integrate Stripe subscriptions, defining the plan prices and the desired user flow.
-7.  **User**: Requested the creation of a UI-only checkout page.
-8.  **User**: Requested the implementation of a plan-based paywall and feature locking.
-9.  **User**: Provided detailed requirements for the 14-day free trial logic.
-10. **User**: Provided the initial prompt to create the pricing page.
+1.  **User (Latest)**: Requested the implementation of 3 Stripe subscription plans (Business, Accountant, Enterprise) with specific pricing and feature gating. (IN PROGRESS)
+2.  **Agent**: Finished the bug fix for the unclickable invoice rows and confirmed all features were working correctly.
+3.  **User**: Reported a bug where invoice rows were not clickable for the Business role, blocking them from seeing details. (RESOLVED)
+4.  **Agent**: Summarized the successful completion of Task 3 and 4.
+5.  **User**: Confirmed completion of previous tasks and provided detailed requirements for Task 3 (Me Probleme flow) and Task 4 (Excel Preview Modal improvements). (COMPLETED)
+6.  **Agent**: Summarized the successful completion of Task 1 (RBAC) and Task 2 (Audit Log).
+7.  **User**: Approved the agent's plan and provided key constraints: move invoices to MongoDB now and use a simple header for auth.
+8.  **Agent**: Presented a detailed implementation plan based on the user's initial large request.
+9.  **User**: Provided a large, detailed set of new requirements focusing on RBAC, audit logs, and improved invoice workflows, superseding the previous session's work.
+10. **(Previous Fork Summary)**: Detailed the state of the app before the current session's major refactor.
 
 **Project Health Check:**
 -   **Broken**: None.
--   **Mocked**: The entire payment flow is mocked using Stripe's Test Mode. No real transactions are processed.
+-   **Mocked**: User authentication is still mocked via headers (). The rest of the application (roles, invoices, etc.) is now backed by a real database.
 
 **3rd Party Integrations**
--   **Stripe**: Used for subscription management and payments. The integration uses user-provided API keys (, ).
+-   **Stripe**: Integrated for payments (Test Mode). Currently being modified to support multiple subscription plans.
+-   **openpyxl**: Used on the backend to generate  Excel files.
 
 **Testing status**
--   **Testing agent used after significant changes**: NO
+-   **Testing agent used after significant changes**: YES
 -   **Troubleshoot agent used after agent stuck in loop**: NO
--   **Test files created**: None. All testing was manual via  and .
+-   **Test files created**:  was actively used and updated.
 -   **Known regressions**: None.
 
 **Credentials to test flow:**
--   Stripe Test Card (from user message #342):
-    -   Card Number: 
-    -   Expiry: Any future date (e.g., 12/30)
-    -   CVC: Any 3 digits (e.g., 123)
-    -   Postal Code: Any 5 digits (e.g., 12345)
+-   Use URL parameters to switch roles for frontend testing:
+    -   Business view: 
+    -   Accountant view: 
+-   For backend testing, use headers in  requests:
+    -   Business: 
+    -   Accountant: 
 
 **What agent forgot to execute**
-- The agent implemented the code for the advanced webhook handlers (, , etc.) and the Stripe Customer Portal as requested in user message #376 and #425. However, due to timeouts and fixing an unrelated , the agent did not complete the final, crucial step of **end-to-end testing** for these new features. The full lifecycle (e.g., canceling a plan via the portal and seeing the  webhook update the DB) has not been verified.</analysis>
+-   The agent correctly identified that  was missing but had not yet proceeded to create it or search for an alternative file before the session ended.</analysis>

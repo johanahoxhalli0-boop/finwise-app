@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 
 # Backend URL from frontend .env
-BACKEND_URL = "https://fintrack-app-75.preview.emergentagent.com/api"
+BACKEND_URL = "https://finwise-rbac.preview.emergentagent.com/api"
 
 # Test credentials
 BIZNES_USER_ID = "demo-user-123"
