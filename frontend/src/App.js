@@ -214,21 +214,30 @@ const TrialStartedModal = ({ isOpen, onClose, planName, daysRemaining }) => {
   );
 };
 
-// Pricing Card Component with Trial Logic
-const PricingCard = ({ plan, isYearly, onLockedFeatureClick, onStartTrial }) => {
+// Pricing Card Component with Trial Logic and Demo Switch
+const PricingCard = ({ plan, isYearly, onLockedFeatureClick, onStartTrial, onDemoSwitch, isDemoMode }) => {
   const navigate = useNavigate();
   const { currentPlan, isTrialActive, hasFullAccess, trialStatus, loading } = useTrialContext();
   const [startingTrial, setStartingTrial] = useState(false);
+  const [switching, setSwitching] = useState(false);
   
   const price = isYearly ? plan.yearlyPrice : plan.monthlyPrice;
   const monthlyEquivalent = isYearly ? Math.round(plan.yearlyPrice / 12) : plan.monthlyPrice;
   const savings = isYearly ? (plan.monthlyPrice * 12) - plan.yearlyPrice : 0;
   const Icon = plan.icon;
   
-  const isCurrentPlan = currentPlan === plan.id;
+  const isCurrentPlan = currentPlan?.toLowerCase() === plan.id?.toLowerCase();
   const isTrialUsed = trialStatus.is_trial_used;
   
-  const handleStartTrial = async () => {
+  const handleClick = async () => {
+    // If in demo mode (user is logged in / inside app), use demo switch
+    if (isDemoMode && onDemoSwitch) {
+      setSwitching(true);
+      await onDemoSwitch(plan.id);
+      setSwitching(false);
+      return;
+    }
+    
     // If trial already used, go to checkout
     if (isTrialUsed && !hasFullAccess) {
       navigate(`/checkout?plan=${plan.id}&billing=${isYearly ? 'yearly' : 'monthly'}`);
@@ -241,7 +250,11 @@ const PricingCard = ({ plan, isYearly, onLockedFeatureClick, onStartTrial }) => 
   };
 
   const getButtonText = () => {
-    if (startingTrial) return "Duke filluar...";
+    if (startingTrial || switching) return "Duke ndryshuar...";
+    if (isDemoMode) {
+      if (isCurrentPlan) return "Plani Aktual";
+      return "Shiko si Demo";
+    }
     if (isCurrentPlan && isTrialActive) return `Trial Aktiv (${trialStatus.days_remaining} ditë)`;
     if (isCurrentPlan && hasFullAccess) return plan.ctaActive;
     if (isTrialUsed && !hasFullAccess) return "Aktivizo Planin";
@@ -249,6 +262,7 @@ const PricingCard = ({ plan, isYearly, onLockedFeatureClick, onStartTrial }) => 
   };
 
   const isButtonDisabled = () => {
+    if (isDemoMode) return switching || isCurrentPlan;
     return startingTrial || (isCurrentPlan && (isTrialActive || hasFullAccess));
   };
 
