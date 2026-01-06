@@ -49,6 +49,400 @@ class TestResults:
             print(result)
         return self.failed == 0
 
+def test_subscription_plan_derivation():
+    """Test 1: User Plan Derivation - GET /api/users/me with plan field"""
+    print("\n💳 Testing Subscription Plan Derivation...")
+    
+    results = TestResults()
+    
+    # Test 1a: Business user should return plan="BUSINESS"
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/users/me",
+            params={"user_id": BIZNES_USER_ID},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            plan = data.get("plan")
+            role = data.get("role")
+            user_id = data.get("id")
+            
+            results.add_result(
+                "Plan Derivation - Business user plan", 
+                plan == "BUSINESS" and role == "business" and user_id == BIZNES_USER_ID, 
+                f"Plan: {plan}, Role: {role}, User ID: {user_id}"
+            )
+        else:
+            results.add_result(
+                "Plan Derivation - Business user plan", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Plan Derivation - Business user plan", False, f"Exception: {str(e)}")
+    
+    # Test 1b: Accountant user should return plan="ACCOUNTANT"
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/users/me",
+            params={"user_id": ACCOUNTANT_USER_ID},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            plan = data.get("plan")
+            role = data.get("role")
+            user_id = data.get("id")
+            
+            results.add_result(
+                "Plan Derivation - Accountant user plan", 
+                plan == "ACCOUNTANT" and role == "accountant" and user_id == ACCOUNTANT_USER_ID, 
+                f"Plan: {plan}, Role: {role}, User ID: {user_id}"
+            )
+        else:
+            results.add_result(
+                "Plan Derivation - Accountant user plan", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Plan Derivation - Accountant user plan", False, f"Exception: {str(e)}")
+    
+    # Test 1c: Enterprise user should return plan="ENTERPRISE"
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/users/me",
+            params={"user_id": ENTERPRISE_USER_ID},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            plan = data.get("plan")
+            role = data.get("role")
+            user_id = data.get("id")
+            
+            results.add_result(
+                "Plan Derivation - Enterprise user plan", 
+                plan == "ENTERPRISE" and user_id == ENTERPRISE_USER_ID, 
+                f"Plan: {plan}, Role: {role}, User ID: {user_id}"
+            )
+        else:
+            results.add_result(
+                "Plan Derivation - Enterprise user plan", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Plan Derivation - Enterprise user plan", False, f"Exception: {str(e)}")
+    
+    return results.summary()
+
+
+def test_api_access_status():
+    """Test 2: API Access Status - GET /api/api-access/status"""
+    print("\n🔑 Testing API Access Status...")
+    
+    results = TestResults()
+    
+    # Test 2a: Business user should have has_api_access=false
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/api-access/status",
+            params={"user_id": BIZNES_USER_ID},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            has_access = data.get("has_api_access")
+            plan = data.get("plan")
+            message = data.get("message")
+            
+            results.add_result(
+                "API Access - Business user denied", 
+                has_access == False and plan == "BUSINESS", 
+                f"Has access: {has_access}, Plan: {plan}, Message: {message}"
+            )
+        else:
+            results.add_result(
+                "API Access - Business user denied", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("API Access - Business user denied", False, f"Exception: {str(e)}")
+    
+    # Test 2b: Accountant user should have has_api_access=false
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/api-access/status",
+            params={"user_id": ACCOUNTANT_USER_ID},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            has_access = data.get("has_api_access")
+            plan = data.get("plan")
+            message = data.get("message")
+            
+            results.add_result(
+                "API Access - Accountant user denied", 
+                has_access == False and plan == "ACCOUNTANT", 
+                f"Has access: {has_access}, Plan: {plan}, Message: {message}"
+            )
+        else:
+            results.add_result(
+                "API Access - Accountant user denied", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("API Access - Accountant user denied", False, f"Exception: {str(e)}")
+    
+    # Test 2c: Enterprise user should have has_api_access=true
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/api-access/status",
+            params={"user_id": ENTERPRISE_USER_ID},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            has_access = data.get("has_api_access")
+            plan = data.get("plan")
+            message = data.get("message")
+            
+            results.add_result(
+                "API Access - Enterprise user granted", 
+                has_access == True and plan == "ENTERPRISE", 
+                f"Has access: {has_access}, Plan: {plan}, Message: {message}"
+            )
+        else:
+            results.add_result(
+                "API Access - Enterprise user granted", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("API Access - Enterprise user granted", False, f"Exception: {str(e)}")
+    
+    return results.summary()
+
+
+def test_api_keys_endpoint():
+    """Test 3: API Keys Endpoint - GET /api/api-access/keys (Enterprise Only)"""
+    print("\n🗝️ Testing API Keys Endpoint...")
+    
+    results = TestResults()
+    
+    # Test 3a: Business user should get 403
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/api-access/keys",
+            params={"user_id": BIZNES_USER_ID},
+            timeout=30
+        )
+        
+        if response.status_code == 403:
+            response_text = response.text
+            expected_message = "Enterprise"
+            
+            results.add_result(
+                "API Keys - Business user blocked", 
+                expected_message in response_text, 
+                f"Correctly blocked with 403: {response_text}"
+            )
+        else:
+            results.add_result(
+                "API Keys - Business user blocked", 
+                False, 
+                f"Expected 403, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("API Keys - Business user blocked", False, f"Exception: {str(e)}")
+    
+    # Test 3b: Accountant user should get 403
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/api-access/keys",
+            params={"user_id": ACCOUNTANT_USER_ID},
+            timeout=30
+        )
+        
+        if response.status_code == 403:
+            response_text = response.text
+            expected_message = "Enterprise"
+            
+            results.add_result(
+                "API Keys - Accountant user blocked", 
+                expected_message in response_text, 
+                f"Correctly blocked with 403: {response_text}"
+            )
+        else:
+            results.add_result(
+                "API Keys - Accountant user blocked", 
+                False, 
+                f"Expected 403, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("API Keys - Accountant user blocked", False, f"Exception: {str(e)}")
+    
+    # Test 3c: Enterprise user should get API key
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/api-access/keys",
+            params={"user_id": ENTERPRISE_USER_ID},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            api_key = data.get("api_key")
+            created_at = data.get("created_at")
+            message = data.get("message")
+            
+            has_api_key = api_key and api_key.startswith("fwapi_")
+            has_timestamp = created_at is not None
+            
+            results.add_result(
+                "API Keys - Enterprise user granted", 
+                has_api_key and has_timestamp, 
+                f"API Key: {api_key[:20]}..., Created: {created_at}, Message: {message}"
+            )
+        else:
+            results.add_result(
+                "API Keys - Enterprise user granted", 
+                False, 
+                f"Expected 200, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("API Keys - Enterprise user granted", False, f"Exception: {str(e)}")
+    
+    return results.summary()
+
+
+def test_api_key_regeneration():
+    """Test 4: API Key Regeneration - POST /api/api-access/regenerate-key (Enterprise Only)"""
+    print("\n🔄 Testing API Key Regeneration...")
+    
+    results = TestResults()
+    
+    # Test 4a: Business user should get 403
+    try:
+        response = requests.post(
+            f"{BACKEND_URL}/api-access/regenerate-key",
+            params={"user_id": BIZNES_USER_ID},
+            timeout=30
+        )
+        
+        if response.status_code == 403:
+            response_text = response.text
+            expected_message = "Enterprise"
+            
+            results.add_result(
+                "API Key Regen - Business user blocked", 
+                expected_message in response_text, 
+                f"Correctly blocked with 403: {response_text}"
+            )
+        else:
+            results.add_result(
+                "API Key Regen - Business user blocked", 
+                False, 
+                f"Expected 403, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("API Key Regen - Business user blocked", False, f"Exception: {str(e)}")
+    
+    # Test 4b: Accountant user should get 403
+    try:
+        response = requests.post(
+            f"{BACKEND_URL}/api-access/regenerate-key",
+            params={"user_id": ACCOUNTANT_USER_ID},
+            timeout=30
+        )
+        
+        if response.status_code == 403:
+            response_text = response.text
+            expected_message = "Enterprise"
+            
+            results.add_result(
+                "API Key Regen - Accountant user blocked", 
+                expected_message in response_text, 
+                f"Correctly blocked with 403: {response_text}"
+            )
+        else:
+            results.add_result(
+                "API Key Regen - Accountant user blocked", 
+                False, 
+                f"Expected 403, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("API Key Regen - Accountant user blocked", False, f"Exception: {str(e)}")
+    
+    # Test 4c: Enterprise user should regenerate API key
+    try:
+        response = requests.post(
+            f"{BACKEND_URL}/api-access/regenerate-key",
+            params={"user_id": ENTERPRISE_USER_ID},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            api_key = data.get("api_key")
+            regenerated_at = data.get("regenerated_at")
+            message = data.get("message")
+            
+            has_api_key = api_key and api_key.startswith("fwapi_")
+            has_timestamp = regenerated_at is not None
+            
+            results.add_result(
+                "API Key Regen - Enterprise user success", 
+                has_api_key and has_timestamp, 
+                f"New API Key: {api_key[:20]}..., Regenerated: {regenerated_at}, Message: {message}"
+            )
+        else:
+            results.add_result(
+                "API Key Regen - Enterprise user success", 
+                False, 
+                f"Expected 200, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("API Key Regen - Enterprise user success", False, f"Exception: {str(e)}")
+    
+    return results.summary()
+
+
 def test_user_info_endpoint():
     """Test 1: User Info Endpoint - GET /api/users/me"""
     print("\n👤 Testing User Info Endpoint...")
