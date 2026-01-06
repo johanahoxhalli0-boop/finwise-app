@@ -548,6 +548,23 @@ async def create_checkout_session(request: CreateCheckoutRequest):
         # Get or create price
         price_id = await get_or_create_stripe_price(plan_id, request.billing_cycle)
         
+        # Check if user has used trial before
+        existing_sub = await db.subscriptions.find_one({"user_id": request.user_id}, {"_id": 0})
+        has_used_trial = existing_sub.get("is_trial_used", False) if existing_sub else False
+        
+        # Build subscription data with trial if not used
+        subscription_data = {
+            "metadata": {
+                "user_id": request.user_id,
+                "plan_id": plan_id,
+            },
+        }
+        
+        # Add 14-day trial for Fillestar and Biznes plans (not if trial already used)
+        if not has_used_trial and plan_id in ["fillestar", "biznes"]:
+            subscription_data["trial_period_days"] = TRIAL_DURATION_DAYS
+            logger.info(f"Adding {TRIAL_DURATION_DAYS}-day trial for user {request.user_id}")
+        
         # Create checkout session
         checkout_session = stripe.checkout.Session.create(
             customer=customer_id,
@@ -564,12 +581,7 @@ async def create_checkout_session(request: CreateCheckoutRequest):
                 "plan_id": plan_id,
                 "billing_cycle": request.billing_cycle,
             },
-            subscription_data={
-                "metadata": {
-                    "user_id": request.user_id,
-                    "plan_id": plan_id,
-                },
-            },
+            subscription_data=subscription_data,
             locale="auto",  # Auto-detect locale (Albanian not supported by Stripe)
             allow_promotion_codes=True,
         )
