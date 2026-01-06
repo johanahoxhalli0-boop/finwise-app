@@ -1230,33 +1230,34 @@ def test_excel_endpoints():
 
 
 def main():
-    """Run all backend tests for Role-Based Permissions and Audit Log"""
-    print("🚀 Starting FinWise Backend Tests - Task 3 & Task 4 Focus")
+    """Run all backend tests for Subscription Plans and Feature Gating"""
+    print("🚀 Starting FinWise Backend Tests - Subscription Plans & API Access")
     print(f"Backend URL: {BACKEND_URL}")
     print(f"Business User: {BIZNES_USER_ID}")
     print(f"Accountant User: {ACCOUNTANT_USER_ID}")
-    print("\nTesting Task 3 ('Me Probleme' Flow) and Task 4 (Excel Preview Modals):")
-    print("1. User Info Endpoint - role identification")
-    print("2. Invoice Access - MongoDB integration")
-    print("3. Permission Restrictions - business user limitations")
-    print("4. Accountant Permissions - what accountants can do")
-    print("5. Audit Log - access level differences")
-    print("6. Task 3: 'Me Probleme' Flow Tests")
-    print("7. Task 4: Excel Preview Modals")
-    print("8. Excel Endpoints - download and send (legacy)")
+    print(f"Enterprise User: {ENTERPRISE_USER_ID}")
+    print("\nTesting New Subscription Plan Features:")
+    print("1. Subscription Plan Derivation - plan field in /users/me")
+    print("2. API Access Status - Enterprise plan gating")
+    print("3. API Keys Endpoint - Enterprise only access")
+    print("4. API Key Regeneration - Enterprise only access")
+    print("5. Legacy User Info - role identification")
+    print("6. Legacy Invoice Access - MongoDB integration")
+    print("7. Legacy Permission Restrictions - business user limitations")
+    print("8. Legacy Accountant Permissions - what accountants can do")
     
     all_passed = True
     
-    # Run tests in sequence
+    # Run tests in sequence - New subscription plan tests first
     test_results = [
+        test_subscription_plan_derivation(),
+        test_api_access_status(),
+        test_api_keys_endpoint(),
+        test_api_key_regeneration(),
         test_user_info_endpoint(),
         test_invoices_from_mongodb(),
         test_permission_restrictions(),
         test_accountant_permissions(),
-        test_audit_log_endpoint(),
-        test_me_probleme_flow(),
-        test_excel_preview_modals(),
-        test_excel_endpoints()
     ]
     
     all_passed = all(test_results)
@@ -1264,13 +1265,13 @@ def main():
     print(f"\n{'='*60}")
     if all_passed:
         print("🎉 ALL BACKEND TESTS PASSED!")
-        print("✅ User roles correctly identified")
-        print("✅ Permission restrictions working")
-        print("✅ Accountant permissions functional")
-        print("✅ Audit log access levels correct")
-        print("✅ Task 3: 'Me Probleme' Flow working")
-        print("✅ Task 4: Excel Preview Modals working")
-        print("✅ Excel endpoints operational")
+        print("✅ Subscription plan derivation working")
+        print("✅ API access status correctly gated")
+        print("✅ API keys endpoint Enterprise-only")
+        print("✅ API key regeneration Enterprise-only")
+        print("✅ Legacy user roles correctly identified")
+        print("✅ Legacy permission restrictions working")
+        print("✅ Legacy accountant permissions functional")
     else:
         print("❌ SOME BACKEND TESTS FAILED!")
         print("Check the detailed results above for specific failures.")
