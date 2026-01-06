@@ -24,6 +24,46 @@ import axios from 'axios';
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
+// Feature button with lock state - moved outside component to avoid recreation on every render
+const FeatureButton = ({ feature, icon: Icon, children, onClick, variant = 'outline', loading = false, className = '', hidden = false, canAccessFeature, ...props }) => {
+  if (hidden) return null;
+  
+  const hasAccess = canAccessFeature ? canAccessFeature(feature) : true;
+  const tooltipText = `🔒 E disponueshme vetëm në planin ${getPlanDisplayName(feature.requiredPlan)}`;
+
+  return (
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant={variant}
+            onClick={onClick}
+            disabled={loading}
+            className={`relative w-full justify-start ${!hasAccess ? 'opacity-70' : ''} ${className}`}
+            data-testid={`feature-btn-${feature.id}`}
+            {...props}
+          >
+            {loading ? (
+              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+            ) : !hasAccess ? (
+              <Lock className="w-4 h-4 mr-2 text-amber-500" />
+            ) : Icon ? (
+              <Icon className="w-4 h-4 mr-2" />
+            ) : null}
+            {children}
+          </Button>
+        </TooltipTrigger>
+        {!hasAccess && (
+          <TooltipContent side="top" className="flex items-center gap-1.5 max-w-xs">
+            <Lock className="w-3 h-3 flex-shrink-0" />
+            <span>{tooltipText}</span>
+          </TooltipContent>
+        )}
+      </Tooltip>
+    </TooltipProvider>
+  );
+};
+
 const DashboardPage = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
