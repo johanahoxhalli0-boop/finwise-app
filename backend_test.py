@@ -835,17 +835,19 @@ def test_excel_endpoints():
 
 def main():
     """Run all backend tests for Role-Based Permissions and Audit Log"""
-    print("🚀 Starting FinWise Role-Based Permissions and Audit Log Backend Tests")
+    print("🚀 Starting FinWise Backend Tests - Task 3 & Task 4 Focus")
     print(f"Backend URL: {BACKEND_URL}")
     print(f"Business User: {BIZNES_USER_ID}")
     print(f"Accountant User: {ACCOUNTANT_USER_ID}")
-    print("\nTesting role-based permission system:")
+    print("\nTesting Task 3 ('Me Probleme' Flow) and Task 4 (Excel Preview Modals):")
     print("1. User Info Endpoint - role identification")
     print("2. Invoice Access - MongoDB integration")
     print("3. Permission Restrictions - business user limitations")
     print("4. Accountant Permissions - what accountants can do")
     print("5. Audit Log - access level differences")
-    print("6. Excel Endpoints - download and send")
+    print("6. Task 3: 'Me Probleme' Flow Tests")
+    print("7. Task 4: Excel Preview Modals")
+    print("8. Excel Endpoints - download and send (legacy)")
     
     all_passed = True
     
@@ -856,6 +858,8 @@ def main():
         test_permission_restrictions(),
         test_accountant_permissions(),
         test_audit_log_endpoint(),
+        test_me_probleme_flow(),
+        test_excel_preview_modals(),
         test_excel_endpoints()
     ]
     
@@ -863,14 +867,16 @@ def main():
     
     print(f"\n{'='*60}")
     if all_passed:
-        print("🎉 ALL ROLE-BASED PERMISSIONS TESTS PASSED!")
+        print("🎉 ALL BACKEND TESTS PASSED!")
         print("✅ User roles correctly identified")
         print("✅ Permission restrictions working")
         print("✅ Accountant permissions functional")
         print("✅ Audit log access levels correct")
+        print("✅ Task 3: 'Me Probleme' Flow working")
+        print("✅ Task 4: Excel Preview Modals working")
         print("✅ Excel endpoints operational")
     else:
-        print("❌ SOME ROLE-BASED PERMISSIONS TESTS FAILED!")
+        print("❌ SOME BACKEND TESTS FAILED!")
         print("Check the detailed results above for specific failures.")
     print(f"{'='*60}")
     
