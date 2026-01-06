@@ -50,12 +50,22 @@ const SendExcelModal = ({
   // Get period info from preview or calculate
   const periodDisplay = excelPreview?.period?.display || (() => {
     const now = new Date();
-  const monthNames = [
-    'Janar', 'Shkurt', 'Mars', 'Prill', 'Maj', 'Qershor',
-    'Korrik', 'Gusht', 'Shtator', 'Tetor', 'Nëntor', 'Dhjetor'
-  ];
-  const currentMonth = monthNames[now.getMonth()];
-  const currentYear = now.getFullYear();
+    const monthNames = [
+      'Janar', 'Shkurt', 'Mars', 'Prill', 'Maj', 'Qershor',
+      'Korrik', 'Gusht', 'Shtator', 'Tetor', 'Nëntor', 'Dhjetor'
+    ];
+    return `${monthNames[now.getMonth()]} ${now.getFullYear()}`;
+  })();
+
+  // Stats from preview or calculate
+  const stats = excelPreview?.stats || {
+    total: invoices.length,
+    approved: invoices.filter(inv => inv.status === 'Aprovuar').length,
+    pending: invoices.filter(inv => inv.status === 'Në Pritje').length,
+    problems: invoices.filter(inv => inv.status === 'Me Probleme').length,
+    total_amount: invoices.reduce((sum, inv) => sum + (typeof inv.amount === 'number' ? inv.amount : 0), 0),
+    total_tvsh: invoices.reduce((sum, inv) => sum + (typeof inv.tvsh === 'number' ? inv.tvsh : 0), 0),
+  };
   
   // Calculate totals
   const parseAmount = (amountStr) => {
@@ -69,8 +79,8 @@ const SendExcelModal = ({
     return amount;
   };
   
-  const totalAmount = invoices.reduce((sum, inv) => sum + parseAmount(inv.amount), 0);
-  const problemCount = invoices.filter(inv => inv.status === 'Me Probleme').length;
+  const totalAmount = stats.total_amount;
+  const problemCount = stats.problems;
   const problematicInvoices = invoices.filter(inv => inv.status === 'Me Probleme');
 
   // Handle approve action - only accountant can approve
