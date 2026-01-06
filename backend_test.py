@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """
-Backend API Testing for FinWise Excel Export & Notifications System
-Tests the in-app notifications system for Excel exports
+Backend API Testing for FinWise Excel Export & Reports UX Changes
+Tests the new UX changes:
+1. "Shkarko Excel" - downloads file only, no notification
+2. "Dërgo te Kontabilisti" - sends Excel to accountant with notification
+3. "Raporte të Avancuara" - full analytics page with charts
+4. "Dërgim Automatik" - REMOVED completely
 """
 
 import requests
