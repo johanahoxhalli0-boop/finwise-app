@@ -71,39 +71,77 @@ const DashboardPage = () => {
   };
 
   // Handle feature click with access check
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
     if (checkAccess(FEATURES.MANUAL_EXCEL_EXPORT)) {
-      alert('Duke eksportuar Excel...');
+      setExportLoading(true);
+      
+      toast({
+        title: "Duke krijuar eksportin...",
+        description: "Ju lutem prisni...",
+      });
+      
+      const result = await createExcelExport(DEMO_USER_ID);
+      
+      if (result.success) {
+        toast({
+          title: "✅ Export u krijua!",
+          description: "Kontabilisti juaj do të njoftohet automatikisht.",
+          variant: "default",
+        });
+      } else {
+        toast({
+          title: "❌ Gabim",
+          description: result.error || "Gabim në krijimin e eksportit",
+          variant: "destructive",
+        });
+      }
+      
+      setExportLoading(false);
     }
   };
 
   const handleSendToAccountant = () => {
     if (checkAccess(FEATURES.SEND_EXCEL_TO_ACCOUNTANT)) {
-      alert('Duke dërguar te kontabilisti...');
+      toast({
+        title: "Duke dërguar...",
+        description: "Excel po dërgohet te kontabilisti",
+      });
     }
   };
 
   const handleAutoSend = () => {
     if (checkAccess(FEATURES.AUTO_EXCEL_SENDING)) {
-      alert('Duke konfiguruar dërgimin automatik...');
+      toast({
+        title: "Dërgim Automatik",
+        description: "Konfiguro dërgimin automatik të Excel",
+      });
     }
   };
 
   const handleViewReports = () => {
     if (checkAccess(FEATURES.ADVANCED_REPORTS)) {
-      alert('Duke hapur raportet...');
+      toast({
+        title: "Raporte",
+        description: "Duke hapur raportet e avancuara...",
+      });
     }
   };
 
   const handleApiAccess = () => {
     if (checkAccess(FEATURES.API_ACCESS)) {
-      alert('Duke hapur API settings...');
+      toast({
+        title: "API Settings",
+        description: "Duke hapur konfigurimet API...",
+      });
     }
   };
 
   const handleMultiBusiness = () => {
     if (checkAccess(FEATURES.MULTI_BUSINESS)) {
-      alert('Duke hapur multi-business...');
+      toast({
+        title: "Multi-Biznes",
+        description: "Duke hapur menaxhimin multi-biznes...",
+      });
     }
   };
 
