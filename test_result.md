@@ -4,55 +4,122 @@
 - Main agent updates this file before calling testing agent
 - Testing agent reads and follows the test_plan
 
-## Tasks to Test
+backend:
+  - task: "Excel Export for Biznes User"
+    implemented: true
+    working: true
+    file: "server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "✅ BACKEND TESTS PASSED - Excel export creation works correctly. Biznes user (demo-user-123) can create exports, free users are properly rejected with 403. Export job created with ID and status DONE, 3 invoices processed."
+  
+  - task: "Accountant Receives Notification"
+    implemented: true
+    working: true
+    file: "server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "✅ BACKEND TESTS PASSED - Notification system working correctly. Accountant (accountant-user-001) receives notifications with title 'Excel export gati' from 'Demo Biznes SH.P.K'. Unread count API returns correct count."
+  
+  - task: "Download Excel Works"
+    implemented: true
+    working: true
+    file: "server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "✅ BACKEND TESTS PASSED - Excel download functionality working. File downloads successfully (5165 bytes), correct Content-Type (application/vnd.openxmlformats-officedocument.spreadsheetml.sheet), proper Excel format."
+  
+  - task: "Mark as Read"
+    implemented: true
+    working: true
+    file: "server.py"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "✅ BACKEND TESTS PASSED - Mark as read functionality working correctly. Individual notification marking works, mark all notifications works, unread count properly updates to 0 after marking all as read."
 
-### Task 1: Excel Export for Biznes User
-- **Status**: needs_testing
-- **Priority**: high
-- **Test scenarios**:
-  1. Login as Biznes user (demo-user-123) at /dashboard
-  2. Click "Eksport Excel" button
-  3. Verify toast shows "Export u krijua!"
-  4. Verify export job is created in backend
+frontend:
+  - task: "Excel Export for Biznes User"
+    implemented: true
+    working: "NA"
+    file: "App.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "testing"
+          comment: "Frontend testing not performed - system limitations prevent UI testing. Backend APIs are fully functional."
+  
+  - task: "Accountant Receives Notification"
+    implemented: true
+    working: "NA"
+    file: "App.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "testing"
+          comment: "Frontend testing not performed - system limitations prevent UI testing. Backend APIs are fully functional."
+  
+  - task: "Download Excel Works"
+    implemented: true
+    working: "NA"
+    file: "App.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "testing"
+          comment: "Frontend testing not performed - system limitations prevent UI testing. Backend APIs are fully functional."
+  
+  - task: "Mark as Read"
+    implemented: true
+    working: "NA"
+    file: "App.js"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "testing"
+          comment: "Frontend testing not performed - system limitations prevent UI testing. Backend APIs are fully functional."
 
-### Task 2: Accountant Receives Notification  
-- **Status**: needs_testing
-- **Priority**: high
-- **Test scenarios**:
-  1. Access /dashboard?user=accountant
-  2. Verify bell icon shows unread count badge
-  3. Click bell to open notifications popover
-  4. Verify notification shows "Excel export gati" with business name
-  5. Verify "Shkarko Excel" download button exists
+metadata:
+  created_by: "main_agent"
+  version: "1.0"
+  test_sequence: 1
+  run_ui: false
 
-### Task 3: Download Excel Works
-- **Status**: needs_testing
-- **Priority**: high  
-- **Test scenarios**:
-  1. As accountant, click "Shkarko Excel" on notification
-  2. Verify file downloads successfully
-  3. Verify notification is marked as read after download
+test_plan:
+  current_focus:
+    - "Excel Export for Biznes User"
+    - "Accountant Receives Notification"
+    - "Download Excel Works"
+    - "Mark as Read"
+  stuck_tasks: []
+  test_all: false
+  test_priority: "high_first"
 
-### Task 4: Mark as Read
-- **Status**: needs_testing
-- **Priority**: medium
-- **Test scenarios**:
-  1. Click "Shëno të gjitha" button
-  2. Verify all notifications marked as read
-  3. Verify badge disappears
-
-## API Endpoints to Test
-- POST /api/exports/excel - Create export (requires biznes/kontabilist plan + active status)
-- GET /api/notifications?user_id=X - Get notifications
-- GET /api/notifications/unread-count?user_id=X - Get unread count
-- POST /api/notifications/{id}/read - Mark as read
-- GET /api/exports/{id}/download - Download Excel file
-
-## Test Credentials
-- Biznes User: demo-user-123 (has Biznes plan, ACTIVE)
-- Accountant User: accountant-user-001 (receives notifications)
-- URL param to switch: ?user=accountant
-
-## agent_communication
-- agent: main
-- message: Implemented in-app notifications for Excel export. Biznes user creates export, accountant receives notification with download button.
+agent_communication:
+    - agent: "main"
+      message: "Implemented in-app notifications for Excel export. Biznes user creates export, accountant receives notification with download button."
+    - agent: "testing"
+      message: "✅ ALL BACKEND TESTS PASSED! Excel export and notifications system is fully functional. All 5 test categories passed (10/10 individual tests). Subscription validation works, export creation works for Biznes users and rejects free users, notifications are created and retrieved correctly, Excel files download properly (5165 bytes, correct MIME type), and mark-as-read functionality works for both individual and bulk operations. Frontend testing not performed due to system limitations but all backend APIs are working correctly."
