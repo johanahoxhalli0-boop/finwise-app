@@ -1517,6 +1517,106 @@ def check_enterprise_access(user: dict) -> bool:
     return effective_plan == SubscriptionPlan.ENTERPRISE.value
 
 
+async def compute_accountant_eligibility(accountant_id: str) -> dict:
+    """
+    Compute accountant's free eligibility based on active business subscriptions.
+    
+    An accountant gets FREE access to the Kontabilist plan if they have >= 10 
+    linked businesses with active BUSINESS subscriptions.
+    
+    Returns:
+        dict: {
+            active_business_count: int,
+            free_eligible: bool,
+            effective_plan_status: str  # "FREE_BY_CLIENTS" | "PAID_REQUIRED" | "TRIAL" | "ACTIVE"
+        }
+    """
+    # Get accountant user to find linked businesses
+    user = await db.users.find_one({"id": accountant_id}, {"_id": 0})
+    
+    if not user:
+        return {
+            "active_business_count": 0,
+            "free_eligible": False,
+            "effective_plan_status": "PAID_REQUIRED"
+        }
+    
+    linked_business_ids = user.get("linked_business_ids", [])
+    
+    if not linked_business_ids:
+        # Check if accountant has their own active subscription
+        accountant_sub = await db.subscriptions.find_one({"user_id": accountant_id}, {"_id": 0})
+        if accountant_sub:
+            status = accountant_sub.get("status", "")
+            if status in ["active", SubscriptionStatus.ACTIVE]:
+                return {
+                    "active_business_count": 0,
+                    "free_eligible": False,
+                    "effective_plan_status": "ACTIVE"
+                }
+            elif status in ["trialing", "trial", SubscriptionStatus.TRIAL]:
+                return {
+                    "active_business_count": 0,
+                    "free_eligible": False,
+                    "effective_plan_status": "TRIAL"
+                }
+        
+        return {
+            "active_business_count": 0,
+            "free_eligible": False,
+            "effective_plan_status": "PAID_REQUIRED"
+        }
+    
+    # Count active BUSINESS subscriptions from linked businesses
+    # First, find users (businesses) that have these business_ids
+    business_users = await db.users.find(
+        {"business_id": {"$in": linked_business_ids}, "role": {"$in": ["business", UserRole.BUSINESS]}},
+        {"_id": 0, "id": 1}
+    ).to_list(1000)
+    
+    business_user_ids = [u["id"] for u in business_users]
+    
+    if not business_user_ids:
+        # Fallback: check if any of the linked business IDs directly have subscriptions
+        active_count = await db.subscriptions.count_documents({
+            "user_id": {"$in": linked_business_ids},
+            "status": {"$in": ["active", SubscriptionStatus.ACTIVE]},
+            "plan_id": {"$in": ["business", "biznes", "BUSINESS", PlanType.BUSINESS, PlanType.BIZNES]}
+        })
+    else:
+        # Count active subscriptions for these business users
+        active_count = await db.subscriptions.count_documents({
+            "user_id": {"$in": business_user_ids},
+            "status": {"$in": ["active", SubscriptionStatus.ACTIVE]},
+            "plan_id": {"$in": ["business", "biznes", "BUSINESS", PlanType.BUSINESS, PlanType.BIZNES]}
+        })
+    
+    free_eligible = active_count >= ACCOUNTANT_FREE_THRESHOLD
+    
+    # Determine effective plan status
+    if free_eligible:
+        effective_plan_status = "FREE_BY_CLIENTS"
+    else:
+        # Check accountant's own subscription
+        accountant_sub = await db.subscriptions.find_one({"user_id": accountant_id}, {"_id": 0})
+        if accountant_sub:
+            status = accountant_sub.get("status", "")
+            if status in ["active", SubscriptionStatus.ACTIVE]:
+                effective_plan_status = "ACTIVE"
+            elif status in ["trialing", "trial", SubscriptionStatus.TRIAL]:
+                effective_plan_status = "TRIAL"
+            else:
+                effective_plan_status = "PAID_REQUIRED"
+        else:
+            effective_plan_status = "PAID_REQUIRED"
+    
+    return {
+        "active_business_count": active_count,
+        "free_eligible": free_eligible,
+        "effective_plan_status": effective_plan_status
+    }
+
+
 async def get_user_with_role(user_id: str) -> dict:
     """Get user from DB and determine their role"""
     user = await db.users.find_one({"id": user_id}, {"_id": 0})
