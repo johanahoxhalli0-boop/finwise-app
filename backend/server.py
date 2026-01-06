@@ -918,6 +918,81 @@ async def handle_payment_failed(invoice):
         # You might want to send an email notification here
 
 
+async def handle_invoice_payment_failed(invoice):
+    """Handle failed invoice payment - Update subscription status"""
+    
+    subscription_id = invoice.get("subscription")
+    customer_id = invoice.get("customer")
+    
+    logger.warning(f"Processing invoice.payment_failed: subscription={subscription_id}")
+    
+    if not subscription_id:
+        logger.warning("No subscription ID in failed invoice")
+        return
+    
+    # Find user by stripe subscription ID or customer ID
+    sub = await db.subscriptions.find_one(
+        {"$or": [
+            {"stripe_subscription_id": subscription_id},
+            {"stripe_customer_id": customer_id}
+        ]}, 
+        {"_id": 0}
+    )
+    
+    if not sub:
+        logger.warning(f"Could not find subscription for failed invoice: subscription={subscription_id}")
+        return
+    
+    user_id = sub.get("user_id")
+    now = datetime.now(timezone.utc)
+    
+    # Update subscription status to past_due
+    await db.subscriptions.update_one(
+        {"user_id": user_id},
+        {"$set": {
+            "status": SubscriptionStatus.PAST_DUE,
+            "updated_at": now.isoformat(),
+        }}
+    )
+    
+    logger.warning(f"⚠️ Subscription marked as PAST_DUE for user {user_id} due to payment failure")
+
+
+async def handle_trial_will_end(subscription):
+    """Handle trial ending soon notification"""
+    
+    metadata = subscription.get("metadata", {})
+    user_id = metadata.get("user_id")
+    
+    if not user_id:
+        # Try to find user by stripe subscription ID
+        sub = await db.subscriptions.find_one(
+            {"stripe_subscription_id": subscription.get("id")}, 
+            {"_id": 0}
+        )
+        if sub:
+            user_id = sub.get("user_id")
+    
+    if not user_id:
+        logger.warning(f"Could not find user for trial ending: {subscription.get('id')}")
+        return
+    
+    trial_end = subscription.get("trial_end")
+    if trial_end:
+        trial_end_date = datetime.fromtimestamp(trial_end, tz=timezone.utc)
+        logger.info(f"📅 Trial ending soon for user {user_id} on {trial_end_date}")
+        
+        # Here you could send an email notification or update UI flags
+        # For now, just log the event
+        now = datetime.now(timezone.utc)
+        await db.subscriptions.update_one(
+            {"user_id": user_id},
+            {"$set": {
+                "updated_at": now.isoformat(),
+            }}
+        )
+
+
 @api_router.get("/stripe/session/{session_id}")
 async def get_checkout_session(session_id: str):
     """Get checkout session details"""
