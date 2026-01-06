@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -10,7 +10,7 @@ import { Toaster } from '@/components/ui/toaster';
 import { 
   Receipt, FileSpreadsheet, Send, Download, Building2, 
   BarChart3, Code, Lock, Sparkles, Upload, CheckCircle2,
-  Clock, AlertTriangle, CreditCard, Settings, ExternalLink, Loader2, Plug, Mail
+  Clock, AlertTriangle, CreditCard, Settings, ExternalLink, Loader2, Plug, Mail, User
 } from 'lucide-react';
 import { useTrialContext, FEATURES, getPlanDisplayName } from '@/context/TrialContext';
 import FeatureGate, { useFeatureAccess } from '@/components/FeatureGate';
@@ -24,11 +24,9 @@ import axios from 'axios';
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
-// Demo user ID - in real app this would come from authentication
-const DEMO_USER_ID = 'demo-user-123';
-
 const DashboardPage = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { toast } = useToast();
   const { 
     currentPlan, 
@@ -44,20 +42,61 @@ const DashboardPage = () => {
   const [showExpiredModal, setShowExpiredModal] = useState(false);
   const [showSendExcelModal, setShowSendExcelModal] = useState(false);
   const [showApiModal, setShowApiModal] = useState(false);
+  const [showDownloadModal, setShowDownloadModal] = useState(false);
   const [portalLoading, setPortalLoading] = useState(false);
   const [sendLoading, setSendLoading] = useState(false);
   const [downloadLoading, setDownloadLoading] = useState(false);
+  
+  // User and role state
+  const userType = searchParams.get('user');
+  const CURRENT_USER_ID = userType === 'accountant' ? 'accountant-user-001' : 'demo-user-123';
+  const [currentUser, setCurrentUser] = useState(null);
+  const [userRole, setUserRole] = useState('business');
+  const isAccountant = userRole === 'accountant';
+  
+  // Invoices from MongoDB
+  const [invoices, setInvoices] = useState([]);
+  const [invoicesLoading, setInvoicesLoading] = useState(true);
 
-  // Demo invoice data - expanded with all fields for accountant (now stateful for real-time updates)
-  const [invoices, setInvoices] = useState([
-    {
-      id: 1,
-      date: '2025-01-05',
-      furnitori: 'ABC Shpk',
-      pershkrimi: 'Materiale zyre',
-      amount: '250.00€',
-      tvsh: '50.00€',
-      status: 'Aprovuar',
+  // Fetch current user info
+  const fetchUserInfo = useCallback(async () => {
+    try {
+      const response = await axios.get(`${API}/users/me`, {
+        params: { user_id: CURRENT_USER_ID }
+      });
+      setCurrentUser(response.data);
+      setUserRole(response.data.role || 'business');
+    } catch (err) {
+      console.error('Error fetching user:', err);
+    }
+  }, [CURRENT_USER_ID]);
+
+  // Fetch invoices from MongoDB
+  const fetchInvoices = useCallback(async () => {
+    setInvoicesLoading(true);
+    try {
+      const response = await axios.get(`${API}/invoices`, {
+        params: { user_id: CURRENT_USER_ID }
+      });
+      setInvoices(response.data.invoices || []);
+      setUserRole(response.data.user_role || 'business');
+    } catch (err) {
+      console.error('Error fetching invoices:', err);
+      toast({
+        title: "Gabim",
+        description: "Nuk u ngarkuan faturat",
+        variant: "destructive",
+      });
+    } finally {
+      setInvoicesLoading(false);
+    }
+  }, [CURRENT_USER_ID, toast]);
+
+  // Initial data fetch
+  useEffect(() => {
+    fetchUserInfo();
+    fetchInvoices();
+  }, [fetchUserInfo, fetchInvoices]);
       issue_hint: '',
     },
     {
