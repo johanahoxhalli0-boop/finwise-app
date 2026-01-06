@@ -7,12 +7,19 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { 
   Receipt, FileSpreadsheet, Send, Mail, Building2, 
   BarChart3, Code, Lock, Sparkles, Upload, CheckCircle2,
-  Clock, AlertTriangle
+  Clock, AlertTriangle, CreditCard, Settings, ExternalLink, Loader2
 } from 'lucide-react';
 import { useTrialContext, FEATURES, getPlanDisplayName } from '@/context/TrialContext';
 import FeatureGate, { useFeatureAccess } from '@/components/FeatureGate';
 import TrialBanner from '@/components/TrialBanner';
 import TrialExpiredModal from '@/components/TrialExpiredModal';
+import axios from 'axios';
+
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const API = `${BACKEND_URL}/api`;
+
+// Demo user ID - in real app this would come from authentication
+const DEMO_USER_ID = 'demo-user-123';
 
 const DashboardPage = () => {
   const navigate = useNavigate();
@@ -22,10 +29,12 @@ const DashboardPage = () => {
     isTrialActive, 
     daysRemaining,
     isTrialExpired,
-    canAccessFeature 
+    canAccessFeature,
+    trialStatus
   } = useTrialContext();
   const { checkAccess, FeatureModal } = useFeatureAccess();
   const [showExpiredModal, setShowExpiredModal] = useState(false);
+  const [portalLoading, setPortalLoading] = useState(false);
 
   // Demo invoice data
   const demoInvoices = [
@@ -33,6 +42,26 @@ const DashboardPage = () => {
     { id: 2, name: 'Fatura #002', amount: '180.50€', status: 'Në Pritje', date: '2025-01-04' },
     { id: 3, name: 'Fatura #003', amount: '420.00€', status: 'Me Probleme', date: '2025-01-03' },
   ];
+
+  // Open Stripe Customer Portal
+  const handleOpenCustomerPortal = async () => {
+    setPortalLoading(true);
+    try {
+      const response = await axios.post(`${API}/stripe/customer-portal`, {
+        user_id: DEMO_USER_ID,
+        return_url: window.location.href,
+      });
+      
+      if (response.data.portal_url) {
+        window.location.href = response.data.portal_url;
+      }
+    } catch (err) {
+      console.error('Error opening customer portal:', err);
+      alert(err.response?.data?.detail || 'Gabim në hapjen e portalit të faturimit.');
+    } finally {
+      setPortalLoading(false);
+    }
+  };
 
   // Handle feature click with access check
   const handleExportExcel = () => {
