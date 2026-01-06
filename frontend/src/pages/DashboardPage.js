@@ -181,6 +181,30 @@ const DashboardPage = () => {
     fetchInvoices(statusFilter);
   }, [statusFilter, fetchInvoices]);
 
+  // Handle openInvoice query param from notifications
+  useEffect(() => {
+    const openInvoiceId = searchParams.get('openInvoice');
+    const statusParam = searchParams.get('status');
+    
+    if (openInvoiceId && invoices.length > 0) {
+      // Find the invoice and open modal
+      const invoiceToOpen = invoices.find(inv => inv.id === openInvoiceId);
+      if (invoiceToOpen) {
+        setSelectedInvoice(invoiceToOpen);
+        setInvoiceModalOpen(true);
+        // Clear the query param to prevent re-opening on refresh
+        const newParams = new URLSearchParams(searchParams);
+        newParams.delete('openInvoice');
+        navigate(`/dashboard?${newParams.toString()}`, { replace: true });
+      }
+    }
+    
+    // Handle status filter param
+    if (statusParam === 'Me Probleme' && statusFilter !== 'problematike') {
+      setStatusFilter('problematike');
+    }
+  }, [searchParams, invoices, navigate, statusFilter]);
+
   // Open Stripe Customer Portal
   const handleOpenCustomerPortal = async () => {
     setPortalLoading(true);
