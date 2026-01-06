@@ -1053,6 +1053,53 @@ async def get_checkout_session(session_id: str):
         raise HTTPException(status_code=404, detail="Sesioni nuk u gjet")
 
 
+class CustomerPortalRequest(BaseModel):
+    user_id: str
+    return_url: Optional[str] = None
+
+
+@api_router.post("/stripe/customer-portal")
+async def create_customer_portal_session(request: CustomerPortalRequest):
+    """Create a Stripe Customer Portal session for managing subscriptions"""
+    
+    if not stripe.api_key:
+        raise HTTPException(status_code=500, detail="Stripe API key nuk është konfiguruar.")
+    
+    # Get user's subscription to find Stripe customer ID
+    sub = await db.subscriptions.find_one({"user_id": request.user_id}, {"_id": 0})
+    
+    if not sub:
+        raise HTTPException(status_code=404, detail="Subscription nuk u gjet për këtë përdorues.")
+    
+    stripe_customer_id = sub.get("stripe_customer_id")
+    
+    if not stripe_customer_id:
+        raise HTTPException(
+            status_code=400, 
+            detail="Përdoruesi nuk ka një llogari Stripe. Ju lutem filloni një subscription së pari."
+        )
+    
+    try:
+        # Create customer portal session
+        return_url = request.return_url or f"{FRONTEND_URL}/dashboard"
+        
+        portal_session = stripe.billing_portal.Session.create(
+            customer=stripe_customer_id,
+            return_url=return_url,
+        )
+        
+        logger.info(f"Created customer portal session for user {request.user_id}")
+        
+        return {
+            "portal_url": portal_session.url,
+            "return_url": return_url,
+        }
+        
+    except stripe.error.StripeError as e:
+        logger.error(f"Stripe portal error: {e}")
+        raise HTTPException(status_code=500, detail=f"Gabim në krijimin e portalit: {str(e)}")
+
+
 @api_router.get("/stripe/config")
 async def get_stripe_config():
     """Get Stripe publishable key for frontend"""
