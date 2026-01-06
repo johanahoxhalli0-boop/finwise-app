@@ -690,9 +690,96 @@ const DashboardPage = () => {
         loading={sendLoading}
         invoices={invoices}
         onInvoicesChange={setInvoices}
+        onInvoiceAction={handleInvoiceAction}
         businessName="Demo Biznes SH.P.K"
-        businessUserId={DEMO_USER_ID}
+        businessUserId={CURRENT_USER_ID}
+        userRole={userRole}
       />
+      
+      {/* Download Excel Preview Modal */}
+      <Dialog open={showDownloadModal} onOpenChange={setShowDownloadModal}>
+        <DialogContent className="sm:max-w-lg" data-testid="download-excel-modal">
+          <DialogHeader>
+            <div className="mx-auto w-14 h-14 rounded-full bg-gradient-to-br from-blue-100 to-blue-200 flex items-center justify-center mb-3">
+              <Download className="w-7 h-7 text-blue-600" />
+            </div>
+            <DialogTitle className="text-center text-xl">Shkarko Excel</DialogTitle>
+            <DialogDescription className="text-center">
+              Po shkarkoni Excel-in e muajit aktual
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="py-4 space-y-4">
+            {/* Period Info */}
+            <div className="bg-blue-50 border border-blue-100 rounded-lg p-4">
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-blue-700">Periudha:</span>
+                <span className="font-medium text-blue-900">
+                  {new Date().toLocaleDateString('sq-AL', { month: 'long', year: 'numeric' })}
+                </span>
+              </div>
+            </div>
+
+            {/* Summary */}
+            <div className="grid grid-cols-3 gap-3">
+              <div className="text-center p-3 bg-muted/50 rounded-lg">
+                <p className="text-2xl font-bold">{invoiceStats.total}</p>
+                <p className="text-xs text-muted-foreground">Fatura</p>
+              </div>
+              <div className="text-center p-3 bg-emerald-50 rounded-lg">
+                <p className="text-2xl font-bold text-emerald-600">{invoiceStats.approved}</p>
+                <p className="text-xs text-emerald-600">Aprovuara</p>
+              </div>
+              <div className="text-center p-3 bg-red-50 rounded-lg">
+                <p className="text-2xl font-bold text-red-600">{invoiceStats.problems}</p>
+                <p className="text-xs text-red-600">Me Probleme</p>
+              </div>
+            </div>
+
+            {/* Invoice Preview */}
+            <div className="border rounded-lg overflow-hidden">
+              <div className="bg-muted/50 px-3 py-2 text-xs font-medium text-muted-foreground border-b">
+                Faturat që do të përfshihen:
+              </div>
+              <div className="max-h-[150px] overflow-y-auto">
+                {invoices.slice(0, 5).map((inv) => (
+                  <div key={inv.id} className="flex items-center justify-between px-3 py-2 border-b last:border-0 text-sm">
+                    <span className="truncate flex-1">{inv.furnitori}</span>
+                    <span className="text-muted-foreground ml-2">{formatAmount(inv.amount)}</span>
+                    <Badge className={`ml-2 text-xs ${getStatusColor(inv.status)}`}>{inv.status}</Badge>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <p className="text-xs text-muted-foreground text-center">
+              Ky Excel ruhet në pajisjen tuaj. Nuk dërgohet te kontabilisti.
+            </p>
+          </div>
+
+          <DialogFooter className="flex gap-3">
+            <Button 
+              variant="outline"
+              onClick={() => setShowDownloadModal(false)}
+              className="flex-1"
+            >
+              Anulo
+            </Button>
+            <Button 
+              onClick={handleConfirmDownload}
+              disabled={downloadLoading}
+              className="flex-1 bg-blue-600 hover:bg-blue-700"
+            >
+              {downloadLoading ? (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              ) : (
+                <Download className="w-4 h-4 mr-2" />
+              )}
+              Shkarko
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       
       {/* API Access Info Modal */}
       <Dialog open={showApiModal} onOpenChange={setShowApiModal}>
