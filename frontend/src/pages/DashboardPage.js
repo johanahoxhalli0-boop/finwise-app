@@ -538,7 +538,7 @@ const DashboardPage = () => {
         isOpen={showSendExcelModal}
         onClose={() => setShowSendExcelModal(false)}
         onConfirm={handleConfirmSendExcel}
-        loading={exportLoading}
+        loading={sendLoading}
         invoices={demoInvoices}
         businessName="Demo Biznes SH.P.K"
       />
