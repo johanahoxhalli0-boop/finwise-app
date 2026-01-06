@@ -875,26 +875,43 @@ async def handle_subscription_updated(subscription):
         logger.warning(f"Could not find user for subscription: {subscription.get('id')}")
         return
     
-    status = subscription.get("status")
+    stripe_status = subscription.get("status")
     now = datetime.now(timezone.utc)
     
     # Map Stripe status to our status
-    if status == "active":
-        db_status = SubscriptionStatus.ACTIVE
-    elif status in ["canceled", "unpaid"]:
-        db_status = SubscriptionStatus.CANCELLED
-    else:
-        db_status = SubscriptionStatus.EXPIRED
+    status_map = {
+        "active": SubscriptionStatus.ACTIVE,
+        "trialing": SubscriptionStatus.TRIALING,
+        "past_due": SubscriptionStatus.PAST_DUE,
+        "canceled": SubscriptionStatus.CANCELLED,
+        "unpaid": SubscriptionStatus.EXPIRED,
+        "incomplete": SubscriptionStatus.EXPIRED,
+        "incomplete_expired": SubscriptionStatus.EXPIRED,
+    }
+    
+    db_status = status_map.get(stripe_status, SubscriptionStatus.EXPIRED)
+    
+    update_data = {
+        "status": db_status,
+        "updated_at": now.isoformat(),
+    }
+    
+    # Update trial end date if trialing
+    if stripe_status == "trialing" and subscription.get("trial_end"):
+        trial_end = datetime.fromtimestamp(subscription.get("trial_end"), tz=timezone.utc)
+        update_data["trial_end_date"] = trial_end.isoformat()
+    
+    # Update subscription end date
+    if subscription.get("current_period_end"):
+        period_end = datetime.fromtimestamp(subscription.get("current_period_end"), tz=timezone.utc)
+        update_data["subscription_end_date"] = period_end.isoformat()
     
     await db.subscriptions.update_one(
         {"user_id": user_id},
-        {"$set": {
-            "status": db_status,
-            "updated_at": now.isoformat(),
-        }}
+        {"$set": update_data}
     )
     
-    logger.info(f"Updated subscription status for user {user_id}: {db_status}")
+    logger.info(f"✅ Updated subscription for user {user_id}: status={db_status}")
 
 
 async def handle_subscription_deleted(subscription):
