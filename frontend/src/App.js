@@ -486,6 +486,9 @@ const PricingPageContent = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-background to-muted/30">
+      {/* Toast notifications */}
+      <Toaster />
+      
       {/* Trial Banner */}
       <TrialBanner onUpgradeClick={() => navigate('/pricing')} />
       
@@ -503,10 +506,22 @@ const PricingPageContent = () => {
               <Link to="/" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
                 Kryefaqja
               </Link>
+              {isDemoMode && (
+                <Link to="/dashboard" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                  Dashboard
+                </Link>
+              )}
               <Link to="/pricing" className="text-sm font-medium">
                 Çmimet
               </Link>
-              <Button size="sm" data-testid="login-btn">Hyr</Button>
+              {isDemoMode ? (
+                <Badge variant="outline" className="bg-blue-50 text-blue-700">
+                  <Users className="w-3 h-3 mr-1" />
+                  Demo
+                </Badge>
+              ) : (
+                <Button size="sm" data-testid="login-btn">Hyr</Button>
+              )}
             </div>
           </div>
         </div>
