@@ -98,10 +98,25 @@ const NotificationBell = () => {
     }
   };
 
+  // Handle trial notification - navigate to pricing
+  const handleTrialNotification = async (notification) => {
+    try {
+      if (!notification.is_read) {
+        await markAsRead(notification.id);
+      }
+      setOpen(false);
+      navigate('/pricing?demo=true');
+    } catch (err) {
+      console.error('Trial notification error:', err);
+    }
+  };
+
   // Handle notification click (entire row)
   const handleNotificationClick = (notification) => {
     if (notification.type === 'INVOICE_FLAG') {
       handleOpenInvoice(notification);
+    } else if (notification.type === 'TRIAL_WARNING' || notification.type === 'TRIAL_EXPIRED') {
+      handleTrialNotification(notification);
     }
     // For EXPORT_READY, we don't auto-download on row click
   };
