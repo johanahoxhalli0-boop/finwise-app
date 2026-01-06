@@ -100,7 +100,9 @@ const DashboardPage = () => {
     ? 'accountant-user-001' 
     : userType === 'enterprise' 
       ? 'enterprise-user-001' 
-      : 'demo-user-123';
+      : userType === 'expired'
+        ? 'test-expired-user'
+        : 'demo-user-123';
   const [currentUser, setCurrentUser] = useState(null);
   const [userRole, setUserRole] = useState('business');
   const isAccountant = userRole === 'accountant';
