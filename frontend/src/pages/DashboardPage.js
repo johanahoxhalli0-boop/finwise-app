@@ -572,22 +572,24 @@ const DashboardPage = () => {
                   </p>
                 </div>
 
-                {/* Dërgo te Kontabilisti */}
-                <div className="space-y-1">
-                  <FeatureButton
-                    feature={FEATURES.SEND_EXCEL_TO_ACCOUNTANT}
-                    icon={Send}
-                    onClick={handleSendToAccountant}
-                    variant="default"
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white"
-                    data-testid="btn-send-to-accountant"
-                  >
-                    Dërgo te Kontabilisti
-                  </FeatureButton>
-                  <p className="text-xs text-muted-foreground px-1">
-                    Gjenero dhe dërgo Excel-in e muajit aktual te kontabilisti brenda app-it.
-                  </p>
-                </div>
+                {/* Dërgo te Kontabilisti - Only for Business role */}
+                {!isAccountant && (
+                  <div className="space-y-1">
+                    <FeatureButton
+                      feature={FEATURES.SEND_EXCEL_TO_ACCOUNTANT}
+                      icon={Send}
+                      onClick={handleSendToAccountant}
+                      variant="default"
+                      className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                      data-testid="btn-send-to-accountant"
+                    >
+                      Dërgo te Kontabilisti
+                    </FeatureButton>
+                    <p className="text-xs text-muted-foreground px-1">
+                      Gjenero dhe dërgo Excel-in e muajit aktual te kontabilisti brenda app-it.
+                    </p>
+                  </div>
+                )}
               </CardContent>
             </Card>
 
@@ -614,21 +616,23 @@ const DashboardPage = () => {
                   </p>
                 </div>
 
-                {/* API Akses */}
-                <div className="space-y-1">
-                  <FeatureButton
-                    feature={FEATURES.API_ACCESS}
-                    icon={Plug}
-                    onClick={handleApiAccess}
-                    variant="outline"
-                    data-testid="btn-api-access"
-                  >
-                    API Akses
-                  </FeatureButton>
-                  <p className="text-xs text-muted-foreground px-1">
-                    Lidhje teknike për integrim direkt me sisteme të jashtme. Nuk është për përdorim manual ose Excel.
-                  </p>
-                </div>
+                {/* API Akses - ONLY visible for Accountant role */}
+                {isAccountant && (
+                  <div className="space-y-1">
+                    <FeatureButton
+                      feature={FEATURES.API_ACCESS}
+                      icon={Plug}
+                      onClick={handleApiAccess}
+                      variant="outline"
+                      data-testid="btn-api-access"
+                    >
+                      API Akses
+                    </FeatureButton>
+                    <p className="text-xs text-muted-foreground px-1">
+                      Lidhje teknike për integrim direkt me sisteme të jashtme. Vetëm për kontabilistë.
+                    </p>
+                  </div>
+                )}
 
                 {/* Multi-Biznes */}
                 <FeatureButton
