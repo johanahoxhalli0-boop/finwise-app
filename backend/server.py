@@ -683,7 +683,7 @@ async def stripe_webhook(request: Request):
 
 
 async def handle_checkout_completed(session):
-    """Handle successful checkout completion - Activates subscription"""
+    """Handle successful checkout completion - Activates subscription or starts trial"""
     
     metadata = session.get("metadata", {})
     user_id = metadata.get("user_id")
@@ -698,19 +698,39 @@ async def handle_checkout_completed(session):
     
     now = datetime.now(timezone.utc)
     
-    # Calculate subscription end date
-    if billing_cycle == "yearly":
-        subscription_end = now + timedelta(days=365)
-    else:
-        subscription_end = now + timedelta(days=30)
-    
-    # Get Stripe customer ID from session
+    # Get Stripe customer ID and subscription ID from session
     stripe_customer_id = session.get("customer")
     stripe_subscription_id = session.get("subscription")
     
+    # Default values
+    status = SubscriptionStatus.ACTIVE
+    trial_end_date = None
+    subscription_end = now + timedelta(days=365 if billing_cycle == "yearly" else 30)
+    
+    # If we have a subscription ID, fetch the actual status from Stripe
+    if stripe_subscription_id:
+        try:
+            stripe_sub = stripe.Subscription.retrieve(stripe_subscription_id)
+            
+            # Check if subscription is in trial
+            if stripe_sub.status == "trialing":
+                status = SubscriptionStatus.TRIALING
+                if stripe_sub.trial_end:
+                    trial_end_date = datetime.fromtimestamp(stripe_sub.trial_end, tz=timezone.utc)
+                logger.info(f"📅 Subscription started with trial until {trial_end_date}")
+            elif stripe_sub.status == "active":
+                status = SubscriptionStatus.ACTIVE
+            
+            # Get actual period end from Stripe
+            if stripe_sub.current_period_end:
+                subscription_end = datetime.fromtimestamp(stripe_sub.current_period_end, tz=timezone.utc)
+                
+        except stripe.error.StripeError as e:
+            logger.warning(f"Could not fetch subscription details: {e}")
+    
     update_data = {
         "plan_id": plan_id,
-        "status": SubscriptionStatus.ACTIVE,
+        "status": status,
         "subscription_start_date": now.isoformat(),
         "subscription_end_date": subscription_end.isoformat(),
         "stripe_customer_id": stripe_customer_id,
@@ -718,6 +738,9 @@ async def handle_checkout_completed(session):
         "is_trial_used": True,
         "updated_at": now.isoformat(),
     }
+    
+    if trial_end_date:
+        update_data["trial_end_date"] = trial_end_date.isoformat()
     
     # Check if subscription exists
     existing = await db.subscriptions.find_one({"user_id": user_id}, {"_id": 0})
@@ -729,7 +752,7 @@ async def handle_checkout_completed(session):
             {"$set": update_data}
         )
         if result.modified_count > 0:
-            logger.info(f"✅ Subscription ACTIVATED for user {user_id}: plan={plan_id}, status=ACTIVE")
+            logger.info(f"✅ Subscription {'TRIALING' if status == SubscriptionStatus.TRIALING else 'ACTIVATED'} for user {user_id}: plan={plan_id}")
         else:
             logger.warning(f"Could not update subscription for user {user_id}")
     else:
@@ -741,7 +764,7 @@ async def handle_checkout_completed(session):
             **update_data
         }
         await db.subscriptions.insert_one(new_sub)
-        logger.info(f"✅ New subscription CREATED for user {user_id}: plan={plan_id}, status=ACTIVE")
+        logger.info(f"✅ New subscription CREATED for user {user_id}: plan={plan_id}, status={status}")
 
 
 async def handle_invoice_payment_succeeded(invoice):
