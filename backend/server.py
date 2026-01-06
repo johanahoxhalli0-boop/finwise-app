@@ -180,6 +180,7 @@ class Business(BaseModel):
     name: str
     owner_user_id: str
     accountant_id: Optional[str] = None
+    accountant_id: Optional[str] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 # Request/Response models for exports and notifications
