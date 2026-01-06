@@ -278,7 +278,9 @@ const DashboardPage = () => {
   };
 
   // Feature button with lock state
-  const FeatureButton = ({ feature, icon: Icon, children, onClick, variant = 'outline', loading = false, className = '', ...props }) => {
+  const FeatureButton = ({ feature, icon: Icon, children, onClick, variant = 'outline', loading = false, className = '', hidden = false, ...props }) => {
+    if (hidden) return null;
+    
     const hasAccess = canAccessFeature(feature);
     const tooltipText = `🔒 E disponueshme vetëm në planin ${getPlanDisplayName(feature.requiredPlan)}`;
 
@@ -315,6 +317,21 @@ const DashboardPage = () => {
     );
   };
 
+  // Format amount for display
+  const formatAmount = (amount) => {
+    if (typeof amount === 'number') return `${amount.toFixed(2)}€`;
+    return amount;
+  };
+
+  // Calculate invoice statistics
+  const invoiceStats = {
+    total: invoices.length,
+    approved: invoices.filter(i => i.status === 'Aprovuar').length,
+    pending: invoices.filter(i => i.status === 'Në Pritje').length,
+    problems: invoices.filter(i => i.status === 'Me Probleme').length,
+    totalAmount: invoices.reduce((sum, i) => sum + (typeof i.amount === 'number' ? i.amount : 0), 0),
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-b from-background to-muted/30">
       {/* Trial Banner */}
@@ -341,7 +358,14 @@ const DashboardPage = () => {
                 Çmimet
               </Link>
               <NotificationBell />
-              <Button size="sm" variant="outline">Demo User</Button>
+              {/* Role Badge */}
+              <Badge 
+                variant="outline" 
+                className={isAccountant ? 'bg-violet-50 text-violet-700 border-violet-200' : 'bg-blue-50 text-blue-700 border-blue-200'}
+              >
+                <User className="w-3 h-3 mr-1" />
+                {isAccountant ? 'Kontabilist' : 'Biznes'}
+              </Badge>
             </div>
           </div>
         </div>
@@ -352,7 +376,9 @@ const DashboardPage = () => {
         <div className="flex items-center justify-between mb-8">
           <div>
             <h1 className="text-3xl font-bold">Dashboard</h1>
-            <p className="text-muted-foreground mt-1">Menaxhoni faturat tuaja</p>
+            <p className="text-muted-foreground mt-1">
+              {isAccountant ? 'Rishikoni dhe aprovoni faturat' : 'Menaxhoni faturat tuaja'}
+            </p>
           </div>
           <div className="flex items-center gap-3">
             {/* Customer Portal Button - Only show if user has Stripe subscription */}
