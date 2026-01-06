@@ -73,52 +73,88 @@ const DashboardPage = () => {
     }
   };
 
-  // Handle "Dërgo Excel" button click - opens confirmation modal
-  const handleSendExcel = () => {
-    if (checkAccess(FEATURES.MANUAL_EXCEL_EXPORT)) {
+  // Handle "Shkarko Excel" button click - downloads file directly
+  const handleDownloadExcel = async () => {
+    if (checkAccess(FEATURES.DOWNLOAD_EXCEL)) {
+      setDownloadLoading(true);
+      
+      try {
+        const response = await axios.get(`${API}/excel/download`, {
+          params: { user_id: DEMO_USER_ID },
+          responseType: 'blob'
+        });
+        
+        // Get filename from header or use default
+        const contentDisposition = response.headers['content-disposition'];
+        let filename = 'faturat.xlsx';
+        if (contentDisposition) {
+          const match = contentDisposition.match(/filename="?([^"]+)"?/);
+          if (match) filename = match[1];
+        }
+        
+        // Create download link
+        const url = window.URL.createObjectURL(new Blob([response.data]));
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', filename);
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.URL.revokeObjectURL(url);
+        
+        toast({
+          title: "✅ Excel u shkarkua",
+          description: "Skedari u ruajt në pajisjen tuaj.",
+        });
+      } catch (err) {
+        toast({
+          title: "❌ Gabim",
+          description: err.response?.data?.detail || "Gabim në shkarkimin e Excel-it",
+          variant: "destructive",
+        });
+      } finally {
+        setDownloadLoading(false);
+      }
+    }
+  };
+
+  // Handle "Dërgo te Kontabilisti" button click - opens confirmation modal
+  const handleSendToAccountant = () => {
+    if (checkAccess(FEATURES.SEND_EXCEL_TO_ACCOUNTANT)) {
       setShowSendExcelModal(true);
     }
   };
 
-  // Handle confirmation from modal - actually sends the Excel
+  // Handle confirmation from modal - sends the Excel to accountant
   const handleConfirmSendExcel = async () => {
-    setExportLoading(true);
+    setSendLoading(true);
     
-    const result = await createExcelExport(DEMO_USER_ID);
-    
-    if (result.success) {
+    try {
+      const response = await axios.post(`${API}/excel/send`, {
+        user_id: DEMO_USER_ID
+      });
+      
       setShowSendExcelModal(false);
       toast({
-        title: "✅ Excel u përgatit",
-        description: "Kontabilisti u njoftua.",
+        title: "✅ Excel u dërgua",
+        description: response.data.message || "Kontabilisti u njoftua.",
         variant: "default",
       });
-    } else {
+    } catch (err) {
       toast({
         title: "❌ Gabim",
-        description: result.error || "Gabim në dërgimin e Excel-it",
+        description: err.response?.data?.detail || "Gabim në dërgimin e Excel-it",
         variant: "destructive",
       });
-    }
-    
-    setExportLoading(false);
-  };
-
-  const handleAutoSend = () => {
-    if (checkAccess(FEATURES.AUTO_EXCEL_SENDING)) {
-      toast({
-        title: "Dërgim Automatik",
-        description: "Konfiguro dërgimin automatik të Excel",
-      });
+    } finally {
+      setSendLoading(false);
     }
   };
 
+  // Navigate to Reports page
   const handleViewReports = () => {
     if (checkAccess(FEATURES.ADVANCED_REPORTS)) {
-      toast({
-        title: "Raporte",
-        description: "Duke hapur raportet e avancuara...",
-      });
+      navigate('/reports');
     }
   };
 
