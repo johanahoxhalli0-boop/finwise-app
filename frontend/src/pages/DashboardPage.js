@@ -517,7 +517,7 @@ const DashboardPage = () => {
               <Link to="/dashboard" className="text-sm font-medium">
                 Dashboard
               </Link>
-              <Link to="/pricing" className="text-sm text-muted-foreground hover:text-foreground">
+              <Link to="/pricing?demo=true" className="text-sm text-muted-foreground hover:text-foreground">
                 Çmimet
               </Link>
               <NotificationBell />
