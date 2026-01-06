@@ -120,6 +120,7 @@ export const TrialProvider = ({ children }) => {
     days_remaining: 0,
     has_full_access: false,
     is_trial_used: false,
+    stripe_customer_id: null,
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
