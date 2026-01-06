@@ -240,8 +240,10 @@ const DashboardPage = () => {
   };
 
   // Handle "Dërgo te Kontabilisti" button click - opens confirmation modal
-  const handleSendToAccountant = () => {
+  const handleSendToAccountant = async () => {
     if (checkAccess(FEATURES.SEND_EXCEL_TO_ACCOUNTANT)) {
+      // Refresh preview data before showing modal
+      await fetchExcelPreview();
       setShowSendExcelModal(true);
     }
   };
@@ -256,6 +258,10 @@ const DashboardPage = () => {
       });
       
       setShowSendExcelModal(false);
+      // Refresh data
+      await fetchInvoices();
+      await fetchExcelPreview();
+      
       toast({
         title: "✅ Excel u dërgua",
         description: response.data.message || "Kontabilisti u njoftua.",
@@ -284,6 +290,7 @@ const DashboardPage = () => {
       
       // Refresh invoices after action
       await fetchInvoices();
+      await fetchExcelPreview();
       
       toast({
         title: action === 'approve' ? "✅ Fatura u aprovua" : "📝 Fatura u përditësua",
