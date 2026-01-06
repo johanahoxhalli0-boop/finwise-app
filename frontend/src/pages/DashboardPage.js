@@ -537,12 +537,17 @@ const DashboardPage = () => {
                 {/* API Akses */}
                 <FeatureButton
                   feature={FEATURES.API_ACCESS}
-                  icon={Code}
+                  icon={Plug}
                   onClick={handleApiAccess}
                   variant="outline"
+                  data-testid="btn-api-access"
                 >
                   API Akses
                 </FeatureButton>
+                  <p className="text-xs text-muted-foreground px-1">
+                    Lidhje teknike për integrim direkt me sisteme të jashtme. Nuk është për përdorim manual ose Excel.
+                  </p>
+                </div>
 
                 {/* Multi-Biznes */}
                 <FeatureButton
