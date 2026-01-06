@@ -452,17 +452,23 @@ const DashboardPage = () => {
                 <CardDescription>Funksione shtesë</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                {/* Biznes Feature */}
-                <FeatureButton
-                  feature={FEATURES.ADVANCED_REPORTS}
-                  icon={BarChart3}
-                  onClick={handleViewReports}
-                  variant="outline"
-                >
-                  Raporte të Avancuara
-                </FeatureButton>
+                {/* Raporte të Avancuara */}
+                <div className="space-y-1">
+                  <FeatureButton
+                    feature={FEATURES.ADVANCED_REPORTS}
+                    icon={BarChart3}
+                    onClick={handleViewReports}
+                    variant="outline"
+                    data-testid="btn-advanced-reports"
+                  >
+                    Raporte të Avancuara
+                  </FeatureButton>
+                  <p className="text-xs text-muted-foreground px-1">
+                    Analiza dhe raporte vizuale. Nuk është eksport dhe nuk dërgohet te kontabilisti.
+                  </p>
+                </div>
 
-                {/* Biznes Feature */}
+                {/* API Akses */}
                 <FeatureButton
                   feature={FEATURES.API_ACCESS}
                   icon={Code}
@@ -472,7 +478,7 @@ const DashboardPage = () => {
                   API Akses
                 </FeatureButton>
 
-                {/* Kontabilist Feature */}
+                {/* Multi-Biznes */}
                 <FeatureButton
                   feature={FEATURES.MULTI_BUSINESS}
                   icon={Building2}
