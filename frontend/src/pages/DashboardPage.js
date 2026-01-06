@@ -408,26 +408,40 @@ const DashboardPage = () => {
                 <CardTitle className="text-lg">Eksport & Dërgim</CardTitle>
                 <CardDescription>Veprime për faturat</CardDescription>
               </CardHeader>
-              <CardContent className="space-y-3">
-                {/* Primary action - Dërgo Excel */}
-                <FeatureButton
-                  feature={FEATURES.MANUAL_EXCEL_EXPORT}
-                  icon={Send}
-                  onClick={handleSendExcel}
-                  variant="outline"
-                >
-                  Dërgo Excel
-                </FeatureButton>
+              <CardContent className="space-y-4">
+                {/* Shkarko Excel */}
+                <div className="space-y-1">
+                  <FeatureButton
+                    feature={FEATURES.DOWNLOAD_EXCEL}
+                    icon={Download}
+                    onClick={handleDownloadExcel}
+                    variant="outline"
+                    loading={downloadLoading}
+                    data-testid="btn-download-excel"
+                  >
+                    Shkarko Excel
+                  </FeatureButton>
+                  <p className="text-xs text-muted-foreground px-1">
+                    Shkarko Excel-in për përdorim personal/arkivim. Nuk dërgohet te kontabilisti.
+                  </p>
+                </div>
 
-                {/* Kontabilist Feature */}
-                <FeatureButton
-                  feature={FEATURES.AUTO_EXCEL_SENDING}
-                  icon={Mail}
-                  onClick={handleAutoSend}
-                  variant="outline"
-                >
-                  Dërgim Automatik
-                </FeatureButton>
+                {/* Dërgo te Kontabilisti */}
+                <div className="space-y-1">
+                  <FeatureButton
+                    feature={FEATURES.SEND_EXCEL_TO_ACCOUNTANT}
+                    icon={Send}
+                    onClick={handleSendToAccountant}
+                    variant="default"
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                    data-testid="btn-send-to-accountant"
+                  >
+                    Dërgo te Kontabilisti
+                  </FeatureButton>
+                  <p className="text-xs text-muted-foreground px-1">
+                    Gjenero dhe dërgo Excel-in e muajit aktual te kontabilisti brenda app-it.
+                  </p>
+                </div>
               </CardContent>
             </Card>
 
@@ -437,7 +451,7 @@ const DashboardPage = () => {
                 <CardTitle className="text-lg">Veçori të Avancuara</CardTitle>
                 <CardDescription>Funksione shtesë</CardDescription>
               </CardHeader>
-              <CardContent className="space-y-3">
+              <CardContent className="space-y-4">
                 {/* Biznes Feature */}
                 <FeatureButton
                   feature={FEATURES.ADVANCED_REPORTS}
