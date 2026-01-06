@@ -2803,6 +2803,18 @@ async def get_notifications(user_id: str):
         {"_id": 0}
     ).sort("created_at", -1).to_list(100)
     
+    # Ensure all notifications have required fields with defaults
+    for notif in notifications:
+        if "export_job_id" not in notif or notif["export_job_id"] is None:
+            notif["export_job_id"] = None
+        if "invoice_id" not in notif or notif["invoice_id"] is None:
+            notif["invoice_id"] = None
+        # Ensure export_job_id and invoice_id are strings if they have values
+        if notif["export_job_id"] and not isinstance(notif["export_job_id"], str):
+            notif["export_job_id"] = str(notif["export_job_id"])
+        if notif["invoice_id"] and not isinstance(notif["invoice_id"], str):
+            notif["invoice_id"] = str(notif["invoice_id"])
+    
     return notifications
 
 
