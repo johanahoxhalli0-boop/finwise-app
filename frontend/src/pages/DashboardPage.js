@@ -137,6 +137,23 @@ const DashboardPage = () => {
     }
   }, [CURRENT_USER_ID]);
 
+  // Fetch subscription status to check trial expiration
+  const fetchSubscription = useCallback(async () => {
+    try {
+      const response = await axios.get(`${API}/subscription/me`, {
+        params: { user_id: CURRENT_USER_ID }
+      });
+      setSubscription(response.data);
+      
+      // Show blocker if trial expired
+      if (response.data.status === 'expired' && response.data.is_trial_used) {
+        setShowExpiredBlocker(true);
+      }
+    } catch (err) {
+      console.error('Error fetching subscription:', err);
+    }
+  }, [CURRENT_USER_ID]);
+
   // Fetch invoices from MongoDB with optional filter
   const fetchInvoices = useCallback(async (filter = null) => {
     setInvoicesLoading(true);
