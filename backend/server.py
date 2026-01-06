@@ -2838,6 +2838,65 @@ async def download_export(export_job_id: str):
     )
 
 
+# ============================================
+# API Access Endpoints (Enterprise Only)
+# ============================================
+
+@api_router.get("/api-access/status")
+async def check_api_access_status(user_id: str):
+    """Check if user has API access (Enterprise plan only)"""
+    user = await get_user_with_role(user_id)
+    effective_plan = get_effective_plan(user)
+    has_access = effective_plan == SubscriptionPlan.ENTERPRISE.value
+    
+    return {
+        "has_api_access": has_access,
+        "plan": effective_plan,
+        "message": "API Akses është i disponueshëm" if has_access else "Kjo veçori është vetëm për planin Enterprise."
+    }
+
+
+@api_router.get("/api-access/keys")
+async def get_api_keys(user_id: str):
+    """Get API keys (Enterprise plan only)"""
+    user = await get_user_with_role(user_id)
+    
+    if not check_enterprise_access(user):
+        raise HTTPException(
+            status_code=403,
+            detail="Kjo veçori është vetëm për planin Enterprise. Ju lutem përmirësoni planin tuaj."
+        )
+    
+    # In production, this would return actual API keys
+    return {
+        "api_key": f"fwapi_{user_id[:8]}_demo",
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "message": "API keys generated successfully"
+    }
+
+
+@api_router.post("/api-access/regenerate-key")
+async def regenerate_api_key(user_id: str):
+    """Regenerate API key (Enterprise plan only)"""
+    user = await get_user_with_role(user_id)
+    
+    if not check_enterprise_access(user):
+        raise HTTPException(
+            status_code=403,
+            detail="Kjo veçori është vetëm për planin Enterprise. Ju lutem përmirësoni planin tuaj."
+        )
+    
+    # In production, this would regenerate actual API keys
+    import hashlib
+    new_key = hashlib.sha256(f"{user_id}{datetime.now().isoformat()}".encode()).hexdigest()[:32]
+    
+    return {
+        "api_key": f"fwapi_{new_key}",
+        "regenerated_at": datetime.now(timezone.utc).isoformat(),
+        "message": "API key regenerated successfully"
+    }
+
+
 @api_router.get("/businesses/current")
 async def get_current_business(user_id: str):
     """Get the business for a user"""
