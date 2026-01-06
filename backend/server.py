@@ -2577,15 +2577,19 @@ def _get_action_summary(action: str, fields_changed: dict) -> str:
 
 @api_router.get("/users/me")
 async def get_current_user(user_id: str):
-    """Get current user info including role"""
+    """Get current user info including role and plan"""
     await ensure_demo_data()
     user = await get_user_with_role(user_id)
+    
+    # Get effective plan (derived from role if not set)
+    effective_plan = get_effective_plan(user)
     
     return {
         "id": user.get("id"),
         "email": user.get("email"),
         "name": user.get("name"),
         "role": user.get("role"),
+        "plan": effective_plan,  # Subscription plan for feature gating
         "business_id": user.get("business_id"),
         "linked_business_ids": user.get("linked_business_ids", []),
     }
