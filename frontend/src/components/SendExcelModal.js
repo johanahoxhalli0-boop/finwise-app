@@ -463,45 +463,52 @@ const SendExcelModal = ({
 
           {/* Content */}
           <div className="p-6 space-y-5 overflow-y-auto max-h-[calc(90vh-200px)]">
-            {/* Summary Cards Row */}
-            <div className="flex items-center gap-3">
+            {/* Summary Cards Row - Compact */}
+            <div className="grid grid-cols-5 gap-2">
               {/* Period */}
-              <div className="flex items-center gap-3 flex-1 bg-muted/50 rounded-lg p-3">
-                <div className="w-9 h-9 rounded-lg bg-emerald-100 flex items-center justify-center">
-                  <Calendar className="w-4 h-4 text-emerald-600" />
-                </div>
+              <div className="flex items-center gap-2 bg-muted/50 rounded-lg p-2">
+                <Calendar className="w-4 h-4 text-emerald-600" />
                 <div>
                   <p className="text-xs text-muted-foreground">Periudha</p>
-                  <p className="font-semibold text-sm">{currentMonth} {currentYear}</p>
+                  <p className="font-semibold text-xs">{periodDisplay}</p>
                 </div>
               </div>
               
               {/* Invoice Count */}
-              <div className="flex items-center gap-2 bg-muted/50 rounded-lg p-3">
+              <div className="flex items-center gap-2 bg-muted/50 rounded-lg p-2">
                 <Receipt className="w-4 h-4 text-muted-foreground" />
                 <div>
                   <p className="text-xs text-muted-foreground">Fatura</p>
-                  <p className="font-semibold text-sm">{invoices.length}</p>
+                  <p className="font-semibold text-xs">{stats.total}</p>
                 </div>
               </div>
               
               {/* Total Amount */}
-              <div className="flex items-center gap-2 bg-muted/50 rounded-lg p-3">
-                <Calculator className="w-4 h-4 text-muted-foreground" />
+              <div className="flex items-center gap-2 bg-emerald-50 rounded-lg p-2">
+                <Calculator className="w-4 h-4 text-emerald-600" />
                 <div>
-                  <p className="text-xs text-muted-foreground">Totali</p>
-                  <p className="font-semibold text-sm">{totalAmount.toFixed(2)}€</p>
+                  <p className="text-xs text-emerald-600">Totali</p>
+                  <p className="font-semibold text-xs text-emerald-700">{formatAmount(totalAmount)}</p>
+                </div>
+              </div>
+              
+              {/* Approved */}
+              <div className="flex items-center gap-2 bg-muted/50 rounded-lg p-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                <div>
+                  <p className="text-xs text-muted-foreground">Aprovuara</p>
+                  <p className="font-semibold text-xs">{stats.approved}</p>
                 </div>
               </div>
               
               {/* Problems */}
-              <div className={`flex items-center gap-2 rounded-lg p-3 ${
+              <div className={`flex items-center gap-2 rounded-lg p-2 ${
                 problemCount > 0 ? 'bg-red-50 border border-red-200' : 'bg-muted/50'
               }`}>
                 <AlertTriangle className={`w-4 h-4 ${problemCount > 0 ? 'text-red-500' : 'text-muted-foreground'}`} />
                 <div>
                   <p className="text-xs text-muted-foreground">Probleme</p>
-                  <p className={`font-semibold text-sm ${problemCount > 0 ? 'text-red-600' : ''}`}>{problemCount}</p>
+                  <p className={`font-semibold text-xs ${problemCount > 0 ? 'text-red-600' : ''}`}>{problemCount}</p>
                 </div>
               </div>
             </div>
