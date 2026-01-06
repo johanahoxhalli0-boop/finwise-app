@@ -183,8 +183,8 @@ def calculate_trial_status(subscription: dict) -> dict:
     status = subscription.get("status", SubscriptionStatus.EXPIRED)
     trial_end_date = subscription.get("trial_end_date")
     
-    # If status is already expired, return expired
-    if status == SubscriptionStatus.EXPIRED or status == "expired":
+    # If status is already expired or cancelled
+    if status in [SubscriptionStatus.EXPIRED, "expired", SubscriptionStatus.CANCELLED, "cancelled"]:
         return {
             "is_trial_active": False,
             "days_remaining": 0,
@@ -196,7 +196,26 @@ def calculate_trial_status(subscription: dict) -> dict:
     if trial_end_date and isinstance(trial_end_date, str):
         trial_end_date = datetime.fromisoformat(trial_end_date.replace('Z', '+00:00'))
     
-    # Check if trial is still active
+    # Check if Stripe trial is active (trialing status)
+    if status in [SubscriptionStatus.TRIALING, "trialing"]:
+        if trial_end_date and now < trial_end_date:
+            days_remaining = (trial_end_date - now).days
+            return {
+                "is_trial_active": True,
+                "days_remaining": max(0, days_remaining),
+                "has_full_access": True,
+                "status": SubscriptionStatus.TRIALING
+            }
+        else:
+            # Trial ended, should be handled by webhook
+            return {
+                "is_trial_active": False,
+                "days_remaining": 0,
+                "has_full_access": True,  # Still active until webhook updates
+                "status": SubscriptionStatus.TRIALING
+            }
+    
+    # Check if local trial is still active
     if (status == SubscriptionStatus.TRIAL or status == "trial") and trial_end_date:
         if now < trial_end_date:
             days_remaining = (trial_end_date - now).days
@@ -214,10 +233,14 @@ def calculate_trial_status(subscription: dict) -> dict:
                 "status": SubscriptionStatus.EXPIRED
             }
     
-    # Check if subscription is active
-    if status == SubscriptionStatus.ACTIVE or status == "active":
+    # Check if subscription is active or past_due (still has access)
+    if status in [SubscriptionStatus.ACTIVE, "active", SubscriptionStatus.PAST_DUE, "past_due"]:
         return {
             "is_trial_active": False,
+            "days_remaining": 0,
+            "has_full_access": True,
+            "status": status if isinstance(status, SubscriptionStatus) else SubscriptionStatus.ACTIVE
+        }
             "days_remaining": 0,
             "has_full_access": True,
             "status": SubscriptionStatus.ACTIVE
