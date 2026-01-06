@@ -4,12 +4,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { Toaster } from '@/components/ui/toaster';
 import { 
   Receipt, FileSpreadsheet, Send, Download, Building2, 
   BarChart3, Code, Lock, Sparkles, Upload, CheckCircle2,
-  Clock, AlertTriangle, CreditCard, Settings, ExternalLink, Loader2
+  Clock, AlertTriangle, CreditCard, Settings, ExternalLink, Loader2, Plug, Mail
 } from 'lucide-react';
 import { useTrialContext, FEATURES, getPlanDisplayName } from '@/context/TrialContext';
 import FeatureGate, { useFeatureAccess } from '@/components/FeatureGate';
