@@ -274,35 +274,21 @@ const SendExcelModal = ({
     }
   };
 
-  // Truncate text with tooltip
-  const TruncatedText = ({ text, maxLength = 18 }) => {
-    if (!text) return <span className="text-muted-foreground">—</span>;
-    
-    if (text.length <= maxLength) {
-      return <span>{text}</span>;
-    }
-    
-    return (
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span className="cursor-help">{text.slice(0, maxLength)}...</span>
-          </TooltipTrigger>
-          <TooltipContent side="top" className="max-w-xs">
-            <p>{text}</p>
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
-    );
+  // Truncate text helper (inline, not a component)
+  const truncateText = (text, maxLength = 18) => {
+    if (!text) return '—';
+    if (text.length <= maxLength) return text;
+    return text.slice(0, maxLength) + '...';
   };
 
-  // Invoice row component with actions
-  const InvoiceRow = ({ invoice, showActions = false }) => {
+  // Render invoice row (not a component, just a helper function)
+  const renderInvoiceRow = (invoice) => {
     const isProblematic = invoice.status === 'Me Probleme';
     const isLoading = actionLoading === invoice.id;
     
     return (
       <div 
+        key={invoice.id}
         className={`grid grid-cols-12 gap-2 py-2.5 px-3 border-b last:border-0 items-center ${
           isProblematic ? 'bg-red-50/50' : 'hover:bg-muted/30'
         }`}
@@ -313,13 +299,13 @@ const SendExcelModal = ({
         </div>
         
         {/* Furnitori - 2 cols */}
-        <div className="col-span-2 font-medium text-sm">
-          <TruncatedText text={invoice.furnitori} maxLength={12} />
+        <div className="col-span-2 font-medium text-sm" title={invoice.furnitori}>
+          {truncateText(invoice.furnitori, 12)}
         </div>
         
         {/* Përshkrimi - 2 cols */}
-        <div className="col-span-2 text-sm text-muted-foreground">
-          <TruncatedText text={invoice.pershkrimi} maxLength={14} />
+        <div className="col-span-2 text-sm text-muted-foreground" title={invoice.pershkrimi}>
+          {truncateText(invoice.pershkrimi, 14)}
         </div>
         
         {/* Shuma - 1 col */}
