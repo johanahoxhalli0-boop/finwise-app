@@ -360,15 +360,6 @@ const DashboardPage = () => {
     return amount;
   };
 
-  // Calculate invoice statistics
-  const invoiceStats = {
-    total: invoices.length,
-    approved: invoices.filter(i => i.status === 'Aprovuar').length,
-    pending: invoices.filter(i => i.status === 'Në Pritje').length,
-    problems: invoices.filter(i => i.status === 'Me Probleme').length,
-    totalAmount: invoices.reduce((sum, i) => sum + (typeof i.amount === 'number' ? i.amount : 0), 0),
-  };
-
   return (
     <div className="min-h-screen bg-gradient-to-b from-background to-muted/30">
       {/* Trial Banner */}
