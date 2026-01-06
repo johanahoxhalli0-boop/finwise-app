@@ -765,8 +765,8 @@ const DashboardPage = () => {
                   </p>
                 </div>
 
-                {/* API Akses - ONLY visible for Accountant role */}
-                {isAccountant && (
+                {/* API Akses - ONLY visible for Enterprise plan */}
+                {hasEnterprisePlan() && (
                   <div className="space-y-1">
                     <FeatureButton
                       feature={FEATURES.API_ACCESS}
@@ -779,21 +779,23 @@ const DashboardPage = () => {
                       API Akses
                     </FeatureButton>
                     <p className="text-xs text-muted-foreground px-1">
-                      Lidhje teknike për integrim direkt me sisteme të jashtme. Vetëm për kontabilistë.
+                      Lidhje teknike për integrim direkt me sisteme të jashtme. Vetëm për Enterprise.
                     </p>
                   </div>
                 )}
 
-                {/* Multi-Biznes */}
-                <FeatureButton
-                  feature={FEATURES.MULTI_BUSINESS}
-                  icon={Building2}
-                  onClick={handleMultiBusiness}
-                  variant="outline"
-                  canAccessFeature={canAccessFeature}
-                >
-                  Multi-Biznes
-                </FeatureButton>
+                {/* Multi-Biznes - ONLY visible for Enterprise plan */}
+                {hasEnterprisePlan() && (
+                  <FeatureButton
+                    feature={FEATURES.MULTI_BUSINESS}
+                    icon={Building2}
+                    onClick={handleMultiBusiness}
+                    variant="outline"
+                    canAccessFeature={canAccessFeature}
+                  >
+                    Multi-Biznes
+                  </FeatureButton>
+                )}
               </CardContent>
             </Card>
 
