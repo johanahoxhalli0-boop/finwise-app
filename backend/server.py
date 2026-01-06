@@ -910,6 +910,100 @@ async def get_stripe_config():
     }
 
 
+@api_router.post("/stripe/sync-subscription/{user_id}")
+async def sync_subscription_from_stripe(user_id: str):
+    """Manually sync subscription status from Stripe - useful for testing"""
+    
+    if not stripe.api_key:
+        raise HTTPException(status_code=500, detail="Stripe not configured")
+    
+    # Get user's subscription from DB
+    sub = await db.subscriptions.find_one({"user_id": user_id}, {"_id": 0})
+    
+    if not sub:
+        raise HTTPException(status_code=404, detail="User subscription not found")
+    
+    stripe_subscription_id = sub.get("stripe_subscription_id")
+    stripe_customer_id = sub.get("stripe_customer_id")
+    
+    if not stripe_subscription_id and not stripe_customer_id:
+        raise HTTPException(status_code=400, detail="No Stripe subscription or customer ID found")
+    
+    try:
+        now = datetime.now(timezone.utc)
+        
+        if stripe_subscription_id:
+            # Get subscription from Stripe
+            stripe_sub = stripe.Subscription.retrieve(stripe_subscription_id)
+            
+            # Map status
+            if stripe_sub.status == "active":
+                db_status = SubscriptionStatus.ACTIVE
+            elif stripe_sub.status in ["canceled", "unpaid"]:
+                db_status = SubscriptionStatus.CANCELLED
+            else:
+                db_status = SubscriptionStatus.EXPIRED
+            
+            # Get plan from subscription
+            plan_id = stripe_sub.metadata.get("plan_id", sub.get("plan_id"))
+            
+            # Calculate end date
+            current_period_end = datetime.fromtimestamp(stripe_sub.current_period_end, tz=timezone.utc)
+            
+            update_data = {
+                "status": db_status,
+                "plan_id": plan_id,
+                "subscription_end_date": current_period_end.isoformat(),
+                "updated_at": now.isoformat(),
+            }
+            
+            await db.subscriptions.update_one(
+                {"user_id": user_id},
+                {"$set": update_data}
+            )
+            
+            logger.info(f"✅ Synced subscription for user {user_id}: status={db_status}, plan={plan_id}")
+            
+            return {
+                "message": "Subscription synced successfully",
+                "user_id": user_id,
+                "status": db_status,
+                "plan_id": plan_id,
+                "subscription_end_date": current_period_end.isoformat(),
+            }
+        else:
+            # Try to find subscription by customer
+            subscriptions = stripe.Subscription.list(customer=stripe_customer_id, limit=1)
+            
+            if subscriptions.data:
+                stripe_sub = subscriptions.data[0]
+                
+                # Update with found subscription
+                await db.subscriptions.update_one(
+                    {"user_id": user_id},
+                    {"$set": {
+                        "stripe_subscription_id": stripe_sub.id,
+                        "status": SubscriptionStatus.ACTIVE if stripe_sub.status == "active" else SubscriptionStatus.EXPIRED,
+                        "updated_at": now.isoformat(),
+                    }}
+                )
+                
+                return {
+                    "message": "Found and synced subscription",
+                    "stripe_subscription_id": stripe_sub.id,
+                    "status": stripe_sub.status,
+                }
+            else:
+                return {
+                    "message": "No active subscription found in Stripe",
+                    "user_id": user_id,
+                }
+                
+    except stripe.error.StripeError as e:
+        logger.error(f"Stripe sync error: {e}")
+        raise HTTPException(status_code=500, detail=f"Stripe error: {str(e)}")
+
+
 # Include the router in the main app
 app.include_router(api_router)
 
