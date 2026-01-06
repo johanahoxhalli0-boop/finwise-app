@@ -43,6 +43,7 @@ const DashboardPage = () => {
   const { createExcelExport } = useNotifications();
   const [showExpiredModal, setShowExpiredModal] = useState(false);
   const [showSendExcelModal, setShowSendExcelModal] = useState(false);
+  const [showApiModal, setShowApiModal] = useState(false);
   const [portalLoading, setPortalLoading] = useState(false);
   const [sendLoading, setSendLoading] = useState(false);
   const [downloadLoading, setDownloadLoading] = useState(false);
