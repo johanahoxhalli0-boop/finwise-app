@@ -805,16 +805,17 @@ const SendExcelModal = ({
               <div className="flex items-center gap-3 p-3 bg-amber-50 rounded-lg border border-amber-100">
                 <input
                   type="checkbox"
-                id="notifyBusiness"
-                checked={editForm.notifyBusiness || false}
-                onChange={(e) => setEditForm({ ...editForm, notifyBusiness: e.target.checked })}
-                className="w-4 h-4 rounded border-amber-300 text-amber-600 focus:ring-amber-500"
-              />
-              <label htmlFor="notifyBusiness" className="text-sm">
-                <span className="font-medium text-amber-900">Njofto biznesin</span>
-                <p className="text-xs text-amber-600">Biznesi do të marrë njoftim për korrigjimin e kërkuar</p>
-              </label>
-            </div>
+                  id="notifyBusiness"
+                  checked={editForm.notifyBusiness || false}
+                  onChange={(e) => setEditForm({ ...editForm, notifyBusiness: e.target.checked })}
+                  className="w-4 h-4 rounded border-amber-300 text-amber-600 focus:ring-amber-500"
+                />
+                <label htmlFor="notifyBusiness" className="text-sm">
+                  <span className="font-medium text-amber-900">Njofto biznesin</span>
+                  <p className="text-xs text-amber-600">Biznesi do të marrë njoftim për korrigjimin e kërkuar</p>
+                </label>
+              </div>
+            )}
           </div>
 
           <SheetFooter className="flex-row gap-3">
