@@ -241,10 +241,6 @@ def calculate_trial_status(subscription: dict) -> dict:
             "has_full_access": True,
             "status": status if isinstance(status, SubscriptionStatus) else SubscriptionStatus.ACTIVE
         }
-            "days_remaining": 0,
-            "has_full_access": True,
-            "status": SubscriptionStatus.ACTIVE
-        }
     
     return {
         "is_trial_active": False,
