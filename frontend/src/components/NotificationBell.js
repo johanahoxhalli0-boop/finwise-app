@@ -137,6 +137,22 @@ const NotificationBell = () => {
           ctaIcon: Eye,
           ctaColor: 'bg-amber-600 hover:bg-amber-700',
         };
+      case 'TRIAL_WARNING':
+        return {
+          icon: Timer,
+          bgColor: 'bg-orange-100 text-orange-600',
+          ctaText: 'Shko te Çmimet',
+          ctaIcon: CreditCard,
+          ctaColor: 'bg-orange-600 hover:bg-orange-700',
+        };
+      case 'TRIAL_EXPIRED':
+        return {
+          icon: AlertTriangle,
+          bgColor: 'bg-red-100 text-red-600',
+          ctaText: 'Aktivizo Planin',
+          ctaIcon: CreditCard,
+          ctaColor: 'bg-red-600 hover:bg-red-700',
+        };
       case 'EXPORT_READY':
       default:
         return {
