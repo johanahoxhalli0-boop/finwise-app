@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """
-Backend API Testing for FinWise Excel Export & Reports UX Changes
-Tests the new UX changes:
-1. "Shkarko Excel" - downloads file only, no notification
-2. "Dërgo te Kontabilisti" - sends Excel to accountant with notification
-3. "Raporte të Avancuara" - full analytics page with charts
-4. "Dërgim Automatik" - REMOVED completely
+Backend API Testing for FinWise Role-Based Permissions and Audit Log
+Tests the role-based permission system:
+1. User Info Endpoint - returns correct role information
+2. Invoice Access - returns invoices from MongoDB
+3. Permission Tests - business vs accountant permissions
+4. Audit Log - limited vs full access based on role
+5. Excel Endpoints - download and send functionality
 """
 
 import requests
