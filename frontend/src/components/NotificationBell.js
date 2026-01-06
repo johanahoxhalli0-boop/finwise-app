@@ -203,6 +203,25 @@ const NotificationBell = () => {
       );
     }
     
+    // TRIAL_WARNING or TRIAL_EXPIRED - Go to pricing
+    if (notification.type === 'TRIAL_WARNING' || notification.type === 'TRIAL_EXPIRED') {
+      return (
+        <Button
+          size="sm"
+          variant="default"
+          className={`h-7 text-xs ${style.ctaColor}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            handleTrialNotification(notification);
+          }}
+          data-testid={`trial-btn-${notification.id}`}
+        >
+          <IconComponent className="w-3 h-3 mr-1" />
+          {style.ctaText}
+        </Button>
+      );
+    }
+    
     // EXPORT_READY - Download Excel
     return (
       <Button
