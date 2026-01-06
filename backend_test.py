@@ -238,7 +238,7 @@ def test_permission_restrictions():
             f"{BACKEND_URL}/invoices/action",
             json={
                 "user_id": BIZNES_USER_ID,
-                "invoice_id": "inv-001",  # This should be approved
+                "invoice_id": "inv-005",  # This should be approved
                 "action": "update",
                 "updated_data": {"amount": 999}
             },
