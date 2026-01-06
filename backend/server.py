@@ -2334,7 +2334,13 @@ async def invoice_action(request: InvoiceActionRequest):
 
 @api_router.post("/invoices/flag-notify")
 async def notify_business_about_flag(request: FlagNotificationRequest):
-    """Create notification for business user when accountant flags an invoice"""
+    """Create notification for business user when accountant flags an invoice - requires accountant role"""
+    await ensure_demo_data()
+    user = await get_user_with_role(request.user_id)
+    
+    # Only accountant can send flag notifications
+    if user.get("role") != UserRole.ACCOUNTANT:
+        raise HTTPException(status_code=403, detail="Vetëm kontabilisti mund të dërgoj njoftimet e flag-ut")
     
     now = datetime.now(timezone.utc)
     
@@ -2344,10 +2350,10 @@ async def notify_business_about_flag(request: FlagNotificationRequest):
         "to_user_id": request.business_user_id,
         "business_id": "demo-business-001",
         "business_name": "Kontabilisti juaj",
-        "type": "INVOICE_FLAG",
+        "type": NotificationType.INVOICE_FLAG,
         "title": "Kërkohet korrigjim",
         "message": request.message,
-        "export_job_id": "",  # Not related to export
+        "export_job_id": "",
         "invoice_id": request.invoice_id,
         "is_read": False,
         "created_at": now.isoformat(),
@@ -2360,6 +2366,91 @@ async def notify_business_about_flag(request: FlagNotificationRequest):
         "status": "success",
         "notification_id": notification["id"],
         "message": "Biznesi u njoftua për korrigjimin e kërkuar"
+    }
+
+
+# ============================================
+# Audit Log Endpoint
+# ============================================
+
+@api_router.get("/invoices/{invoice_id}/audit-log")
+async def get_invoice_audit_log(invoice_id: str, user_id: str):
+    """
+    Get audit log for an invoice.
+    - Accountant: Full audit log with all details
+    - Business: Limited view (read-only, no edit details)
+    """
+    await ensure_demo_data()
+    user = await get_user_with_role(user_id)
+    role = user.get("role", UserRole.BUSINESS)
+    
+    # Verify invoice exists and user has access
+    invoice = await db.invoices.find_one({"id": invoice_id}, {"_id": 0})
+    if not invoice:
+        raise HTTPException(status_code=404, detail=f"Fatura {invoice_id} nuk u gjet")
+    
+    # Get audit logs
+    audit_logs = await db.audit_logs.find(
+        {"invoice_id": invoice_id}, 
+        {"_id": 0}
+    ).sort("timestamp", -1).to_list(100)
+    
+    # For business users, limit the information shown
+    if role == UserRole.BUSINESS:
+        # Business sees simplified log (no detailed field changes)
+        simplified_logs = []
+        for log in audit_logs:
+            simplified_logs.append({
+                "id": log.get("id"),
+                "action": log.get("action"),
+                "timestamp": log.get("timestamp"),
+                "user_role": log.get("user_role"),
+                # Don't show detailed field changes to business
+                "summary": _get_action_summary(log.get("action"), log.get("fields_changed", {}))
+            })
+        return {
+            "invoice_id": invoice_id,
+            "audit_logs": simplified_logs,
+            "access_level": "limited"
+        }
+    
+    # Accountant gets full audit log
+    return {
+        "invoice_id": invoice_id,
+        "audit_logs": audit_logs,
+        "access_level": "full"
+    }
+
+
+def _get_action_summary(action: str, fields_changed: dict) -> str:
+    """Generate human-readable summary of action"""
+    summaries = {
+        "create": "Fatura u krijua",
+        "approve": "Fatura u aprovua",
+        "flag": "Fatura u flagua me probleme",
+        "update": f"Fatura u përditësua ({len(fields_changed)} fusha)",
+        "resolve": "Problemi u zgjidh"
+    }
+    return summaries.get(action, action)
+
+
+# ============================================
+# User Info Endpoint
+# ============================================
+
+@api_router.get("/users/me")
+async def get_current_user(user_id: str):
+    """Get current user info including role"""
+    await ensure_demo_data()
+    user = await get_user_with_role(user_id)
+    
+    return {
+        "id": user.get("id"),
+        "email": user.get("email"),
+        "name": user.get("name"),
+        "role": user.get("role"),
+        "business_id": user.get("business_id"),
+        "linked_business_ids": user.get("linked_business_ids", []),
     }
 
 
