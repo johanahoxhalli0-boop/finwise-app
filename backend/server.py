@@ -581,7 +581,7 @@ async def stripe_webhook(request: Request):
     sig_header = request.headers.get("stripe-signature")
     
     try:
-        if STRIPE_WEBHOOK_SECRET and not STRIPE_WEBHOOK_SECRET.startswith("whsec_YOUR"):
+        if STRIPE_WEBHOOK_SECRET and STRIPE_WEBHOOK_SECRET.strip():
             event = stripe.Webhook.construct_event(
                 payload, sig_header, STRIPE_WEBHOOK_SECRET
             )
@@ -603,9 +603,13 @@ async def stripe_webhook(request: Request):
     
     logger.info(f"Received Stripe webhook: {event_type}")
     
-    # Handle checkout.session.completed
+    # Handle checkout.session.completed - Initial subscription payment
     if event_type == "checkout.session.completed":
         await handle_checkout_completed(data)
+    
+    # Handle invoice.payment_succeeded - Recurring payments
+    elif event_type == "invoice.payment_succeeded":
+        await handle_invoice_payment_succeeded(data)
     
     # Handle subscription updates
     elif event_type == "customer.subscription.updated":
@@ -615,7 +619,7 @@ async def stripe_webhook(request: Request):
     elif event_type == "customer.subscription.deleted":
         await handle_subscription_deleted(data)
     
-    # Handle invoice paid (recurring payments)
+    # Handle invoice paid (legacy - keep for compatibility)
     elif event_type == "invoice.paid":
         await handle_invoice_paid(data)
     
@@ -623,7 +627,7 @@ async def stripe_webhook(request: Request):
     elif event_type == "invoice.payment_failed":
         await handle_payment_failed(data)
     
-    return {"status": "success"}
+    return {"status": "success", "event_type": event_type}
 
 
 async def handle_checkout_completed(session):
