@@ -97,6 +97,11 @@ const DashboardPage = () => {
   // Invoices from MongoDB
   const [invoices, setInvoices] = useState([]);
   const [invoicesLoading, setInvoicesLoading] = useState(true);
+  const [invoiceStats, setInvoiceStats] = useState({ total: 0, approved: 0, pending: 0, problems: 0, total_amount: 0 });
+  const [statusFilter, setStatusFilter] = useState('all'); // 'all', 'problematike', 'aprovuara', 'ne_pritje'
+  
+  // Excel preview data
+  const [excelPreview, setExcelPreview] = useState(null);
 
   // Fetch current user info
   const fetchUserInfo = useCallback(async () => {
