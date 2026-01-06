@@ -80,9 +80,9 @@ const pricingPlans = [
       { name: "SLA e garantuar", included: true },
       { name: "Onboarding i personalizuar", included: true },
     ],
-    cta: "Kontakto Sales",
+    cta: "Fillo Provën Falas",
     ctaActive: "Plani Aktual",
-    trial: "Demo falas"
+    trial: "14 ditë provë falas"
   }
 ];
 
