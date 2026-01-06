@@ -558,19 +558,35 @@ const PricingPageContent = () => {
               isYearly={isYearly}
               onLockedFeatureClick={handleLockedFeatureClick}
               onStartTrial={handleStartTrial}
+              onDemoSwitch={handleDemoSwitch}
+              isDemoMode={isDemoMode}
             />
           ))}
         </div>
 
-        {/* No Credit Card Notice */}
-        <div className="mt-8 text-center">
-          <div className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-50 dark:bg-emerald-950/30 rounded-full">
-            <AlertCircle className="w-4 h-4 text-emerald-600" />
-            <span className="text-sm text-emerald-700 dark:text-emerald-400 font-medium">
-              Nuk kërkohet kartë krediti për të filluar trial-in
-            </span>
+        {/* Demo Mode Notice */}
+        {isDemoMode && (
+          <div className="mt-8 text-center">
+            <div className="inline-flex items-center gap-2 px-4 py-2 bg-blue-50 dark:bg-blue-950/30 rounded-full">
+              <Users className="w-4 h-4 text-blue-600" />
+              <span className="text-sm text-blue-700 dark:text-blue-400 font-medium">
+                Modaliteti Demo: Klikoni në çdo plan për ta provuar menjëherë
+              </span>
+            </div>
           </div>
-        </div>
+        )}
+
+        {/* No Credit Card Notice */}
+        {!isDemoMode && (
+          <div className="mt-8 text-center">
+            <div className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-50 dark:bg-emerald-950/30 rounded-full">
+              <AlertCircle className="w-4 h-4 text-emerald-600" />
+              <span className="text-sm text-emerald-700 dark:text-emerald-400 font-medium">
+                Nuk kërkohet kartë krediti për të filluar trial-in
+              </span>
+            </div>
+          </div>
+        )}
 
         {/* FAQ Section */}
         <div className="mt-20 max-w-3xl mx-auto">
