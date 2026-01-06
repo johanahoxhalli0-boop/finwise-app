@@ -107,7 +107,7 @@ class InvoiceStatus(str, Enum):
     NE_PRITJE = "Në Pritje"
     ME_PROBLEME = "Me Probleme"
 
-# User Model with Role
+# User Model with Role and Plan
 class User(BaseModel):
     model_config = ConfigDict(extra="ignore")
     
@@ -115,6 +115,7 @@ class User(BaseModel):
     email: str
     name: str
     role: UserRole = UserRole.BUSINESS
+    plan: Optional[str] = None  # Subscription plan: BUSINESS, ACCOUNTANT, ENTERPRISE
     business_id: Optional[str] = None  # For business users
     linked_business_ids: List[str] = []  # For accountants - businesses they manage
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
