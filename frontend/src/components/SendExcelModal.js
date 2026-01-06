@@ -324,7 +324,7 @@ const SendExcelModal = ({
         
         {/* Shuma - 1 col */}
         <div className="col-span-1 text-sm font-semibold text-right">
-          {invoice.amount}
+          {formatAmount(invoice.amount)}
         </div>
         
         {/* Status - 2 cols */}
@@ -332,34 +332,75 @@ const SendExcelModal = ({
           {getStatusBadge(invoice.status)}
         </div>
         
-        {/* Actions - 3 cols (only for problematic) */}
+        {/* Actions - 3 cols */}
         <div className="col-span-3 flex justify-end gap-1">
-          {isProblematic ? (
+          {/* Business user: can only edit non-approved invoices */}
+          {!isAccountant && invoice.status !== 'Aprovuar' && (
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 px-2 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                    onClick={() => handleOpenEdit(invoice)}
+                    disabled={isLoading}
+                  >
+                    <Edit3 className="w-4 h-4 mr-1" />
+                    <span className="text-xs">Edito</span>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Edito faturën</TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          )}
+          
+          {/* Business user: show lock for approved invoices */}
+          {!isAccountant && invoice.status === 'Aprovuar' && (
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <Lock className="w-3 h-3" />
+                    E kyçur
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>Fatura është aprovuar - nuk mund të editohet</TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          )}
+          
+          {/* Accountant: full actions */}
+          {isAccountant && (
             <>
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-7 px-2 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
-                      onClick={() => handleApprove(invoice)}
-                      disabled={isLoading}
-                    >
-                      {isLoading ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                      ) : (
-                        <>
-                          <Check className="w-4 h-4 mr-1" />
-                          <span className="text-xs">Aprovo</span>
-                        </>
-                      )}
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Aprovo faturën</TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
+              {/* Approve button - for pending/problem invoices */}
+              {invoice.status !== 'Aprovuar' && (
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
+                        onClick={() => handleApprove(invoice)}
+                        disabled={isLoading}
+                      >
+                        {isLoading ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <>
+                            <Check className="w-4 h-4 mr-1" />
+                            <span className="text-xs">Aprovo</span>
+                          </>
+                        )}
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>Aprovo faturën</TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              )}
               
+              {/* Edit button - accountant can always edit */}
               <TooltipProvider>
                 <Tooltip>
                   <TooltipTrigger asChild>
@@ -370,16 +411,30 @@ const SendExcelModal = ({
                       onClick={() => handleOpenEdit(invoice)}
                       disabled={isLoading}
                     >
-                      <Flag className="w-4 h-4 mr-1" />
+                      <Edit3 className="w-4 h-4 mr-1" />
                       <span className="text-xs">Edito</span>
                     </Button>
                   </TooltipTrigger>
-                  <TooltipContent>Edito / Sinjalizjo</TooltipContent>
+                  <TooltipContent>Edito faturën</TooltipContent>
                 </Tooltip>
               </TooltipProvider>
             </>
-          ) : (
-            <span className="text-xs text-muted-foreground">—</span>
+          )}
+          
+          {/* Show problem comment if exists */}
+          {invoice.problem_comment && (
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="ml-1">
+                    <AlertTriangle className="w-4 h-4 text-red-500" />
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent className="max-w-xs">
+                  <p className="text-xs">💬 {invoice.problem_comment}</p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
           )}
         </div>
       </div>
