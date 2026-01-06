@@ -631,7 +631,7 @@ async def stripe_webhook(request: Request):
 
 
 async def handle_checkout_completed(session):
-    """Handle successful checkout completion"""
+    """Handle successful checkout completion - Activates subscription"""
     
     metadata = session.get("metadata", {})
     user_id = metadata.get("user_id")
@@ -642,6 +642,8 @@ async def handle_checkout_completed(session):
         logger.error(f"Missing metadata in checkout session: {session.get('id')}")
         return
     
+    logger.info(f"Processing checkout.session.completed for user {user_id}, plan {plan_id}")
+    
     now = datetime.now(timezone.utc)
     
     # Calculate subscription end date
@@ -650,25 +652,98 @@ async def handle_checkout_completed(session):
     else:
         subscription_end = now + timedelta(days=30)
     
+    # Get Stripe customer ID from session
+    stripe_customer_id = session.get("customer")
+    stripe_subscription_id = session.get("subscription")
+    
     update_data = {
         "plan_id": plan_id,
         "status": SubscriptionStatus.ACTIVE,
         "subscription_start_date": now.isoformat(),
         "subscription_end_date": subscription_end.isoformat(),
-        "stripe_subscription_id": session.get("subscription"),
+        "stripe_customer_id": stripe_customer_id,
+        "stripe_subscription_id": stripe_subscription_id,
         "is_trial_used": True,
         "updated_at": now.isoformat(),
     }
     
-    result = await db.subscriptions.update_one(
+    # Check if subscription exists
+    existing = await db.subscriptions.find_one({"user_id": user_id}, {"_id": 0})
+    
+    if existing:
+        # Update existing subscription
+        result = await db.subscriptions.update_one(
+            {"user_id": user_id},
+            {"$set": update_data}
+        )
+        if result.modified_count > 0:
+            logger.info(f"✅ Subscription ACTIVATED for user {user_id}: plan={plan_id}, status=ACTIVE")
+        else:
+            logger.warning(f"Could not update subscription for user {user_id}")
+    else:
+        # Create new subscription
+        new_sub = {
+            "id": str(uuid.uuid4()),
+            "user_id": user_id,
+            "created_at": now.isoformat(),
+            **update_data
+        }
+        await db.subscriptions.insert_one(new_sub)
+        logger.info(f"✅ New subscription CREATED for user {user_id}: plan={plan_id}, status=ACTIVE")
+
+
+async def handle_invoice_payment_succeeded(invoice):
+    """Handle successful invoice payment - For recurring payments"""
+    
+    subscription_id = invoice.get("subscription")
+    customer_id = invoice.get("customer")
+    billing_reason = invoice.get("billing_reason")
+    
+    logger.info(f"Processing invoice.payment_succeeded: subscription={subscription_id}, reason={billing_reason}")
+    
+    if not subscription_id:
+        logger.warning("No subscription ID in invoice")
+        return
+    
+    # Find user by stripe subscription ID or customer ID
+    sub = await db.subscriptions.find_one(
+        {"$or": [
+            {"stripe_subscription_id": subscription_id},
+            {"stripe_customer_id": customer_id}
+        ]}, 
+        {"_id": 0}
+    )
+    
+    if not sub:
+        logger.warning(f"Could not find subscription for invoice: subscription={subscription_id}")
+        return
+    
+    user_id = sub.get("user_id")
+    now = datetime.now(timezone.utc)
+    
+    # Get period end from invoice lines
+    lines = invoice.get("lines", {}).get("data", [])
+    subscription_end = None
+    
+    if lines:
+        period_end = lines[0].get("period", {}).get("end")
+        if period_end:
+            subscription_end = datetime.fromtimestamp(period_end, tz=timezone.utc)
+    
+    update_data = {
+        "status": SubscriptionStatus.ACTIVE,
+        "updated_at": now.isoformat(),
+    }
+    
+    if subscription_end:
+        update_data["subscription_end_date"] = subscription_end.isoformat()
+    
+    await db.subscriptions.update_one(
         {"user_id": user_id},
         {"$set": update_data}
     )
     
-    if result.modified_count > 0:
-        logger.info(f"Activated subscription for user {user_id}: plan={plan_id}")
-    else:
-        logger.warning(f"Could not update subscription for user {user_id}")
+    logger.info(f"✅ Subscription renewed for user {user_id} until {subscription_end}")
 
 
 async def handle_subscription_updated(subscription):
