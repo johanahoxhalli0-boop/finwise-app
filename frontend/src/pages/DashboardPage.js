@@ -116,15 +116,20 @@ const DashboardPage = () => {
     }
   }, [CURRENT_USER_ID]);
 
-  // Fetch invoices from MongoDB
-  const fetchInvoices = useCallback(async () => {
+  // Fetch invoices from MongoDB with optional filter
+  const fetchInvoices = useCallback(async (filter = null) => {
     setInvoicesLoading(true);
     try {
-      const response = await axios.get(`${API}/invoices`, {
-        params: { user_id: CURRENT_USER_ID }
-      });
+      const params = { user_id: CURRENT_USER_ID };
+      if (filter && filter !== 'all') {
+        params.status_filter = filter;
+      }
+      const response = await axios.get(`${API}/invoices`, { params });
       setInvoices(response.data.invoices || []);
       setUserRole(response.data.user_role || 'business');
+      if (response.data.stats) {
+        setInvoiceStats(response.data.stats);
+      }
     } catch (err) {
       console.error('Error fetching invoices:', err);
       toast({
@@ -137,11 +142,29 @@ const DashboardPage = () => {
     }
   }, [CURRENT_USER_ID, toast]);
 
+  // Fetch Excel preview data
+  const fetchExcelPreview = useCallback(async () => {
+    try {
+      const response = await axios.get(`${API}/excel/preview`, {
+        params: { user_id: CURRENT_USER_ID }
+      });
+      setExcelPreview(response.data);
+    } catch (err) {
+      console.error('Error fetching excel preview:', err);
+    }
+  }, [CURRENT_USER_ID]);
+
   // Initial data fetch
   useEffect(() => {
     fetchUserInfo();
     fetchInvoices();
-  }, [fetchUserInfo, fetchInvoices]);
+    fetchExcelPreview();
+  }, [fetchUserInfo, fetchInvoices, fetchExcelPreview]);
+
+  // Re-fetch when filter changes
+  useEffect(() => {
+    fetchInvoices(statusFilter);
+  }, [statusFilter, fetchInvoices]);
 
   // Open Stripe Customer Portal
   const handleOpenCustomerPortal = async () => {
