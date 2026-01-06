@@ -218,6 +218,7 @@ const DashboardPage = () => {
               <Link to="/pricing" className="text-sm text-muted-foreground hover:text-foreground">
                 Çmimet
               </Link>
+              <NotificationBell />
               <Button size="sm" variant="outline">Demo User</Button>
             </div>
           </div>
