@@ -319,6 +319,71 @@ const DashboardPage = () => {
     }
   };
 
+  // Open invoice details modal
+  const handleInvoiceClick = (invoice) => {
+    setSelectedInvoice(invoice);
+    setEditForm({
+      date: invoice.date || '',
+      furnitori: invoice.furnitori || '',
+      pershkrimi: invoice.pershkrimi || '',
+      amount: invoice.amount?.toString() || '0',
+      tvsh: invoice.tvsh?.toString() || '0',
+      businessNote: '',
+    });
+    setEditMode(false);
+    setInvoiceModalOpen(true);
+  };
+
+  // Close invoice modal
+  const handleCloseInvoiceModal = () => {
+    setInvoiceModalOpen(false);
+    setSelectedInvoice(null);
+    setEditMode(false);
+  };
+
+  // Check if Business can edit this invoice
+  const canBusinessEdit = (invoice) => {
+    if (isAccountant) return true; // Accountant can always edit
+    return invoice?.status !== 'Aprovuar'; // Business can edit if not approved
+  };
+
+  // Save invoice changes
+  const handleSaveInvoice = async () => {
+    if (!selectedInvoice) return;
+    
+    setSaveLoading(true);
+    try {
+      const updateData = {
+        date: editForm.date,
+        furnitori: editForm.furnitori,
+        pershkrimi: editForm.pershkrimi,
+      };
+      
+      // Only include amount/tvsh if user can edit them
+      if (canBusinessEdit(selectedInvoice)) {
+        updateData.amount = parseFloat(editForm.amount);
+        updateData.tvsh = parseFloat(editForm.tvsh);
+      }
+      
+      await handleInvoiceAction(selectedInvoice.id, 'update', {
+        updated_data: updateData,
+        comment: editForm.businessNote || undefined,
+      });
+      
+      setEditMode(false);
+      handleCloseInvoiceModal();
+      
+      toast({
+        title: "✅ Fatura u ruajt",
+        description: "Ndryshimet u ruajtën me sukses",
+      });
+    } catch (err) {
+      // Error already handled in handleInvoiceAction
+    } finally {
+      setSaveLoading(false);
+    }
+  };
+
   // Navigate to Reports page
   const handleViewReports = () => {
     if (checkAccess(FEATURES.ADVANCED_REPORTS)) {
