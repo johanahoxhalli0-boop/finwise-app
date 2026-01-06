@@ -241,6 +241,8 @@ class UserSubscription(BaseModel):
     subscription_start_date: Optional[datetime] = None
     subscription_end_date: Optional[datetime] = None
     is_trial_used: bool = False
+    warning_sent: bool = False  # Track if 3-day warning notification was sent
+    expired_notification_sent: bool = False  # Track if expired notification was sent
     stripe_customer_id: Optional[str] = None
     stripe_subscription_id: Optional[str] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
