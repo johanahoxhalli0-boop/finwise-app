@@ -588,59 +588,98 @@ async def create_checkout_session(request: CreateCheckoutRequest):
 
 @api_router.post("/stripe/webhook")
 async def stripe_webhook(request: Request):
-    """Handle Stripe webhook events"""
+    """Handle Stripe webhook events with signature verification and idempotency"""
     
     payload = await request.body()
     sig_header = request.headers.get("stripe-signature")
     
+    event = None
+    event_id = None
+    
     try:
         if STRIPE_WEBHOOK_SECRET and STRIPE_WEBHOOK_SECRET.strip():
+            # Verify webhook signature
             event = stripe.Webhook.construct_event(
                 payload, sig_header, STRIPE_WEBHOOK_SECRET
             )
+            event_id = event.id
+            logger.info(f"✅ Webhook signature verified for event: {event_id}")
         else:
             # For testing without webhook secret
             import json
             event = json.loads(payload)
-            logger.warning("Webhook secret not configured - processing without signature verification")
+            event_id = event.get("id", str(uuid.uuid4()))
+            logger.warning("⚠️ Webhook secret not configured - processing without signature verification")
             
     except ValueError as e:
-        logger.error(f"Invalid payload: {e}")
+        logger.error(f"❌ Invalid payload: {e}")
         raise HTTPException(status_code=400, detail="Invalid payload")
     except stripe.error.SignatureVerificationError as e:
-        logger.error(f"Invalid signature: {e}")
+        logger.error(f"❌ Invalid signature: {e}")
         raise HTTPException(status_code=400, detail="Invalid signature")
+    
+    # Idempotency check - prevent duplicate processing
+    if event_id:
+        existing_event = await db.webhook_events.find_one({"stripe_event_id": event_id})
+        if existing_event:
+            logger.info(f"⏭️ Event {event_id} already processed, skipping")
+            return {"status": "already_processed", "event_id": event_id}
     
     event_type = event.get("type") if isinstance(event, dict) else event.type
     data = event.get("data", {}).get("object", {}) if isinstance(event, dict) else event.data.object
     
-    logger.info(f"Received Stripe webhook: {event_type}")
+    logger.info(f"📥 Processing Stripe webhook: {event_type} (event_id: {event_id})")
     
-    # Handle checkout.session.completed - Initial subscription payment
-    if event_type == "checkout.session.completed":
-        await handle_checkout_completed(data)
-    
-    # Handle invoice.payment_succeeded - Recurring payments
-    elif event_type == "invoice.payment_succeeded":
-        await handle_invoice_payment_succeeded(data)
-    
-    # Handle subscription updates
-    elif event_type == "customer.subscription.updated":
-        await handle_subscription_updated(data)
-    
-    # Handle subscription deleted/cancelled
-    elif event_type == "customer.subscription.deleted":
-        await handle_subscription_deleted(data)
-    
-    # Handle invoice paid (legacy - keep for compatibility)
-    elif event_type == "invoice.paid":
-        await handle_invoice_paid(data)
-    
-    # Handle payment failed
-    elif event_type == "invoice.payment_failed":
-        await handle_payment_failed(data)
-    
-    return {"status": "success", "event_type": event_type}
+    try:
+        # Handle checkout.session.completed - Initial subscription/trial
+        if event_type == "checkout.session.completed":
+            await handle_checkout_completed(data)
+        
+        # Handle invoice.payment_succeeded - Successful payment (trial end or recurring)
+        elif event_type == "invoice.payment_succeeded":
+            await handle_invoice_payment_succeeded(data)
+        
+        # Handle subscription updates (status changes)
+        elif event_type == "customer.subscription.updated":
+            await handle_subscription_updated(data)
+        
+        # Handle subscription deleted/cancelled
+        elif event_type == "customer.subscription.deleted":
+            await handle_subscription_deleted(data)
+        
+        # Handle payment failed
+        elif event_type == "invoice.payment_failed":
+            await handle_invoice_payment_failed(data)
+        
+        # Handle customer.subscription.trial_will_end (optional notification)
+        elif event_type == "customer.subscription.trial_will_end":
+            await handle_trial_will_end(data)
+        
+        # Store processed event for idempotency
+        if event_id:
+            await db.webhook_events.insert_one({
+                "id": str(uuid.uuid4()),
+                "stripe_event_id": event_id,
+                "event_type": event_type,
+                "processed_at": datetime.now(timezone.utc).isoformat(),
+                "status": "processed",
+            })
+        
+        return {"status": "success", "event_type": event_type, "event_id": event_id}
+        
+    except Exception as e:
+        logger.error(f"❌ Error processing webhook {event_type}: {e}")
+        # Still store the event but mark as failed
+        if event_id:
+            await db.webhook_events.insert_one({
+                "id": str(uuid.uuid4()),
+                "stripe_event_id": event_id,
+                "event_type": event_type,
+                "processed_at": datetime.now(timezone.utc).isoformat(),
+                "status": "failed",
+                "error": str(e),
+            })
+        raise HTTPException(status_code=500, detail=f"Webhook processing error: {str(e)}")
 
 
 async def handle_checkout_completed(session):
