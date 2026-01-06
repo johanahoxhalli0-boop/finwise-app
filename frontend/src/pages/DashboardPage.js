@@ -93,7 +93,11 @@ const DashboardPage = () => {
   
   // User and role state
   const userType = searchParams.get('user');
-  const CURRENT_USER_ID = userType === 'accountant' ? 'accountant-user-001' : 'demo-user-123';
+  const CURRENT_USER_ID = userType === 'accountant' 
+    ? 'accountant-user-001' 
+    : userType === 'enterprise' 
+      ? 'enterprise-user-001' 
+      : 'demo-user-123';
   const [currentUser, setCurrentUser] = useState(null);
   const [userRole, setUserRole] = useState('business');
   const isAccountant = userRole === 'accountant';
