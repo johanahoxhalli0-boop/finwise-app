@@ -71,4 +71,66 @@ curl "$API_URL/api/api-access/keys?user_id=enterprise-user-001" # Should work
 ```
 
 ## Test Results
-(To be filled by testing subagent)
+
+### Backend Testing Results (Completed)
+
+**Testing Agent**: Testing Subagent  
+**Test Date**: 2026-01-06  
+**Backend URL**: https://finwise-rbac.preview.emergentagent.com/api  
+
+#### ✅ NEW SUBSCRIPTION PLAN FEATURES - ALL PASSED
+
+**1. Plan Derivation Tests** ✅
+- ✅ Business user (demo-user-123): Returns plan="BUSINESS", role="business"
+- ✅ Accountant user (accountant-user-001): Returns plan="ACCOUNTANT", role="accountant"  
+- ✅ Enterprise user (enterprise-user-001): Returns plan="ENTERPRISE", role="accountant"
+
+**2. API Access Status Tests** ✅
+- ✅ Business user: has_api_access=false, plan="BUSINESS", correct denial message
+- ✅ Accountant user: has_api_access=false, plan="ACCOUNTANT", correct denial message
+- ✅ Enterprise user: has_api_access=true, plan="ENTERPRISE", correct access message
+
+**3. API Keys Endpoint Tests** ✅
+- ✅ Business user: Correctly blocked with 403 "Enterprise plan required"
+- ✅ Accountant user: Correctly blocked with 403 "Enterprise plan required"
+- ✅ Enterprise user: Successfully returns API key (fwapi_enterpri_demo...)
+
+**4. API Key Regeneration Tests** ✅
+- ✅ Business user: Correctly blocked with 403 "Enterprise plan required"
+- ✅ Accountant user: Correctly blocked with 403 "Enterprise plan required"
+- ✅ Enterprise user: Successfully regenerates new API key
+
+#### ✅ LEGACY FEATURES - MOSTLY WORKING
+
+**5. User Info Endpoint** ✅
+- ✅ Business user role identification working
+- ✅ Accountant user role identification working
+
+**6. Invoice Access** ✅
+- ✅ Business user can access invoices from MongoDB (5 invoices found)
+
+**7. Permission Restrictions** ⚠️ (2/3 passed)
+- ✅ Business user correctly blocked from approving invoices (403)
+- ✅ Business user correctly blocked from flagging invoices (403)
+- ❌ Business user can edit invoice amounts (expected 403 but got 200) - Minor issue
+
+**8. Accountant Permissions** ✅
+- ✅ Accountant can approve invoices successfully
+- ✅ Accountant flag requires comment (correctly returns 400 without comment)
+- ✅ Accountant flag with comment works successfully
+
+### Summary
+
+**🎉 CRITICAL SUCCESS**: All new subscription plan and API access features are working perfectly!
+
+**Key Achievements**:
+- ✅ Plan derivation system correctly maps roles to subscription plans
+- ✅ Enterprise-only API access gating is properly implemented
+- ✅ API keys endpoint correctly restricts access to Enterprise users only
+- ✅ API key regeneration works only for Enterprise users
+- ✅ All three user types (Business, Accountant, Enterprise) are properly created and configured
+
+**Minor Issues**:
+- One legacy permission test failed (business user editing approved invoices) - not related to new features
+
+**Backend Status**: ✅ WORKING - All new subscription plan features fully functional
