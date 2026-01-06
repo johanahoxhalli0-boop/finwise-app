@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Bell, Download, Check, CheckCheck, FileSpreadsheet, Clock, X } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Bell, Download, Check, CheckCheck, FileSpreadsheet, Clock, AlertTriangle, Eye } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -9,8 +10,11 @@ import {
 } from '@/components/ui/popover';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useNotifications } from '@/context/NotificationContext';
+import { useToast } from '@/hooks/use-toast';
 
 const NotificationBell = () => {
+  const navigate = useNavigate();
+  const { toast } = useToast();
   const {
     notifications,
     unreadCount,
@@ -23,21 +27,83 @@ const NotificationBell = () => {
   const [open, setOpen] = useState(false);
   const [downloadingId, setDownloadingId] = useState(null);
 
+  // Handle Excel download (only for EXPORT_READY)
   const handleDownload = async (notification) => {
-    setDownloadingId(notification.export_job_id);
-    
-    const result = await downloadExport(notification.export_job_id);
-    
-    if (result.success) {
-      // Mark as read after successful download
+    try {
+      if (!notification.export_job_id) {
+        toast({
+          title: "Gabim",
+          description: "ID e eksportit mungon. Provo përsëri.",
+          variant: "destructive",
+        });
+        return;
+      }
+      
+      setDownloadingId(notification.export_job_id);
+      
+      const result = await downloadExport(notification.export_job_id);
+      
+      if (result.success) {
+        if (!notification.is_read) {
+          await markAsRead(notification.id);
+        }
+        toast({
+          title: "Sukses",
+          description: "Excel u shkarkua me sukses!",
+        });
+      } else {
+        toast({
+          title: "Gabim",
+          description: result.error || 'Gabim në shkarkimin e skedarit',
+          variant: "destructive",
+        });
+      }
+    } catch (err) {
+      console.error('Download error:', err);
+      toast({
+        title: "Gabim",
+        description: "Ndodhi një gabim. Provo përsëri.",
+        variant: "destructive",
+      });
+    } finally {
+      setDownloadingId(null);
+    }
+  };
+
+  // Handle opening invoice (for INVOICE_FLAG)
+  const handleOpenInvoice = async (notification) => {
+    try {
+      // Mark as read
       if (!notification.is_read) {
         await markAsRead(notification.id);
       }
-    } else {
-      alert(result.error || 'Gabim në shkarkimin e skedarit');
+      
+      // Close popover
+      setOpen(false);
+      
+      // Navigate to dashboard with invoice ID to open
+      if (notification.invoice_id) {
+        navigate(`/dashboard?openInvoice=${notification.invoice_id}`);
+      } else {
+        // Fallback: navigate to dashboard with problem filter
+        navigate('/dashboard?status=Me%20Probleme');
+      }
+    } catch (err) {
+      console.error('Open invoice error:', err);
+      toast({
+        title: "Gabim",
+        description: "Ndodhi një gabim. Provo përsëri.",
+        variant: "destructive",
+      });
     }
-    
-    setDownloadingId(null);
+  };
+
+  // Handle notification click (entire row)
+  const handleNotificationClick = (notification) => {
+    if (notification.type === 'INVOICE_FLAG') {
+      handleOpenInvoice(notification);
+    }
+    // For EXPORT_READY, we don't auto-download on row click
   };
 
   const formatTime = (dateStr) => {
@@ -58,6 +124,75 @@ const NotificationBell = () => {
       day: 'numeric',
       month: 'short',
     });
+  };
+
+  // Get icon and colors based on notification type
+  const getNotificationStyle = (type) => {
+    switch (type) {
+      case 'INVOICE_FLAG':
+        return {
+          icon: AlertTriangle,
+          bgColor: 'bg-amber-100 text-amber-600',
+          ctaText: 'Hap Faturën',
+          ctaIcon: Eye,
+          ctaColor: 'bg-amber-600 hover:bg-amber-700',
+        };
+      case 'EXPORT_READY':
+      default:
+        return {
+          icon: FileSpreadsheet,
+          bgColor: 'bg-emerald-100 text-emerald-600',
+          ctaText: 'Shkarko Excel',
+          ctaIcon: Download,
+          ctaColor: 'bg-emerald-600 hover:bg-emerald-700',
+        };
+    }
+  };
+
+  // Render CTA button based on notification type
+  const renderCTAButton = (notification) => {
+    const style = getNotificationStyle(notification.type);
+    const IconComponent = style.ctaIcon;
+    
+    if (notification.type === 'INVOICE_FLAG') {
+      return (
+        <Button
+          size="sm"
+          variant="default"
+          className={`h-7 text-xs ${style.ctaColor}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            handleOpenInvoice(notification);
+          }}
+          data-testid={`open-invoice-btn-${notification.id}`}
+        >
+          <IconComponent className="w-3 h-3 mr-1" />
+          {notification.invoice_id ? 'Hap Faturën' : 'Shiko Faturat'}
+        </Button>
+      );
+    }
+    
+    // EXPORT_READY - Download Excel
+    return (
+      <Button
+        size="sm"
+        variant="default"
+        className={`h-7 text-xs ${style.ctaColor}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          handleDownload(notification);
+        }}
+        disabled={downloadingId === notification.export_job_id}
+        data-testid={`download-btn-${notification.id}`}
+      >
+        {downloadingId === notification.export_job_id ? (
+          <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-white mr-1" />
+        ) : (
+          <IconComponent className="w-3 h-3 mr-1" />
+        )}
+        {style.ctaText}
+      </Button>
+    );
   };
 
   return (
@@ -114,64 +249,55 @@ const NotificationBell = () => {
             </div>
           ) : (
             <div className="divide-y">
-              {notifications.map((notification) => (
-                <div
-                  key={notification.id}
-                  className={`p-4 transition-colors ${
-                    notification.is_read ? 'bg-background' : 'bg-emerald-50/50'
-                  }`}
-                  data-testid={`notification-${notification.id}`}
-                >
-                  <div className="flex items-start gap-3">
-                    <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${
-                      notification.type === 'EXPORT_READY' 
-                        ? 'bg-emerald-100 text-emerald-600' 
-                        : 'bg-blue-100 text-blue-600'
-                    }`}>
-                      <FileSpreadsheet className="w-4 h-4" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-foreground">
-                        {notification.title}
-                      </p>
-                      <p className="text-xs text-muted-foreground mt-0.5 truncate">
-                        {notification.business_name}
-                      </p>
-                      <div className="flex items-center gap-2 mt-2">
-                        <Button
-                          size="sm"
-                          variant="default"
-                          className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700"
-                          onClick={() => handleDownload(notification)}
-                          disabled={downloadingId === notification.export_job_id}
-                          data-testid={`download-btn-${notification.id}`}
-                        >
-                          {downloadingId === notification.export_job_id ? (
-                            <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-white mr-1" />
-                          ) : (
-                            <Download className="w-3 h-3 mr-1" />
+              {notifications.map((notification) => {
+                const style = getNotificationStyle(notification.type);
+                const IconComponent = style.icon;
+                
+                return (
+                  <div
+                    key={notification.id}
+                    className={`p-4 transition-colors cursor-pointer hover:bg-muted/50 ${
+                      notification.is_read ? 'bg-background' : 'bg-emerald-50/50'
+                    }`}
+                    onClick={() => handleNotificationClick(notification)}
+                    data-testid={`notification-${notification.id}`}
+                  >
+                    <div className="flex items-start gap-3">
+                      <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${style.bgColor}`}>
+                        <IconComponent className="w-4 h-4" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-foreground">
+                          {notification.title}
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-0.5 truncate">
+                          {notification.message || notification.business_name}
+                        </p>
+                        <div className="flex items-center gap-2 mt-2">
+                          {renderCTAButton(notification)}
+                          {!notification.is_read && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 text-xs"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                markAsRead(notification.id);
+                              }}
+                            >
+                              <Check className="w-3 h-3" />
+                            </Button>
                           )}
-                          Shkarko Excel
-                        </Button>
-                        {!notification.is_read && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="h-7 text-xs"
-                            onClick={() => markAsRead(notification.id)}
-                          >
-                            <Check className="w-3 h-3" />
-                          </Button>
-                        )}
+                        </div>
                       </div>
                     </div>
+                    <div className="flex items-center gap-1 mt-2 text-xs text-muted-foreground">
+                      <Clock className="w-3 h-3" />
+                      <span>{formatTime(notification.created_at)}</span>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1 mt-2 text-xs text-muted-foreground">
-                    <Clock className="w-3 h-3" />
-                    <span>{formatTime(notification.created_at)}</span>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </ScrollArea>
