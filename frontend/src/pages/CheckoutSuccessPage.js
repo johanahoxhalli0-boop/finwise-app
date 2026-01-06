@@ -9,6 +9,9 @@ import axios from 'axios';
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
+// Demo user ID - in real app this would come from authentication
+const DEMO_USER_ID = 'demo-user-123';
+
 const CheckoutSuccessPage = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -18,9 +21,10 @@ const CheckoutSuccessPage = () => {
   const [loading, setLoading] = useState(true);
   const [sessionData, setSessionData] = useState(null);
   const [error, setError] = useState(null);
+  const [syncStatus, setSyncStatus] = useState('pending');
 
   useEffect(() => {
-    const verifySession = async () => {
+    const verifyAndSyncSession = async () => {
       if (!sessionId) {
         setError('Sesioni i pagesës nuk u gjet.');
         setLoading(false);
@@ -28,11 +32,29 @@ const CheckoutSuccessPage = () => {
       }
 
       try {
+        // Step 1: Verify session with Stripe
+        setSyncStatus('verifying');
         const response = await axios.get(`${API}/stripe/session/${sessionId}`);
         setSessionData(response.data);
         
-        // Refresh trial status to get updated subscription
+        // Step 2: If payment was successful, sync subscription
+        if (response.data.payment_status === 'paid') {
+          setSyncStatus('syncing');
+          
+          // Try to sync subscription from Stripe
+          try {
+            await axios.post(`${API}/stripe/sync-subscription/${DEMO_USER_ID}`);
+            console.log('Subscription synced successfully');
+          } catch (syncErr) {
+            console.log('Sync via API failed, webhook should handle it:', syncErr);
+          }
+        }
+        
+        // Step 3: Refresh trial status to get updated subscription
+        setSyncStatus('refreshing');
         await fetchTrialStatus();
+        
+        setSyncStatus('complete');
         
       } catch (err) {
         console.error('Error verifying session:', err);
@@ -42,7 +64,7 @@ const CheckoutSuccessPage = () => {
       }
     };
 
-    verifySession();
+    verifyAndSyncSession();
   }, [sessionId, fetchTrialStatus]);
 
   if (loading) {
@@ -50,7 +72,12 @@ const CheckoutSuccessPage = () => {
       <div className="min-h-screen bg-gradient-to-b from-background to-muted/30 flex items-center justify-center">
         <div className="text-center">
           <Loader2 className="w-12 h-12 animate-spin text-emerald-500 mx-auto mb-4" />
-          <p className="text-lg font-medium">Duke verifikuar pagesën...</p>
+          <p className="text-lg font-medium">
+            {syncStatus === 'verifying' && 'Duke verifikuar pagesën...'}
+            {syncStatus === 'syncing' && 'Duke aktivizuar planin...'}
+            {syncStatus === 'refreshing' && 'Duke përfunduar...'}
+            {syncStatus === 'pending' && 'Duke u ngarkuar...'}
+          </p>
           <p className="text-sm text-muted-foreground mt-1">Ju lutem prisni</p>
         </div>
       </div>
