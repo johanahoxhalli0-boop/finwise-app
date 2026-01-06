@@ -226,6 +226,24 @@ const DashboardPage = () => {
     }
   };
 
+  // Handle demo plan/role switch
+  const handleDemoSwitch = async (switchResult) => {
+    // Refresh all data after switch
+    await fetchUserInfo();
+    await fetchInvoices();
+    await fetchExcelPreview();
+    
+    // Update URL to match new role (for clean navigation)
+    const newRole = switchResult.role;
+    if (newRole === 'accountant') {
+      navigate('/dashboard?user=accountant', { replace: true });
+    } else if (switchResult.plan === 'ENTERPRISE') {
+      navigate('/dashboard?user=enterprise', { replace: true });
+    } else {
+      navigate('/dashboard', { replace: true });
+    }
+  };
+
   // Handle "Shkarko Excel" button click - opens preview modal first
   const handleDownloadExcel = async () => {
     if (checkAccess(FEATURES.DOWNLOAD_EXCEL)) {
