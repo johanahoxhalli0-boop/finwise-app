@@ -6,69 +6,46 @@
 
 ## Current Test Context
 
-### Feature Implemented
-Stripe Subscription Plans and Feature Gating Update
+### Bug Fixed
+"Faturë me probleme" notifications - CTA and crash fix
 
 ### Changes Made
-1. **Backend**:
-   - Added `SubscriptionPlan` enum (BUSINESS, ACCOUNTANT, ENTERPRISE)
-   - Added `plan` field to User model
-   - Created `get_effective_plan()` helper to derive plan from role if not set
-   - Created `check_enterprise_access()` helper
-   - Added API access endpoints with Enterprise-only gating:
-     - GET /api/api-access/status
-     - GET /api/api-access/keys  
-     - POST /api/api-access/regenerate-key
-   - Updated /api/users/me to return `plan` field
-   - Updated PLAN_CONFIG with new pricing (25€, 49€, 99€)
 
-2. **Frontend**:
-   - Updated pricing plans in App.js: Business 25€, Kontabilist 49€, Enterprise 99€
-   - Updated TrialContext with ENTERPRISE plan hierarchy
-   - Updated feature gating: API_ACCESS and MULTI_BUSINESS now require Enterprise plan
-   - Updated DashboardPage to show API Akses and Multi-Biznes only for Enterprise plan
-   - Added ?user=enterprise URL param support
+1. **Backend (server.py)**:
+   - Added `invoice_id` field to Notification and NotificationResponse models
+   - Made `export_job_id` optional (can be null)
+   - Updated get_notifications to ensure proper type handling
+
+2. **Frontend (NotificationBell.js)**:
+   - Complete rewrite with type-based CTA buttons:
+     - INVOICE_FLAG: "Hap Faturën" (amber button) → opens invoice modal
+     - EXPORT_READY: "Shkarko Excel" (green button) → downloads file
+   - Different icons per type: AlertTriangle for flag, FileSpreadsheet for export
+   - Click on notification row also triggers action
+   - Added null-safety guards and try/catch for error handling
+   - Toast notifications for errors instead of crashes
+
+3. **Frontend (DashboardPage.js)**:
+   - Added useEffect to handle `openInvoice` query parameter
+   - When navigating from notification, auto-opens the invoice modal
+   - Handles `status=Me%20Probleme` filter param as fallback
 
 ### Test URLs
-- Business view: http://localhost:3000/dashboard
-- Accountant view: http://localhost:3000/dashboard?user=accountant
-- Enterprise view: http://localhost:3000/dashboard?user=enterprise
-- Pricing page: http://localhost:3000/pricing
-
-### API Endpoints to Test
-1. GET /api/users/me?user_id=demo-user-123 - Returns plan: "BUSINESS"
-2. GET /api/users/me?user_id=accountant-user-001 - Returns plan: "ACCOUNTANT"
-3. GET /api/users/me?user_id=enterprise-user-001 - Returns plan: "ENTERPRISE"
-4. GET /api/api-access/status?user_id={id} - Returns has_api_access based on plan
-5. GET /api/api-access/keys?user_id={id} - Should return 403 for non-enterprise
+- Business dashboard: http://localhost:3000/dashboard
+- With openInvoice: http://localhost:3000/dashboard?openInvoice=inv-001
+- With filter: http://localhost:3000/dashboard?status=Me%20Probleme
 
 ### Expected Behavior
-1. **Pricing Page**: Shows 3 plans - Biznes 25€, Kontabilist 49€, Enterprise 99€
-2. **Business Dashboard**: 
-   - NO API Akses button
-   - NO Multi-Biznes button
-   - Has "Dërgo te Kontabilisti" button
-3. **Accountant Dashboard**:
-   - NO API Akses button (plan is ACCOUNTANT not ENTERPRISE)
-   - NO Multi-Biznes button
-   - NO "Dërgo te Kontabilisti" button
-4. **Enterprise Dashboard**:
-   - HAS API Akses button
-   - HAS Multi-Biznes button
+1. Click notification bell → see notifications with correct CTAs:
+   - "Faturë me probleme" → "Hap Faturën" button (amber)
+   - "Excel export gati" → "Shkarko Excel" button (green)
+2. Click "Hap Faturën" → invoice modal opens, NO CRASH
+3. Click "Shkarko Excel" → file downloads (only for EXPORT_READY)
+4. If metadata missing → fallback to dashboard with filter, NO CRASH
 
-### Backend Test Commands
-```bash
-API_URL=$(grep REACT_APP_BACKEND_URL /app/frontend/.env | cut -d '=' -f2)
-# Test plan derivation
-curl "$API_URL/api/users/me?user_id=demo-user-123"
-curl "$API_URL/api/users/me?user_id=accountant-user-001"
-curl "$API_URL/api/users/me?user_id=enterprise-user-001"
-# Test API access gating
-curl "$API_URL/api/api-access/status?user_id=demo-user-123"
-curl "$API_URL/api/api-access/status?user_id=enterprise-user-001"
-curl "$API_URL/api/api-access/keys?user_id=accountant-user-001" # Should get 403
-curl "$API_URL/api/api-access/keys?user_id=enterprise-user-001" # Should work
-```
+### Test Data Created
+- INVOICE_FLAG notification with invoice_id="inv-001" for user demo-user-123
+- Existing EXPORT_READY notifications for accountant-user-001
 
 ## Test Results
 
