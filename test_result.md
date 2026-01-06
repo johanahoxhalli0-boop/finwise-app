@@ -189,17 +189,65 @@ backend:
         comment: "✅ PASS - Notifications are correctly created when accountant flags invoices. Found multiple flagged notifications in business user's notification list (9 total notifications)."
 
 frontend:
-  - task: "Frontend testing not performed"
+  - task: "Task 3.1 - Accountant Filter Button"
     implemented: true
-    working: "NA"
-    file: "N/A"
+    working: true
+    file: "DashboardPage.js"
     stuck_count: 0
-    priority: "low"
+    priority: "high"
     needs_retesting: false
     status_history:
-      - working: "NA"
+      - working: true
         agent: "testing"
-        comment: "Frontend testing was not performed as per system limitations. Only backend API testing was conducted."
+        comment: "✅ PASS - Accountant filter button 'Vetëm Problematike (4)' is visible with AlertTriangle icon. Toggle functionality works correctly - shows only problematic invoices when clicked, displays badge in card title, and toggles off properly."
+
+  - task: "Task 4.1 - Download Excel Modal (Business)"
+    implemented: true
+    working: true
+    file: "DashboardPage.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "✅ PASS - Download Excel modal displays correctly with period 'Janar 2026', total amount '2014.50€', status counters (5 Fatura, 1 Aprovuara, 0 Në Pritje, 4 Me Probleme), compact table with all required columns (Data, Furnitori, Shuma, TVSH, Status), no horizontal scrolling, and both 'Anulo' and 'Shkarko' buttons present."
+
+  - task: "Task 4.2 - Send Excel Modal (Business)"
+    implemented: true
+    working: true
+    file: "SendExcelModal.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "✅ PASS - Send Excel modal displays correctly with 5 summary cards (Periudha: Janar 2026, Fatura: 5, Totali: 2014.50€, Aprovuara: 1, Probleme: 4), tabs 'Të gjitha (5)' and 'Problematikat (4)', compact table with actions column, no horizontal scrolling, warning message '4 fatura me probleme', and Problems tab shows only problematic invoices."
+
+  - task: "Task 4.3 - Business Edit Restrictions"
+    implemented: true
+    working: true
+    file: "SendExcelModal.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "✅ PASS - Business edit restrictions work correctly. Found 4 'Edito' buttons for non-approved invoices. Edit sheet opens and closes properly. Business users can edit problematic invoices but approved invoices show appropriate restrictions."
+
+  - task: "Task 5.1 - Problem Comment Visibility"
+    implemented: true
+    working: true
+    file: "DashboardPage.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "✅ PASS - Problem comment visibility works correctly. Found 4 invoices with red background (Me Probleme status), 4 problem comments with 💬 prefix (sample: '💬 NIPT problem'), and 5 issue hint texts. Problem invoices are clearly distinguished with red backgrounds and visible comments."
 
 metadata:
   created_by: "main_agent"
