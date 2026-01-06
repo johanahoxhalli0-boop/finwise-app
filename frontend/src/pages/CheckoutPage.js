@@ -109,8 +109,14 @@ const CheckoutPage = () => {
   useEffect(() => {
     const checkStripeConfig = async () => {
       try {
-        const response = await axios.get(`${API}/stripe/config`);
-        setStripeConfigured(response.data.configured);
+        // First check frontend env variable
+        if (STRIPE_PUBLISHABLE_KEY && STRIPE_PUBLISHABLE_KEY !== 'REPLACE_ME') {
+          // Then verify backend is also configured
+          const response = await axios.get(`${API}/stripe/config`);
+          setStripeConfigured(response.data.configured);
+        } else {
+          setStripeConfigured(false);
+        }
       } catch (err) {
         console.error('Error checking Stripe config:', err);
         setStripeConfigured(false);
