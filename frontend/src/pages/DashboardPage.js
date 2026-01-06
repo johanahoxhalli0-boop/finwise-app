@@ -508,18 +508,40 @@ const DashboardPage = () => {
             <Card>
               <CardHeader className="flex flex-row items-center justify-between">
                 <div>
-                  <CardTitle>Faturat e Fundit</CardTitle>
+                  <CardTitle className="flex items-center gap-2">
+                    Faturat e Fundit
+                    {statusFilter !== 'all' && (
+                      <Badge variant="outline" className="text-xs">
+                        {statusFilter === 'problematike' ? 'Vetëm Problematike' : 
+                         statusFilter === 'aprovuara' ? 'Vetëm Aprovuara' : 'Në Pritje'}
+                      </Badge>
+                    )}
+                  </CardTitle>
                   <CardDescription>
                     {isAccountant ? 'Rishikoni dhe aprovoni faturat' : 'Lista e faturave të skanuara'}
                   </CardDescription>
                 </div>
-                {/* Only business can upload invoices */}
-                {!isAccountant && (
-                  <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700">
-                    <Upload className="w-4 h-4 mr-2" />
-                    Ngarko Faturë
-                  </Button>
-                )}
+                <div className="flex items-center gap-2">
+                  {/* Filter for Accountant: "Vetëm problematike" */}
+                  {isAccountant && invoiceStats.problems > 0 && (
+                    <Button 
+                      size="sm" 
+                      variant={statusFilter === 'problematike' ? 'default' : 'outline'}
+                      onClick={() => setStatusFilter(statusFilter === 'problematike' ? 'all' : 'problematike')}
+                      className={statusFilter === 'problematike' ? 'bg-red-600 hover:bg-red-700' : ''}
+                    >
+                      <AlertTriangle className="w-4 h-4 mr-1" />
+                      Vetëm Problematike ({invoiceStats.problems})
+                    </Button>
+                  )}
+                  {/* Only business can upload invoices */}
+                  {!isAccountant && (
+                    <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700">
+                      <Upload className="w-4 h-4 mr-2" />
+                      Ngarko Faturë
+                    </Button>
+                  )}
+                </div>
               </CardHeader>
               <CardContent>
                 {invoicesLoading ? (
