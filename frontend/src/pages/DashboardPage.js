@@ -563,6 +563,7 @@ const DashboardPage = () => {
                     onClick={handleDownloadExcel}
                     variant="outline"
                     loading={downloadLoading}
+                    canAccessFeature={canAccessFeature}
                     data-testid="btn-download-excel"
                   >
                     Shkarko Excel
@@ -581,6 +582,7 @@ const DashboardPage = () => {
                       onClick={handleSendToAccountant}
                       variant="default"
                       className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                      canAccessFeature={canAccessFeature}
                       data-testid="btn-send-to-accountant"
                     >
                       Dërgo te Kontabilisti
@@ -607,6 +609,7 @@ const DashboardPage = () => {
                     icon={BarChart3}
                     onClick={handleViewReports}
                     variant="outline"
+                    canAccessFeature={canAccessFeature}
                     data-testid="btn-advanced-reports"
                   >
                     Raporte të Avancuara
@@ -624,6 +627,7 @@ const DashboardPage = () => {
                       icon={Plug}
                       onClick={handleApiAccess}
                       variant="outline"
+                      canAccessFeature={canAccessFeature}
                       data-testid="btn-api-access"
                     >
                       API Akses
@@ -640,6 +644,7 @@ const DashboardPage = () => {
                   icon={Building2}
                   onClick={handleMultiBusiness}
                   variant="outline"
+                  canAccessFeature={canAccessFeature}
                 >
                   Multi-Biznes
                 </FeatureButton>
