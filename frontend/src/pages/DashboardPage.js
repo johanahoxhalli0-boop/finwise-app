@@ -391,24 +391,36 @@ const DashboardPage = () => {
     }
   };
 
-  // Open API Access info modal - only for accountant
+  // Check if user has Enterprise plan
+  const hasEnterprisePlan = () => {
+    const plan = currentUser?.plan || '';
+    return plan.toUpperCase() === 'ENTERPRISE';
+  };
+
+  // Open API Access info modal - only for Enterprise plan
   const handleApiAccess = () => {
-    if (isAccountant && checkAccess(FEATURES.API_ACCESS)) {
+    if (hasEnterprisePlan() && checkAccess(FEATURES.API_ACCESS)) {
       setShowApiModal(true);
-    } else if (!isAccountant) {
+    } else {
       toast({
-        title: "🔒 Nuk keni akses",
-        description: "API Akses është vetëm për kontabilistët",
+        title: "🔒 Kjo veçori është vetëm për Enterprise",
+        description: "Përmirësoni në planin Enterprise për të marrë akses në API.",
         variant: "destructive",
       });
     }
   };
 
   const handleMultiBusiness = () => {
-    if (checkAccess(FEATURES.MULTI_BUSINESS)) {
+    if (hasEnterprisePlan() && checkAccess(FEATURES.MULTI_BUSINESS)) {
       toast({
         title: "Multi-Biznes",
         description: "Duke hapur menaxhimin multi-biznes...",
+      });
+    } else {
+      toast({
+        title: "🔒 Kjo veçori është vetëm për Enterprise",
+        description: "Përmirësoni në planin Enterprise për të menaxhuar shumë biznese.",
+        variant: "destructive",
       });
     }
   };
