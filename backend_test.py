@@ -732,11 +732,13 @@ def test_excel_preview_modals():
             notifications = data.get("notifications", [])
             
             # Look for notification about flagged invoice
-            flagged_notification = any(
-                "flag" in notif.get("message", "").lower() or 
-                "probleme" in notif.get("message", "").lower()
-                for notif in notifications
-            )
+            flagged_notification = False
+            if notifications:
+                for notif in notifications:
+                    message = notif.get("message", "") if isinstance(notif, dict) else ""
+                    if "flag" in message.lower() or "probleme" in message.lower():
+                        flagged_notification = True
+                        break
             
             results.add_result(
                 "Task 4.3 - Notification created when flagging", 
