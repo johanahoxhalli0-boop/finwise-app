@@ -44,14 +44,20 @@ app = FastAPI()
 api_router = APIRouter(prefix="/api")
 
 # Trial duration in days
-TRIAL_DURATION_DAYS = 14
+TRIAL_DURATION_DAYS = 7
+
+# Accountant free eligibility threshold (>=10 active businesses = FREE accountant plan)
+ACCOUNTANT_FREE_THRESHOLD = 10
 
 # Plan types enum
 class PlanType(str, Enum):
     FREE = "free"
     FILLESTAR = "fillestar"
     BIZNES = "biznes"
+    BUSINESS = "business"
     KONTABILIST = "kontabilist"
+    ACCOUNTANT = "accountant"
+    ENTERPRISE = "enterprise"
 
 # Subscription status enum
 class SubscriptionStatus(str, Enum):
