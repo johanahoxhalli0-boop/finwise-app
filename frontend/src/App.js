@@ -722,20 +722,25 @@ const CheckoutSuccessPage = React.lazy(() => import('@/pages/CheckoutSuccessPage
 const CheckoutCancelPage = React.lazy(() => import('@/pages/CheckoutCancelPage'));
 
 function App() {
+  // Demo user ID for notifications
+  const DEMO_USER_ID = 'demo-user-123';
+  
   return (
     <div className="App">
       <BrowserRouter>
         <TrialProvider>
-          <React.Suspense fallback={<div className="min-h-screen flex items-center justify-center">Duke u ngarkuar...</div>}>
-            <Routes>
-              <Route path="/" element={<Home />} />
-              <Route path="/pricing" element={<PricingPage />} />
-              <Route path="/dashboard" element={<DashboardPage />} />
-              <Route path="/checkout" element={<CheckoutPage />} />
-              <Route path="/checkout/success" element={<CheckoutSuccessPage />} />
-              <Route path="/checkout/cancel" element={<CheckoutCancelPage />} />
-            </Routes>
-          </React.Suspense>
+          <NotificationProvider userId={DEMO_USER_ID}>
+            <React.Suspense fallback={<div className="min-h-screen flex items-center justify-center">Duke u ngarkuar...</div>}>
+              <Routes>
+                <Route path="/" element={<Home />} />
+                <Route path="/pricing" element={<PricingPage />} />
+                <Route path="/dashboard" element={<DashboardPage />} />
+                <Route path="/checkout" element={<CheckoutPage />} />
+                <Route path="/checkout/success" element={<CheckoutSuccessPage />} />
+                <Route path="/checkout/cancel" element={<CheckoutCancelPage />} />
+              </Routes>
+            </React.Suspense>
+          </NotificationProvider>
         </TrialProvider>
       </BrowserRouter>
     </div>
