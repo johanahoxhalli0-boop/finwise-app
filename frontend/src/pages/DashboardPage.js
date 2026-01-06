@@ -629,9 +629,16 @@ const DashboardPage = () => {
                     {invoices.map((invoice) => (
                       <div 
                         key={invoice.id}
-                        className={`flex items-center justify-between p-3 rounded-lg ${
-                          invoice.status === 'Me Probleme' ? 'bg-red-50 border border-red-100' : 'bg-muted/50'
+                        onClick={() => handleInvoiceClick(invoice)}
+                        className={`flex items-center justify-between p-3 rounded-lg cursor-pointer transition-all duration-150 hover:shadow-md hover:scale-[1.01] ${
+                          invoice.status === 'Me Probleme' 
+                            ? 'bg-red-50 border border-red-100 hover:bg-red-100/70 hover:border-red-200' 
+                            : 'bg-muted/50 hover:bg-muted/80'
                         }`}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => e.key === 'Enter' && handleInvoiceClick(invoice)}
+                        data-testid={`invoice-row-${invoice.id}`}
                       >
                         <div className="flex items-center gap-3">
                           <div className={`w-10 h-10 rounded-lg flex items-center justify-center border ${
@@ -663,6 +670,7 @@ const DashboardPage = () => {
                           <Badge className={getStatusColor(invoice.status)}>
                             {invoice.status}
                           </Badge>
+                          <ChevronRight className="w-4 h-4 text-muted-foreground" />
                         </div>
                       </div>
                     ))}
