@@ -2634,6 +2634,82 @@ async def get_current_user(user_id: str):
     }
 
 
+# ============================================
+# Demo Plan/Role Switch Endpoint
+# ============================================
+
+class DemoSwitchRequest(BaseModel):
+    user_id: str
+    role: str  # "business" or "accountant"
+    plan: str  # "BUSINESS", "ACCOUNTANT", or "ENTERPRISE"
+
+@api_router.post("/demo/switch")
+async def switch_demo_plan(request: DemoSwitchRequest):
+    """
+    Switch demo user's role and plan instantly.
+    Used for demo purposes to show different plan features.
+    """
+    user_id = request.user_id
+    new_role = request.role.lower()
+    new_plan = request.plan.upper()
+    
+    # Validate role
+    if new_role not in ["business", "accountant"]:
+        raise HTTPException(status_code=400, detail="Roli duhet të jetë 'business' ose 'accountant'")
+    
+    # Validate plan
+    if new_plan not in ["BUSINESS", "ACCOUNTANT", "ENTERPRISE"]:
+        raise HTTPException(status_code=400, detail="Plani duhet të jetë 'BUSINESS', 'ACCOUNTANT', ose 'ENTERPRISE'")
+    
+    # Get or create user
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    
+    now = datetime.now(timezone.utc).isoformat()
+    
+    if user:
+        # Update existing user
+        update_data = {
+            "role": new_role,
+            "plan": new_plan,
+            "updated_at": now,
+        }
+        
+        # Update business_id and linked_business_ids based on role
+        if new_role == "business":
+            update_data["business_id"] = "demo-business-001"
+            update_data["linked_business_ids"] = []
+        else:  # accountant
+            update_data["business_id"] = None
+            update_data["linked_business_ids"] = ["demo-business-001"]
+        
+        await db.users.update_one(
+            {"id": user_id},
+            {"$set": update_data}
+        )
+        logger.info(f"✅ Demo switch: User {user_id} -> role={new_role}, plan={new_plan}")
+    else:
+        # Create new user with requested role/plan
+        new_user = {
+            "id": user_id,
+            "email": f"{user_id}@finwise.app",
+            "name": "Demo User" if new_role == "business" else "Demo Kontabilist",
+            "role": new_role,
+            "plan": new_plan,
+            "business_id": "demo-business-001" if new_role == "business" else None,
+            "linked_business_ids": ["demo-business-001"] if new_role == "accountant" else [],
+            "created_at": now,
+        }
+        await db.users.insert_one(new_user)
+        logger.info(f"✅ Demo switch: Created user {user_id} with role={new_role}, plan={new_plan}")
+    
+    return {
+        "ok": True,
+        "role": new_role,
+        "plan": new_plan,
+        "message": f"Kaluat në planin {new_plan} me rolin {new_role}"
+    }
+
+
 @api_router.post("/exports/excel", response_model=ExportJobResponse)
 async def create_excel_export(request: CreateExportRequest):
     """Create an Excel export job - only for Biznes/Kontabilist with ACTIVE subscription"""
