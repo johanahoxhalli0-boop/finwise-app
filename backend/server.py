@@ -1639,7 +1639,7 @@ async def ensure_demo_data():
                 "pershkrimi": "Transport mallrash",
                 "amount": 95.00,
                 "tvsh": 19.00,
-                "status": InvoiceStatus.APROVUAR,
+                "status": "Aprovuar",  # Use string value directly
                 "issue_hint": "",
                 "problem_comment": None,
                 "flagged_by": None,
@@ -1657,7 +1657,7 @@ async def ensure_demo_data():
                 "pershkrimi": "Mirëmbajtje software",
                 "amount": 320.00,
                 "tvsh": 64.00,
-                "status": InvoiceStatus.ME_PROBLEME,
+                "status": "Me Probleme",  # Use string value directly
                 "issue_hint": "Mungon firma dixhitale",
                 "problem_comment": "Fatura nuk ka firmën dixhitale të nevojshme",
                 "flagged_by": "accountant-user-001",
