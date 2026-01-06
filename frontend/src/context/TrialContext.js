@@ -18,12 +18,6 @@ const PLAN_HIERARCHY = {
 // Feature definitions with required plan
 export const FEATURES = {
   // Fillestar features (available to all paid plans)
-  MANUAL_EXCEL_EXPORT: {
-    id: 'manual_excel_export',
-    name: 'Eksport Excel Manual',
-    requiredPlan: 'fillestar',
-    description: 'Eksportoni faturat në Excel manualisht',
-  },
   INVOICE_OCR: {
     id: 'invoice_ocr',
     name: 'Skanim OCR Faturash',
@@ -32,17 +26,23 @@ export const FEATURES = {
   },
   
   // Biznes features
+  DOWNLOAD_EXCEL: {
+    id: 'download_excel',
+    name: 'Shkarko Excel',
+    requiredPlan: 'biznes',
+    description: 'Shkarko Excel-in për përdorim personal/arkivim',
+  },
   SEND_EXCEL_TO_ACCOUNTANT: {
     id: 'send_excel_to_accountant',
-    name: 'Dërgo Excel te Kontabilisti',
+    name: 'Dërgo te Kontabilisti',
     requiredPlan: 'biznes',
-    description: 'Dërgoni Excel manualisht te kontabilisti',
+    description: 'Dërgo Excel-in te kontabilisti brenda app-it',
   },
   ADVANCED_REPORTS: {
     id: 'advanced_reports',
     name: 'Raporte të Avancuara',
     requiredPlan: 'biznes',
-    description: 'Raporte dhe analiza të detajuara',
+    description: 'Analiza dhe raporte vizuale për performancën e biznesit',
   },
   API_ACCESS: {
     id: 'api_access',
@@ -52,12 +52,6 @@ export const FEATURES = {
   },
   
   // Kontabilist features
-  AUTO_EXCEL_SENDING: {
-    id: 'auto_excel_sending',
-    name: 'Dërgim Automatik Excel',
-    requiredPlan: 'kontabilist',
-    description: 'Dërgim automatik i Excel-it via email',
-  },
   MULTI_BUSINESS: {
     id: 'multi_business',
     name: 'Multi-Biznes',
