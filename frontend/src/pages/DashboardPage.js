@@ -72,42 +72,41 @@ const DashboardPage = () => {
     }
   };
 
-  // Handle feature click with access check
-  const handleExportExcel = async () => {
+  // Handle "Dërgo Excel" button click - opens confirmation modal
+  const handleSendExcel = () => {
     if (checkAccess(FEATURES.MANUAL_EXCEL_EXPORT)) {
-      setExportLoading(true);
-      
-      toast({
-        title: "Duke krijuar eksportin...",
-        description: "Ju lutem prisni...",
-      });
-      
-      const result = await createExcelExport(DEMO_USER_ID);
-      
-      if (result.success) {
-        toast({
-          title: "✅ Export u krijua!",
-          description: "Kontabilisti juaj do të njoftohet automatikisht.",
-          variant: "default",
-        });
-      } else {
-        toast({
-          title: "❌ Gabim",
-          description: result.error || "Gabim në krijimin e eksportit",
-          variant: "destructive",
-        });
-      }
-      
-      setExportLoading(false);
+      setShowSendExcelModal(true);
     }
+  };
+
+  // Handle confirmation from modal - actually sends the Excel
+  const handleConfirmSendExcel = async () => {
+    setExportLoading(true);
+    
+    const result = await createExcelExport(DEMO_USER_ID);
+    
+    if (result.success) {
+      setShowSendExcelModal(false);
+      toast({
+        title: "✅ Excel u përgatit",
+        description: "Kontabilisti u njoftua.",
+        variant: "default",
+      });
+    } else {
+      toast({
+        title: "❌ Gabim",
+        description: result.error || "Gabim në dërgimin e Excel-it",
+        variant: "destructive",
+      });
+    }
+    
+    setExportLoading(false);
   };
 
   const handleSendToAccountant = () => {
     if (checkAccess(FEATURES.SEND_EXCEL_TO_ACCOUNTANT)) {
-      toast({
-        title: "Duke dërguar...",
-        description: "Excel po dërgohet te kontabilisti",
-      });
+      // This now opens the same modal as "Dërgo Excel"
+      setShowSendExcelModal(true);
     }
   };
 
