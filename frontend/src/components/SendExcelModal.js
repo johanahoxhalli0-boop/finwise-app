@@ -30,7 +30,8 @@ const SendExcelModal = ({
   onInvoiceAction,
   businessName = "Demo Biznes SH.P.K",
   businessUserId = "demo-user-123",
-  userRole = "business"
+  userRole = "business",
+  excelPreview = null
 }) => {
   const [invoices, setInvoices] = useState(initialInvoices);
   const [editingInvoice, setEditingInvoice] = useState(null);
@@ -46,8 +47,9 @@ const SendExcelModal = ({
     setInvoices(initialInvoices);
   }, [initialInvoices]);
 
-  // Get current month info
-  const now = new Date();
+  // Get period info from preview or calculate
+  const periodDisplay = excelPreview?.period?.display || (() => {
+    const now = new Date();
   const monthNames = [
     'Janar', 'Shkurt', 'Mars', 'Prill', 'Maj', 'Qershor',
     'Korrik', 'Gusht', 'Shtator', 'Tetor', 'Nëntor', 'Dhjetor'
