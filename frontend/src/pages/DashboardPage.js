@@ -484,6 +484,9 @@ const DashboardPage = () => {
         isOpen={showExpiredModal}
         onClose={() => setShowExpiredModal(false)}
       />
+      
+      {/* Toast notifications */}
+      <Toaster />
     </div>
   );
 };
