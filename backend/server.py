@@ -1405,6 +1405,29 @@ EXPORTS_DIR.mkdir(exist_ok=True)
 # Role-Based Access Control (RBAC) Functions
 # ============================================
 
+def get_effective_plan(user: dict) -> str:
+    """
+    Get the effective subscription plan for a user.
+    If plan is not set, derive it from role:
+    - BUSINESS role -> BUSINESS plan
+    - ACCOUNTANT role -> ACCOUNTANT plan
+    """
+    if user.get("plan"):
+        return user.get("plan")
+    
+    # Derive from role if plan not set
+    role = user.get("role", UserRole.BUSINESS)
+    if role == UserRole.ACCOUNTANT or role == "accountant":
+        return SubscriptionPlan.ACCOUNTANT.value
+    return SubscriptionPlan.BUSINESS.value
+
+
+def check_enterprise_access(user: dict) -> bool:
+    """Check if user has Enterprise plan access"""
+    effective_plan = get_effective_plan(user)
+    return effective_plan == SubscriptionPlan.ENTERPRISE.value
+
+
 async def get_user_with_role(user_id: str) -> dict:
     """Get user from DB and determine their role"""
     user = await db.users.find_one({"id": user_id}, {"_id": 0})
@@ -1422,12 +1445,15 @@ async def get_user_with_role(user_id: str) -> dict:
             "email": f"{user_id}@finwise.app",
             "name": "Demo User" if role == UserRole.BUSINESS else "Demo Kontabilist",
             "role": role,
+            "plan": None,  # Plan will be derived from role if not set
             "business_id": "demo-business-001" if role == UserRole.BUSINESS else None,
             "linked_business_ids": ["demo-business-001"] if role == UserRole.ACCOUNTANT else [],
             "created_at": datetime.now(timezone.utc).isoformat(),
         }
         await db.users.insert_one(user)
         logger.info(f"✅ Created user {user_id} with role {role}")
+    
+    return user
     
     return user
 
