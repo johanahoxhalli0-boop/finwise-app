@@ -1981,7 +1981,7 @@ async def get_reports_summary(user_id: str, period: str = "current"):
                    'Korrik', 'Gusht', 'Shtator', 'Tetor', 'Nëntor', 'Dhjetor']
     
     # Get invoices from MongoDB
-    invoices = get_demo_invoices()
+    invoices = await get_invoices_from_db(business_id)
     
     # Calculate totals
     total_amount = 0
@@ -1989,32 +1989,30 @@ async def get_reports_summary(user_id: str, period: str = "current"):
     status_counts = {"Aprovuar": 0, "Në Pritje": 0, "Me Probleme": 0}
     
     for inv in invoices:
-        amount_str = inv.get("amount", "0€").replace("€", "").replace(",", ".").strip()
-        try:
-            amount = float(amount_str)
-            total_amount += amount
-            total_vat += amount * 0.2
-            status = inv.get("status", "")
-            if status in status_counts:
-                status_counts[status] += 1
-        except:
-            pass
+        amount = inv.get("amount", 0)
+        if isinstance(amount, str):
+            amount = float(amount.replace("€", "").replace(",", ".").strip())
+        total_amount += amount
+        total_vat += inv.get("tvsh", amount * 0.2)
+        status = inv.get("status", "")
+        if status in status_counts:
+            status_counts[status] += 1
     
     # Monthly data for chart (last 6 months)
     monthly_data = []
+    import random
     for i in range(5, -1, -1):
         month_idx = (now.month - 1 - i) % 12
         year_offset = (now.month - 1 - i) // 12
         month_year = now.year + year_offset if year_offset < 0 else now.year
         
-        # Demo data - random values for visualization
-        import random
+        # Use real data for current month, demo for others
         base_amount = 800 + (i * 50)
         monthly_data.append({
             "month": month_names[month_idx],
             "year": month_year,
-            "total": round(base_amount + random.uniform(-100, 200), 2),
-            "invoices": 3 + random.randint(0, 5),
+            "total": round(total_amount if i == 0 else base_amount + random.uniform(-100, 200), 2),
+            "invoices": len(invoices) if i == 0 else 3 + random.randint(0, 5),
         })
     
     return {
@@ -2032,59 +2030,306 @@ async def get_reports_summary(user_id: str, period: str = "current"):
 
 
 # ============================================
-# Invoice Action Endpoints (Approve / Flag)
+# Invoice CRUD & Action Endpoints with RBAC
 # ============================================
 
 class InvoiceActionRequest(BaseModel):
-    invoice_id: int
-    action: str  # "approve" or "flag"
-    new_status: Optional[str] = None  # For flag: "Në Pritje" or "Aprovuar"
+    user_id: str
+    invoice_id: str
+    action: str  # "approve", "flag", "update"
+    new_status: Optional[str] = None
     comment: Optional[str] = None
-    updated_data: Optional[dict] = None  # For editing invoice fields
+    updated_data: Optional[dict] = None
+
+class CreateInvoiceRequest(BaseModel):
+    user_id: str
+    date: str
+    furnitori: str
+    pershkrimi: str
+    amount: float
+    tvsh: float
 
 class FlagNotificationRequest(BaseModel):
+    user_id: str
     business_user_id: str
-    invoice_id: int
+    invoice_id: str
     message: str
+
+
+@api_router.get("/invoices")
+async def get_invoices(user_id: str):
+    """Get all invoices for user's business. Both roles can view."""
+    await ensure_demo_data()
+    user = await get_user_with_role(user_id)
+    
+    # Get business ID
+    business_id = user.get("business_id") or "demo-business-001"
+    if user.get("role") == UserRole.ACCOUNTANT:
+        linked = user.get("linked_business_ids", [])
+        business_id = linked[0] if linked else "demo-business-001"
+    
+    invoices = await get_invoices_from_db(business_id)
+    
+    # Format amounts for display
+    for inv in invoices:
+        inv["amount_display"] = f"{inv.get('amount', 0):.2f}€"
+        inv["tvsh_display"] = f"{inv.get('tvsh', 0):.2f}€"
+    
+    return {
+        "invoices": invoices,
+        "count": len(invoices),
+        "user_role": user.get("role"),
+    }
+
+
+@api_router.post("/invoices")
+async def create_invoice(request: CreateInvoiceRequest):
+    """Create a new invoice. Only Business role can create."""
+    await ensure_demo_data()
+    user = await get_user_with_role(request.user_id)
+    
+    # Only business users can create invoices
+    if user.get("role") == UserRole.ACCOUNTANT:
+        raise HTTPException(status_code=403, detail="Kontabilisti nuk mund të krijoj fatura. Vetëm biznesi.")
+    
+    business_id = user.get("business_id") or "demo-business-001"
+    now = datetime.now(timezone.utc)
+    
+    # Create invoice
+    invoice = {
+        "id": str(uuid.uuid4()),
+        "business_id": business_id,
+        "date": request.date,
+        "furnitori": request.furnitori,
+        "pershkrimi": request.pershkrimi,
+        "amount": request.amount,
+        "tvsh": request.tvsh,
+        "status": InvoiceStatus.NE_PRITJE,
+        "issue_hint": "Pret aprovimin",
+        "problem_comment": None,
+        "flagged_by": None,
+        "approved_by": None,
+        "approved_at": None,
+        "created_by": request.user_id,
+        "created_at": now.isoformat(),
+        "updated_at": now.isoformat(),
+    }
+    
+    await db.invoices.insert_one(invoice)
+    
+    # Create audit log
+    await create_audit_log(
+        invoice_id=invoice["id"],
+        user_id=request.user_id,
+        user_role=UserRole.BUSINESS,
+        action="create",
+        fields_changed={"new_invoice": invoice}
+    )
+    
+    logger.info(f"📄 Invoice created: {invoice['id']} by {request.user_id}")
+    
+    return {
+        "status": "success",
+        "invoice": invoice,
+        "message": "Fatura u krijua me sukses"
+    }
 
 
 @api_router.post("/invoices/action")
 async def invoice_action(request: InvoiceActionRequest):
-    """Handle invoice approve or flag action"""
+    """
+    Handle invoice actions with role-based permissions.
     
-    invoice_id = request.invoice_id
+    Actions:
+    - approve: Only accountant can approve
+    - flag: Accountant flags with "Me Probleme" status + comment
+    - update: Business (before approval), Accountant (anytime)
+    """
+    await ensure_demo_data()
+    user = await get_user_with_role(request.user_id)
+    role = user.get("role", UserRole.BUSINESS)
+    
+    # Find invoice
+    invoice = await db.invoices.find_one({"id": request.invoice_id}, {"_id": 0})
+    if not invoice:
+        raise HTTPException(status_code=404, detail=f"Fatura {request.invoice_id} nuk u gjet")
+    
+    now = datetime.now(timezone.utc)
     action = request.action
+    old_status = invoice.get("status")
+    fields_changed = {}
     
     if action == "approve":
-        # Simple approve - change status to "Aprovuar"
-        logger.info(f"✅ Invoice {invoice_id} approved")
+        # Only accountant can approve
+        can_approve, reason = await can_approve_invoice(user)
+        if not can_approve:
+            raise HTTPException(status_code=403, detail=reason)
+        
+        fields_changed = {"status": {"old": old_status, "new": InvoiceStatus.APROVUAR}}
+        
+        await db.invoices.update_one(
+            {"id": request.invoice_id},
+            {"$set": {
+                "status": InvoiceStatus.APROVUAR,
+                "approved_by": request.user_id,
+                "approved_at": now.isoformat(),
+                "issue_hint": "",
+                "problem_comment": None,
+                "updated_at": now.isoformat(),
+            }}
+        )
+        
+        # Create audit log
+        await create_audit_log(
+            invoice_id=request.invoice_id,
+            user_id=request.user_id,
+            user_role=role,
+            action="approve",
+            fields_changed=fields_changed
+        )
+        
+        logger.info(f"✅ Invoice {request.invoice_id} approved by {request.user_id}")
+        
         return {
             "status": "success",
             "action": "approve",
-            "invoice_id": invoice_id,
-            "new_status": "Aprovuar",
-            "message": f"Fatura #{invoice_id} u aprovua me sukses"
+            "invoice_id": request.invoice_id,
+            "new_status": InvoiceStatus.APROVUAR,
+            "message": f"Fatura #{request.invoice_id} u aprovua me sukses"
         }
     
     elif action == "flag":
-        new_status = request.new_status or "Në Pritje"
-        comment = request.comment
-        updated_data = request.updated_data or {}
+        # Only accountant can flag as "Me Probleme"
+        if role != UserRole.ACCOUNTANT:
+            raise HTTPException(status_code=403, detail="Vetëm kontabilisti mund të flagoj faturat me probleme")
         
-        logger.info(f"🚩 Invoice {invoice_id} flagged with status {new_status}")
+        # Require comment for flagging
+        if not request.comment:
+            raise HTTPException(status_code=400, detail="Duhet të shtoni arsyen/komentin kur flagoni faturën")
+        
+        new_status = InvoiceStatus.ME_PROBLEME
+        fields_changed = {
+            "status": {"old": old_status, "new": new_status},
+            "problem_comment": {"old": invoice.get("problem_comment"), "new": request.comment}
+        }
+        
+        await db.invoices.update_one(
+            {"id": request.invoice_id},
+            {"$set": {
+                "status": new_status,
+                "issue_hint": "Kërkon korrigjim",
+                "problem_comment": request.comment,
+                "flagged_by": request.user_id,
+                "updated_at": now.isoformat(),
+            }}
+        )
+        
+        # Create audit log
+        await create_audit_log(
+            invoice_id=request.invoice_id,
+            user_id=request.user_id,
+            user_role=role,
+            action="flag",
+            fields_changed=fields_changed,
+            comment=request.comment
+        )
+        
+        # Notify business user
+        business = await db.businesses.find_one({"id": invoice.get("business_id")}, {"_id": 0})
+        if business:
+            notification = {
+                "id": str(uuid.uuid4()),
+                "to_user_id": business.get("owner_user_id"),
+                "business_id": business["id"],
+                "business_name": "Kontabilisti juaj",
+                "type": NotificationType.INVOICE_FLAG,
+                "title": "Faturë me probleme",
+                "message": f"Fatura #{request.invoice_id} u flagua: {request.comment}",
+                "export_job_id": "",
+                "invoice_id": request.invoice_id,
+                "is_read": False,
+                "created_at": now.isoformat(),
+            }
+            await db.notifications.insert_one(notification)
+        
+        logger.info(f"🚩 Invoice {request.invoice_id} flagged by {request.user_id}: {request.comment}")
         
         return {
             "status": "success",
             "action": "flag",
-            "invoice_id": invoice_id,
+            "invoice_id": request.invoice_id,
             "new_status": new_status,
-            "comment": comment,
-            "updated_data": updated_data,
-            "message": f"Fatura #{invoice_id} u përditësua"
+            "comment": request.comment,
+            "message": f"Fatura #{request.invoice_id} u flagua me probleme"
+        }
+    
+    elif action == "update":
+        # Check if user can edit
+        can_edit, reason = await can_edit_invoice(user, invoice)
+        if not can_edit:
+            raise HTTPException(status_code=403, detail=reason)
+        
+        updated_data = request.updated_data or {}
+        
+        # Business users cannot edit amount/tvsh after approval
+        if role == UserRole.BUSINESS and old_status == InvoiceStatus.APROVUAR:
+            if "amount" in updated_data or "tvsh" in updated_data:
+                raise HTTPException(
+                    status_code=403, 
+                    detail="Nuk mund të ndryshoni shumën/TVSH pas aprovimit. Kontaktoni kontabilistin."
+                )
+        
+        # Build update dict and track changes
+        update_dict = {"updated_at": now.isoformat()}
+        allowed_fields = ["date", "furnitori", "pershkrimi", "amount", "tvsh"]
+        
+        for field in allowed_fields:
+            if field in updated_data:
+                old_val = invoice.get(field)
+                new_val = updated_data[field]
+                if old_val != new_val:
+                    fields_changed[field] = {"old": old_val, "new": new_val}
+                    update_dict[field] = new_val
+        
+        # If accountant is updating a flagged invoice, optionally resolve it
+        if role == UserRole.ACCOUNTANT and request.new_status:
+            fields_changed["status"] = {"old": old_status, "new": request.new_status}
+            update_dict["status"] = request.new_status
+            if request.new_status == InvoiceStatus.APROVUAR:
+                update_dict["approved_by"] = request.user_id
+                update_dict["approved_at"] = now.isoformat()
+                update_dict["issue_hint"] = ""
+                update_dict["problem_comment"] = None
+        
+        if update_dict:
+            await db.invoices.update_one({"id": request.invoice_id}, {"$set": update_dict})
+        
+        # Create audit log
+        await create_audit_log(
+            invoice_id=request.invoice_id,
+            user_id=request.user_id,
+            user_role=role,
+            action="update",
+            fields_changed=fields_changed,
+            comment=request.comment
+        )
+        
+        logger.info(f"📝 Invoice {request.invoice_id} updated by {request.user_id}")
+        
+        # Get updated invoice
+        updated_invoice = await db.invoices.find_one({"id": request.invoice_id}, {"_id": 0})
+        
+        return {
+            "status": "success",
+            "action": "update",
+            "invoice_id": request.invoice_id,
+            "invoice": updated_invoice,
+            "fields_changed": fields_changed,
+            "message": f"Fatura #{request.invoice_id} u përditësua"
         }
     
     else:
-        raise HTTPException(status_code=400, detail=f"Unknown action: {action}")
+        raise HTTPException(status_code=400, detail=f"Veprim i panjohur: {action}")
 
 
 @api_router.post("/invoices/flag-notify")
