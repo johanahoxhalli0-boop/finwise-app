@@ -503,6 +503,13 @@ const DashboardPage = () => {
                 Çmimet
               </Link>
               <NotificationBell />
+              {/* Demo Switcher */}
+              <DemoSwitcher 
+                userId={CURRENT_USER_ID}
+                currentRole={userRole}
+                currentPlan={currentUser?.plan}
+                onSwitch={handleDemoSwitch}
+              />
               {/* Role Badge */}
               <Badge 
                 variant="outline" 
