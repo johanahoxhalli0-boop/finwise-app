@@ -197,7 +197,8 @@ const DashboardPage = () => {
     fetchUserInfo();
     fetchInvoices();
     fetchExcelPreview();
-  }, [fetchUserInfo, fetchInvoices, fetchExcelPreview]);
+    fetchSubscription();
+  }, [fetchUserInfo, fetchInvoices, fetchExcelPreview, fetchSubscription]);
 
   // Re-fetch when filter changes
   useEffect(() => {
