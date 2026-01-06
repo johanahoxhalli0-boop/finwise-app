@@ -549,6 +549,46 @@ async def activate_subscription(request: ActivatePlanRequest):
     )
 
 
+@api_router.get("/subscription/me")
+async def get_my_subscription(user_id: str):
+    """Get current subscription status for a user - simplified endpoint for trial gating"""
+    
+    subscription = await db.subscriptions.find_one({"user_id": user_id}, {"_id": 0})
+    
+    if not subscription:
+        return {
+            "user_id": user_id,
+            "plan": "free",
+            "status": "expired",
+            "is_trial_active": False,
+            "trial_ends_at": None,
+            "days_left": 0,
+            "has_full_access": False,
+            "is_trial_used": False,
+        }
+    
+    trial_status = calculate_trial_status(subscription)
+    
+    # If trial expired, update status in DB
+    current_status = subscription.get("status")
+    if current_status in [SubscriptionStatus.TRIAL, "trial"] and trial_status["status"] == SubscriptionStatus.EXPIRED:
+        await db.subscriptions.update_one(
+            {"user_id": user_id},
+            {"$set": {"status": SubscriptionStatus.EXPIRED, "updated_at": datetime.now(timezone.utc).isoformat()}}
+        )
+    
+    return {
+        "user_id": user_id,
+        "plan": subscription.get("plan_id", "free"),
+        "status": trial_status["status"],
+        "is_trial_active": trial_status["is_trial_active"],
+        "trial_ends_at": subscription.get("trial_end_date"),
+        "days_left": trial_status["days_remaining"],
+        "has_full_access": trial_status["has_full_access"],
+        "is_trial_used": subscription.get("is_trial_used", False),
+    }
+
+
 @api_router.delete("/subscription/{user_id}")
 async def cancel_subscription(user_id: str):
     """Cancel/reset subscription (for testing purposes)"""
