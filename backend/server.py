@@ -96,6 +96,12 @@ class UserRole(str, Enum):
     BUSINESS = "business"
     ACCOUNTANT = "accountant"
 
+# Subscription Plan enum - separate from role for feature gating
+class SubscriptionPlan(str, Enum):
+    BUSINESS = "BUSINESS"         # 25€/month - basic business features
+    ACCOUNTANT = "ACCOUNTANT"     # 49€/month - accountant features
+    ENTERPRISE = "ENTERPRISE"     # 99€/month - all features including API access
+
 class InvoiceStatus(str, Enum):
     APROVUAR = "Aprovuar"
     NE_PRITJE = "Në Pritje"
