@@ -604,8 +604,10 @@ const DashboardPage = () => {
         onClose={() => setShowSendExcelModal(false)}
         onConfirm={handleConfirmSendExcel}
         loading={sendLoading}
-        invoices={demoInvoices}
+        invoices={invoices}
+        onInvoicesChange={setInvoices}
         businessName="Demo Biznes SH.P.K"
+        businessUserId={DEMO_USER_ID}
       />
       
       {/* API Access Info Modal */}
