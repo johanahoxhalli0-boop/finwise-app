@@ -3636,10 +3636,10 @@ def main():
     print(f"{'='*60}")
     
     if all_passed:
-        print("🎉 ALL ADD BUSINESS INVITE SYSTEM TESTS PASSED!")
+        print("🎉 ALL UNIFIED AUDIT LOG SYSTEM TESTS PASSED!")
         return True
     else:
-        print("❌ SOME ADD BUSINESS INVITE SYSTEM TESTS FAILED!")
+        print("❌ SOME UNIFIED AUDIT LOG SYSTEM TESTS FAILED!")
         return False
 
 if __name__ == "__main__":
