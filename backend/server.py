@@ -5660,10 +5660,13 @@ async def request_nipt_verification(business_id: str, user_id: str):
     ).to_list(100)
     
     # Create notification for each admin
+    # P0 SECURITY: Use GLOBAL_ADMIN scope
     for admin in admin_users:
         notification = {
             "id": str(uuid.uuid4()),
-            "to_user_id": admin["id"],
+            "scope": NotificationScope.GLOBAL_ADMIN,
+            "recipient_user_id": admin["id"],
+            "to_user_id": admin["id"],  # Legacy compatibility
             "business_id": business_id,
             "business_name": business_name,
             "type": NotificationType.VERIFICATION_REQUEST,
