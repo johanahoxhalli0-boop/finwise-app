@@ -4429,11 +4429,14 @@ async def invoice_action(request: InvoiceActionRequest):
         )
         
         # Notify business user
+        # P0 SECURITY: Use BUSINESS scope - only this business should see this
         business = await db.businesses.find_one({"id": invoice.get("business_id")}, {"_id": 0})
         if business:
             notification = {
                 "id": str(uuid.uuid4()),
-                "to_user_id": business.get("owner_user_id"),
+                "scope": NotificationScope.BUSINESS,
+                "recipient_user_id": business.get("owner_user_id"),
+                "to_user_id": business.get("owner_user_id"),  # Legacy compatibility
                 "business_id": business["id"],
                 "business_name": "Kontabilisti juaj",
                 "type": NotificationType.INVOICE_FLAG,
