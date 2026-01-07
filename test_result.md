@@ -201,3 +201,70 @@ NIPT Verification System for Accountant Free Plan Eligibility
 - ✅ All components properly integrated with backend
 - ✅ User experience flows working correctly
 - **System Status:** COMPLETE - Both backend and frontend NIPT verification system ready for production
+
+### Backend Testing Completed - Admin Notification System for NIPT Verification
+
+**Testing Date:** 2026-01-07  
+**Testing Agent:** Testing Subagent  
+**Test Scope:** Admin Notification System for NIPT Verification Requests
+
+#### Test Summary: ✅ ALL TESTS PASSED (6/6)
+
+**Critical Backend Endpoints Tested:**
+
+1. **✅ POST /api/businesses/{id}/request-verification**
+   - **Status:** WORKING
+   - **Result:** Successfully creates notifications for all admin users
+   - **Details:** Status: pending_verification, Admins notified: 1, Returns admins_notified count
+
+2. **✅ GET /api/notifications?user_id=admin-user-001**
+   - **Status:** WORKING  
+   - **Result:** Returns VERIFICATION_REQUEST notifications with proper structure
+   - **Details:** NIPT masked correctly (****321Z), metadata contains businessId, country, type
+
+3. **✅ GET /api/admin/pending-verifications?user_id=admin-user-001**
+   - **Status:** WORKING
+   - **Result:** Admin can access pending verification requests
+   - **Details:** Count: 2, Test business found in pending list
+
+4. **✅ Admin-Only Access Control**
+   - **Status:** WORKING
+   - **Result:** Non-admin users correctly blocked with 403
+   - **Details:** "Vetëm administratorët mund të shohin kërkesar për verifikim"
+
+5. **✅ NIPT Masking in Notifications**
+   - **Status:** WORKING
+   - **Result:** NIPT properly masked showing only last 4 characters
+   - **Details:** Shows ****321Z instead of full M87654321Z
+
+6. **✅ Notification Metadata Structure**
+   - **Status:** WORKING
+   - **Result:** Metadata contains businessId for navigation
+   - **Details:** businessId, country=AL, type=NIPT all present
+
+#### Key Findings:
+
+**✅ Admin Notification Creation:** Request verification successfully creates notifications for all admin users  
+**✅ NIPT Masking:** NIPT values properly masked in notification messages (show only last 4 chars)  
+**✅ Admin Access Control:** Only admin users can access pending verification endpoints  
+**✅ Metadata Structure:** Notifications include proper metadata for frontend navigation  
+**✅ Security:** Non-admin users correctly blocked from admin endpoints with 403  
+**✅ Notification Type:** VERIFICATION_REQUEST notifications properly categorized  
+
+#### Test Data Validation:
+
+- **Admin User:** admin-user-001 (is_admin=true) - ✅ Working
+- **Test Business:** test-biz-0dc5a528 (NIPT: M87654321Z) - ✅ Working
+- **NIPT Masking:** ****321Z (last 4 chars) - ✅ Working
+- **Non-Admin User:** demo-user-123 - ✅ Correctly blocked
+
+#### Status History:
+- **working:** true
+- **agent:** testing
+- **comment:** All 6 admin notification system endpoints tested successfully. Request verification creates admin notifications with proper NIPT masking, metadata contains businessId for navigation, admin endpoints return pending requests, and non-admin users are correctly blocked. System ready for production use.
+
+#### Next Steps for Main Agent:
+- ✅ Admin notification system fully functional
+- ✅ All security measures (admin-only access) working
+- ✅ NIPT masking and metadata structure correct
+- **Recommendation:** Admin notification system is ready - main agent can summarize and finish the implementation
