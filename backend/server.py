@@ -738,6 +738,127 @@ class NotificationResponse(BaseModel):
     read_at: Optional[str] = None
 
 
+# ============================================
+# Firm & WorkItem Models (NEW - Kontabilist PRO)
+# ============================================
+
+class Firm(BaseModel):
+    """Accounting office/firm entity"""
+    model_config = ConfigDict(extra="ignore")
+    
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+    plan: str = "ACCOUNTANT_PRO"
+    owner_user_id: str
+    description: Optional[str] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class FirmMember(BaseModel):
+    """Membership linking users to firms with roles"""
+    model_config = ConfigDict(extra="ignore")
+    
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    firm_id: str
+    user_id: str
+    role_in_firm: FirmRoleType = FirmRoleType.STAFF
+    status: FirmMemberStatus = FirmMemberStatus.ACTIVE
+    invited_by: Optional[str] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class WorkItemFile(BaseModel):
+    """File attached to a work item"""
+    kind: str  # EXCEL, PDF, OTHER
+    file_id: str
+    filename: str
+    uploaded_at: Optional[str] = None
+
+
+class WorkItemSummary(BaseModel):
+    """Summary data for a work item"""
+    total: Optional[float] = None
+    tvsh: Optional[float] = None
+    invoices_count: Optional[int] = None
+
+
+class WorkItem(BaseModel):
+    """Work item submitted by staff for PRO review"""
+    model_config = ConfigDict(extra="ignore")
+    
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    firm_id: str  # Required - links to Firm
+    business_id: Optional[str] = None  # Optional - specific business
+    business_name: Optional[str] = None
+    period: str  # Required - e.g., "2026-01"
+    type: WorkItemType = WorkItemType.MONTHLY_EXPORT
+    created_by_user_id: str  # Required - staff who created it
+    created_by_name: Optional[str] = None
+    status: WorkItemStatus = WorkItemStatus.DRAFT
+    files: List[dict] = Field(default_factory=list)  # [{kind, file_id, filename}]
+    summary: Optional[dict] = None  # {total, tvsh, invoices_count}
+    description: Optional[str] = None
+    rejection_comment: Optional[str] = None
+    reviewed_by_user_id: Optional[str] = None
+    reviewed_at: Optional[str] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+# Request/Response models for Firm API
+class CreateFirmRequest(BaseModel):
+    name: str
+    description: Optional[str] = None
+
+
+class AddFirmMemberRequest(BaseModel):
+    user_id: str
+    role_in_firm: FirmRoleType = FirmRoleType.STAFF
+
+
+class CreateWorkItemRequest(BaseModel):
+    business_id: Optional[str] = None
+    business_name: Optional[str] = None
+    period: str
+    type: WorkItemType = WorkItemType.MONTHLY_EXPORT
+    description: Optional[str] = None
+    files: Optional[List[dict]] = None
+    summary: Optional[dict] = None
+
+
+class SubmitWorkItemRequest(BaseModel):
+    """Request to submit a work item for review"""
+    pass  # Just needs the work item ID from path
+
+
+class ReviewWorkItemRequest(BaseModel):
+    """Request to approve or reject a work item"""
+    approved: bool
+    comment: Optional[str] = None
+
+
+class WorkItemResponse(BaseModel):
+    id: str
+    firm_id: str
+    business_id: Optional[str] = None
+    business_name: Optional[str] = None
+    period: str
+    type: str
+    created_by_user_id: str
+    created_by_name: Optional[str] = None
+    status: str
+    files: List[dict] = []
+    summary: Optional[dict] = None
+    description: Optional[str] = None
+    rejection_comment: Optional[str] = None
+    reviewed_by_user_id: Optional[str] = None
+    reviewed_at: Optional[str] = None
+    created_at: str
+    updated_at: str
+
+
 # Define Models
 class StatusCheck(BaseModel):
     model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
