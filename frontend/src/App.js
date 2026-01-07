@@ -451,13 +451,35 @@ const PricingPageContent = () => {
   };
 
   const handleStartTrial = async (planId) => {
-    const result = await startTrial(planId);
-    if (result.success) {
-      const planName = pricingPlans.find(p => p.id === planId)?.name || planId;
-      setTrialStartedModal({ 
-        isOpen: true, 
-        planName, 
-        daysRemaining: result.data.days_remaining 
+    try {
+      const result = await startTrial(planId);
+      if (result.success) {
+        const planName = pricingPlans.find(p => p.id === planId)?.name || planId;
+        
+        // Show success toast
+        toast({
+          title: "✅ Prova falas filloi!",
+          description: `Keni ${result.data.days_remaining} ditë provë falas për planin ${planName}.`,
+        });
+        
+        // Navigate to dashboard after a short delay for toast to show
+        setTimeout(() => {
+          navigate('/dashboard');
+        }, 500);
+      } else {
+        // Show error toast
+        toast({
+          title: "Gabim",
+          description: result.error || "Nuk mund të fillonte trial-i. Provo përsëri.",
+          variant: "destructive",
+        });
+      }
+    } catch (err) {
+      console.error('Start trial error:', err);
+      toast({
+        title: "Gabim",
+        description: "Ndodhi një gabim. Provo përsëri.",
+        variant: "destructive",
       });
     }
   };
