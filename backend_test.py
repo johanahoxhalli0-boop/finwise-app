@@ -512,12 +512,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main() verify first 5 rows
-    try:
-        response = requests.get(
-            f"{BACKEND_URL}/excel/download",
-            params={"user_id": accountant_user},
-            timeout=30
+    main()
         )
         
         if response.status_code == 200:
