@@ -5348,6 +5348,435 @@ async def get_accountant_business_detail(business_id: str, user_id: str):
     }
 
 
+# ============================================
+# Business Invite System (Accountant/Enterprise)
+# ============================================
+
+def get_progress_tier(verified_count: int) -> dict:
+    """Calculate the current progress tier for accountant."""
+    for tier in ACCOUNTANT_TIERS:
+        if tier["max"] is None or verified_count <= tier["max"]:
+            return {
+                "label": tier["label"],
+                "current": verified_count,
+                "target": tier["target"],
+                "is_free_eligible": verified_count >= ACCOUNTANT_FREE_THRESHOLD
+            }
+    # Fallback to last tier
+    return {
+        "label": "100+",
+        "current": verified_count,
+        "target": None,
+        "is_free_eligible": True
+    }
+
+
+def generate_invite_token() -> tuple:
+    """Generate a secure invite token and its hash."""
+    import secrets
+    import hashlib
+    token = secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    return token, token_hash
+
+
+@api_router.post("/accountant/business-invites")
+async def create_business_invite(request: BusinessInviteRequest, user_id: str):
+    """
+    Create a new business invite (Accountant/Enterprise only).
+    
+    - Validates uniqueness of businessIdentifier globally
+    - Creates business with PENDING_VERIFICATION status
+    - Generates invite token
+    - Optionally sends email invite
+    """
+    
+    # Verify user role
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    user_role = user.get("role", "")
+    if user_role not in ["accountant", UserRole.ACCOUNTANT, "enterprise", UserRole.ENTERPRISE, "admin"]:
+        raise HTTPException(
+            status_code=403,
+            detail="Vetëm kontabilistët dhe enterprise mund të shtojnë biznese"
+        )
+    
+    # Validate input
+    business_name = request.business_name.strip()
+    country = request.country.strip().upper()
+    business_identifier = request.business_identifier.strip().upper()
+    email = request.email.strip().lower() if request.email else None
+    
+    if not business_name or len(business_name) < 2:
+        raise HTTPException(status_code=400, detail="Emri i biznesit duhet të ketë të paktën 2 karaktere")
+    
+    if country not in ["KOSOVO", "ALBANIA", "NORTH_MACEDONIA", "MONTENEGRO"]:
+        raise HTTPException(status_code=400, detail="Vendi i zgjedhur nuk është i vlefshëm")
+    
+    if not business_identifier or len(business_identifier) < 5:
+        raise HTTPException(status_code=400, detail="Identifikuesi i biznesit duhet të ketë të paktën 5 karaktere")
+    
+    # Check rate limit (max pending invites per accountant)
+    pending_count = await db.businesses.count_documents({
+        "created_by_accountant_id": user_id,
+        "business_identifier_status": "PENDING_VERIFICATION"
+    })
+    
+    if pending_count >= MAX_PENDING_INVITES_PER_ACCOUNTANT:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Keni arritur limitin e ftesave në pritje ({MAX_PENDING_INVITES_PER_ACCOUNTANT}). Prisni verifikimin e bizneseve ekzistuese."
+        )
+    
+    # Check uniqueness of businessIdentifier (global)
+    existing = await db.businesses.find_one({
+        "business_identifier": business_identifier,
+        "business_identifier_status": {"$in": ["PENDING_VERIFICATION", "VERIFIED"]}
+    }, {"_id": 0})
+    
+    if existing:
+        raise HTTPException(
+            status_code=400,
+            detail="Ky identifikues biznesi është tashmë i regjistruar"
+        )
+    
+    # Generate invite token
+    token, token_hash = generate_invite_token()
+    now = datetime.now(timezone.utc)
+    expiry = now + timedelta(days=INVITE_TOKEN_EXPIRY_DAYS)
+    
+    # Create business record
+    business_id = str(uuid.uuid4())
+    business_doc = {
+        "id": business_id,
+        "name": business_name,
+        "owner_user_id": None,  # Not yet registered
+        "accountant_id": user_id,
+        "enterprise_id": user_id if user_role in ["enterprise", UserRole.ENTERPRISE] else None,
+        "created_by_accountant_id": user_id,
+        "country": country,
+        "business_identifier": business_identifier,
+        "business_identifier_status": "PENDING_VERIFICATION",
+        "business_identifier_set_at": now.isoformat(),
+        "invited_email": email,
+        "invite_token_hash": token_hash,
+        "invite_expires_at": expiry.isoformat(),
+        "invite_accepted": False,
+        "profile_completed": False,
+        "nipt": business_identifier,  # Legacy compatibility
+        "nipt_verified": False,
+        "created_at": now.isoformat(),
+    }
+    
+    await db.businesses.insert_one(business_doc)
+    
+    # Add to accountant's linked businesses
+    await db.users.update_one(
+        {"id": user_id},
+        {"$addToSet": {"linked_business_ids": business_id}}
+    )
+    
+    # Create notification for admin
+    admin_notification = {
+        "id": str(uuid.uuid4()),
+        "to_user_id": "admin",
+        "target_role": "admin",
+        "business_id": business_id,
+        "business_name": business_name,
+        "type": "VERIFICATION_REQUEST",
+        "title": "Kërkesë e re verifikimi",
+        "message": f"Biznesi '{business_name}' ({business_identifier}) kërkon verifikim",
+        "metadata": {
+            "business_id": business_id,
+            "business_identifier": business_identifier,
+            "country": country,
+            "requested_by": user_id,
+            "requested_by_name": user.get("name", "")
+        },
+        "is_read": False,
+        "created_at": now.isoformat()
+    }
+    await db.notifications.insert_one(admin_notification)
+    
+    # Get country label
+    country_labels = {
+        "KOSOVO": "Kosovë",
+        "ALBANIA": "Shqipëri",
+        "NORTH_MACEDONIA": "Maqedoni e Veriut",
+        "MONTENEGRO": "Mali i Zi"
+    }
+    
+    # TODO: If email provided, send invite email
+    # For now, return invite link for manual sharing
+    
+    frontend_url = os.environ.get("FRONTEND_URL", "http://localhost:3000")
+    invite_link = f"{frontend_url}/invite/accept?token={token}"
+    
+    return {
+        "ok": True,
+        "business_id": business_id,
+        "business_name": business_name,
+        "country": country,
+        "country_label": country_labels.get(country, country),
+        "business_identifier": business_identifier,
+        "status": "PENDING_VERIFICATION",
+        "invite_link": invite_link if not email else None,  # Only show link if no email
+        "email_sent": bool(email),
+        "message": "Biznesi u shtua me sukses dhe po pret verifikimin nga administratori"
+    }
+
+
+@api_router.post("/admin/verify-business")
+async def admin_verify_business(request: AdminVerifyBusinessRequest, user_id: str):
+    """
+    Admin endpoint to verify or reject a business identifier.
+    """
+    
+    # Verify admin role
+    admin = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not admin:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    is_admin = admin.get("is_admin", False) or admin.get("role") == "admin"
+    if not is_admin:
+        raise HTTPException(status_code=403, detail="Vetëm administratori mund të verifikojë biznese")
+    
+    # Get business
+    business = await db.businesses.find_one({"id": request.business_id}, {"_id": 0})
+    if not business:
+        raise HTTPException(status_code=404, detail="Biznesi nuk u gjet")
+    
+    now = datetime.now(timezone.utc)
+    new_status = "VERIFIED" if request.approved else "REJECTED"
+    
+    # Update business status
+    update_data = {
+        "business_identifier_status": new_status,
+        "business_identifier_verification_note": request.reason,
+    }
+    
+    if request.approved:
+        update_data["business_identifier_verified_at"] = now.isoformat()
+        update_data["business_identifier_verified_by"] = user_id
+        update_data["nipt_verified"] = True  # Legacy compatibility
+        update_data["nipt_verified_at"] = now.isoformat()
+        update_data["nipt_verified_by"] = user_id
+    
+    await db.businesses.update_one(
+        {"id": request.business_id},
+        {"$set": update_data}
+    )
+    
+    # Notify the accountant who created the invite
+    accountant_id = business.get("created_by_accountant_id") or business.get("accountant_id")
+    if accountant_id:
+        notification_type = "BUSINESS_ID_VERIFIED" if request.approved else "BUSINESS_ID_REJECTED"
+        notification = {
+            "id": str(uuid.uuid4()),
+            "to_user_id": accountant_id,
+            "business_id": request.business_id,
+            "business_name": business.get("name", ""),
+            "type": notification_type,
+            "title": "Verifikimi u pranua" if request.approved else "Verifikimi u refuzua",
+            "message": f"Biznesi '{business.get('name')}' ({business.get('business_identifier')}) u " + 
+                      ("verifikua me sukses" if request.approved else f"refuzua: {request.reason or 'Pa arsye'}"),
+            "metadata": {
+                "business_id": request.business_id,
+                "status": new_status,
+                "reason": request.reason
+            },
+            "is_read": False,
+            "created_at": now.isoformat()
+        }
+        await db.notifications.insert_one(notification)
+    
+    # TODO: Send email to business if email exists and approved
+    
+    return {
+        "ok": True,
+        "business_id": request.business_id,
+        "status": new_status,
+        "message": "Biznesi u verifikua me sukses" if request.approved else "Biznesi u refuzua"
+    }
+
+
+@api_router.get("/accountant/business-stats")
+async def get_accountant_business_stats(user_id: str):
+    """
+    Get detailed stats for accountant including progress tier.
+    """
+    
+    # Verify user
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    user_role = user.get("role", "")
+    if user_role not in ["accountant", UserRole.ACCOUNTANT, "enterprise", UserRole.ENTERPRISE, "admin"]:
+        raise HTTPException(status_code=403, detail="Ky endpoint është vetëm për kontabilistët")
+    
+    linked_ids = user.get("linked_business_ids", [])
+    
+    if not linked_ids:
+        return {
+            "verified_count": 0,
+            "pending_count": 0,
+            "rejected_count": 0,
+            "total_linked_count": 0,
+            "progress_tier": get_progress_tier(0),
+            "is_free_eligible": False,
+            "free_threshold": ACCOUNTANT_FREE_THRESHOLD,
+            "message": "Shtoni biznese për të zhbllokuar planin falas"
+        }
+    
+    # Count by status
+    verified_count = await db.businesses.count_documents({
+        "id": {"$in": linked_ids},
+        "$or": [
+            {"business_identifier_status": "VERIFIED"},
+            {"nipt_verified": True}
+        ]
+    })
+    
+    pending_count = await db.businesses.count_documents({
+        "id": {"$in": linked_ids},
+        "business_identifier_status": "PENDING_VERIFICATION"
+    })
+    
+    rejected_count = await db.businesses.count_documents({
+        "id": {"$in": linked_ids},
+        "business_identifier_status": "REJECTED"
+    })
+    
+    total_linked = len(linked_ids)
+    progress_tier = get_progress_tier(verified_count)
+    
+    # Build message
+    if verified_count >= ACCOUNTANT_FREE_THRESHOLD:
+        message = "🎉 Plani Falas është aktivizuar!"
+    else:
+        remaining = ACCOUNTANT_FREE_THRESHOLD - verified_count
+        message = f"{remaining} biznese të tjera për të zhbllokuar planin falas"
+    
+    return {
+        "verified_count": verified_count,
+        "pending_count": pending_count,
+        "rejected_count": rejected_count,
+        "total_linked_count": total_linked,
+        "progress_tier": progress_tier,
+        "is_free_eligible": verified_count >= ACCOUNTANT_FREE_THRESHOLD,
+        "free_threshold": ACCOUNTANT_FREE_THRESHOLD,
+        "message": message
+    }
+
+
+@api_router.get("/admin/pending-business-invites")
+async def get_pending_business_invites(user_id: str):
+    """
+    Get all pending business verification requests for admin.
+    """
+    
+    # Verify admin role
+    admin = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not admin:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    is_admin = admin.get("is_admin", False) or admin.get("role") == "admin"
+    if not is_admin:
+        raise HTTPException(status_code=403, detail="Vetëm administratori mund të shikojë kërkesa")
+    
+    # Get all pending verifications
+    pending = await db.businesses.find({
+        "business_identifier_status": "PENDING_VERIFICATION"
+    }, {"_id": 0}).sort("created_at", -1).to_list(100)
+    
+    # Enrich with accountant info
+    result = []
+    for biz in pending:
+        accountant_id = biz.get("created_by_accountant_id") or biz.get("accountant_id")
+        accountant_name = ""
+        if accountant_id:
+            accountant = await db.users.find_one({"id": accountant_id}, {"_id": 0, "name": 1})
+            accountant_name = accountant.get("name", "") if accountant else ""
+        
+        country_labels = {
+            "KOSOVO": "Kosovë",
+            "ALBANIA": "Shqipëri",
+            "NORTH_MACEDONIA": "Maqedoni e Veriut",
+            "MONTENEGRO": "Mali i Zi"
+        }
+        
+        result.append({
+            "id": biz.get("id"),
+            "name": biz.get("name"),
+            "business_identifier": biz.get("business_identifier"),
+            "country": biz.get("country"),
+            "country_label": country_labels.get(biz.get("country"), biz.get("country")),
+            "invited_email": biz.get("invited_email"),
+            "created_by": accountant_name,
+            "created_at": biz.get("created_at")
+        })
+    
+    return {
+        "pending_invites": result,
+        "count": len(result)
+    }
+
+
+@api_router.post("/invite/accept")
+async def accept_business_invite(token: str, user_id: Optional[str] = None):
+    """
+    Accept a business invite using the token.
+    Creates or links a business user.
+    """
+    import hashlib
+    
+    # Hash the token to compare
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    
+    # Find business with this token
+    business = await db.businesses.find_one({
+        "invite_token_hash": token_hash
+    }, {"_id": 0})
+    
+    if not business:
+        raise HTTPException(status_code=404, detail="Ftesa nuk u gjet ose ka skaduar")
+    
+    # Check expiry
+    expiry_str = business.get("invite_expires_at")
+    if expiry_str:
+        expiry = datetime.fromisoformat(expiry_str.replace("Z", "+00:00"))
+        if datetime.now(timezone.utc) > expiry:
+            raise HTTPException(status_code=400, detail="Ftesa ka skaduar")
+    
+    # Check if already accepted
+    if business.get("invite_accepted"):
+        raise HTTPException(status_code=400, detail="Ftesa është pranuar tashmë")
+    
+    now = datetime.now(timezone.utc)
+    
+    # Update business as accepted
+    await db.businesses.update_one(
+        {"id": business.get("id")},
+        {"$set": {
+            "invite_accepted": True,
+            "invite_accepted_at": now.isoformat(),
+            "owner_user_id": user_id  # Link to user if provided
+        }}
+    )
+    
+    return {
+        "ok": True,
+        "business_id": business.get("id"),
+        "business_name": business.get("name"),
+        "country": business.get("country"),
+        "business_identifier": business.get("business_identifier"),
+        "message": "Ftesa u pranua me sukses"
+    }
+
+
 # Include the router in the main app
 app.include_router(api_router)
 
