@@ -928,7 +928,7 @@ const DashboardPage = () => {
                   </FeatureButton>
                   <p className="text-xs text-muted-foreground px-1">
                     {isAccountant 
-                      ? `Shkarko Excel-in për ${currentBusinessInfo?.name || 'biznesin e zgjedhur'}. Nuk dërgohet te kontabilisti.`
+                      ? `Shkarko Excel-in për ${currentBusinessInfo?.name || 'biznesin e zgjedhur'}.`
                       : 'Shkarko Excel-in për përdorim personal/arkivim. Nuk dërgohet te kontabilisti.'
                     }
                   </p>
