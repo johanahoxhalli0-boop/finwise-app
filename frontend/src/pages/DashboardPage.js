@@ -1121,21 +1121,89 @@ const DashboardPage = () => {
             {/* Bizneset e mia Card - for Accountants */}
             {isAccountant && (
               <Card className="border-violet-200 bg-violet-50/30">
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-lg flex items-center gap-2">
-                    <Building2 className="w-5 h-5 text-violet-600" />
-                    Bizneset e mia
-                  </CardTitle>
-                  <CardDescription>
-                    {myBusinesses.length} biznese të lidhura
-                  </CardDescription>
+                <CardHeader className="pb-2">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <CardTitle className="text-lg flex items-center gap-2">
+                        <Building2 className="w-5 h-5 text-violet-600" />
+                        Bizneset e mia
+                      </CardTitle>
+                      <CardDescription className="mt-0.5">
+                        {myBusinesses.length} biznese të lidhura
+                      </CardDescription>
+                    </div>
+                    <Button
+                      size="sm"
+                      onClick={() => setShowAddBusinessModal(true)}
+                      className="bg-violet-600 hover:bg-violet-700"
+                      data-testid="btn-add-business"
+                    >
+                      <Plus className="w-4 h-4 mr-1" />
+                      Shto Biznes
+                    </Button>
+                  </div>
                 </CardHeader>
                 <CardContent className="space-y-3">
+                  {/* Progress Tier Counter */}
+                  {businessStats?.progressTier && (
+                    <div className={`p-2.5 rounded-lg border ${
+                      businessStats.progressTier.is_free_eligible 
+                        ? 'bg-emerald-50 border-emerald-200' 
+                        : 'bg-slate-50 border-slate-200'
+                    }`}>
+                      <div className="flex items-center justify-between mb-1">
+                        <span className={`text-xs font-medium ${
+                          businessStats.progressTier.is_free_eligible ? 'text-emerald-700' : 'text-slate-600'
+                        }`}>
+                          {businessStats.progressTier.label}
+                        </span>
+                        <span className={`text-sm font-bold ${
+                          businessStats.progressTier.is_free_eligible ? 'text-emerald-600' : 'text-violet-600'
+                        }`}>
+                          {businessStats.progressTier.target 
+                            ? `${businessStats.verifiedCount}/${businessStats.progressTier.target}`
+                            : `${businessStats.verifiedCount}+`
+                          }
+                        </span>
+                      </div>
+                      {/* Progress Bar */}
+                      {businessStats.progressTier.target && (
+                        <div className="w-full bg-white/70 rounded-full h-1.5 overflow-hidden">
+                          <div 
+                            className={`h-full rounded-full transition-all ${
+                              businessStats.progressTier.is_free_eligible ? 'bg-emerald-500' : 'bg-violet-500'
+                            }`}
+                            style={{ width: `${Math.min(100, (businessStats.verifiedCount / businessStats.progressTier.target) * 100)}%` }}
+                          />
+                        </div>
+                      )}
+                      <p className={`text-xs mt-1.5 ${
+                        businessStats.progressTier.is_free_eligible ? 'text-emerald-600' : 'text-slate-500'
+                      }`}>
+                        {businessStats.progressTier.is_free_eligible 
+                          ? '🎉 Plani Falas aktivizuar!'
+                          : `${businessStats.progressTier.target - businessStats.verifiedCount} biznese të tjera për nivelin tjetër`
+                        }
+                      </p>
+                      {/* Status badges */}
+                      <div className="flex items-center gap-2 mt-2">
+                        <Badge className="text-xs py-0 px-1.5 bg-emerald-100 text-emerald-700 border-0">
+                          ✓ {businessStats.verifiedCount} verifikuar
+                        </Badge>
+                        {businessStats.pendingCount > 0 && (
+                          <Badge className="text-xs py-0 px-1.5 bg-amber-100 text-amber-700 border-0">
+                            ⏳ {businessStats.pendingCount} në pritje
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                  
                   {/* Search Box */}
                   <div className="relative">
                     <Input
                       type="text"
-                      placeholder="Kërko sipas emrit ose NIPT..."
+                      placeholder="Kërko sipas emrit ose ID..."
                       value={businessSearch}
                       onChange={(e) => setBusinessSearch(e.target.value)}
                       className="pl-3 pr-8 h-9 text-sm border-violet-200 focus:border-violet-400"
@@ -1147,11 +1215,25 @@ const DashboardPage = () => {
                   </div>
                   
                   {/* Business List with Vertical Scroll */}
-                  <div className="max-h-[240px] overflow-y-auto space-y-1.5 pr-1" data-testid="my-businesses-list">
+                  <div className="max-h-[200px] overflow-y-auto space-y-1.5 pr-1" data-testid="my-businesses-list">
                     {myBusinesses.length === 0 && !myBusinessesLoading ? (
-                      <p className="text-sm text-muted-foreground text-center py-4">
-                        {businessSearch ? 'Asnjë biznes nuk u gjet' : 'Nuk keni biznese të lidhura'}
-                      </p>
+                      <div className="text-center py-6">
+                        <Building2 className="w-10 h-10 mx-auto text-slate-300 mb-2" />
+                        <p className="text-sm text-muted-foreground">
+                          {businessSearch ? 'Asnjë biznes nuk u gjet' : 'Shtoni biznesin e parë'}
+                        </p>
+                        {!businessSearch && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="mt-2"
+                            onClick={() => setShowAddBusinessModal(true)}
+                          >
+                            <Plus className="w-3 h-3 mr-1" />
+                            Shto Biznes të Ri
+                          </Button>
+                        )}
+                      </div>
                     ) : (
                       myBusinesses.map((biz) => (
                         <div
@@ -1169,11 +1251,22 @@ const DashboardPage = () => {
                               <p className={`font-medium text-sm truncate ${selectedBusinessId === biz.id ? 'text-violet-900' : 'text-slate-800'}`}>
                                 {biz.name}
                               </p>
-                              <div className="flex items-center gap-2 mt-0.5">
+                              <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                                 <code className="text-xs font-mono bg-slate-100 text-slate-600 px-1 py-0.5 rounded">
-                                  {biz.nipt}
+                                  {biz.business_identifier || biz.nipt}
                                 </code>
                                 <span className="text-xs text-slate-500">{biz.country_label}</span>
+                                {/* Status Badge */}
+                                {biz.status === 'PENDING_VERIFICATION' && (
+                                  <Badge className="text-xs py-0 px-1 bg-amber-100 text-amber-700 border-0">
+                                    ⏳ Pritje
+                                  </Badge>
+                                )}
+                                {biz.status === 'REJECTED' && (
+                                  <Badge className="text-xs py-0 px-1 bg-red-100 text-red-700 border-0">
+                                    ✗ Refuzuar
+                                  </Badge>
+                                )}
                               </div>
                             </div>
                             {selectedBusinessId === biz.id && (
@@ -1190,7 +1283,7 @@ const DashboardPage = () => {
                             </span>
                             {biz.nipt_verified && (
                               <Badge className="text-xs py-0 px-1.5 bg-emerald-100 text-emerald-700 border-0">
-                                ✓ NIPT
+                                ✓ Verifikuar
                               </Badge>
                             )}
                           </div>
