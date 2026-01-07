@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """
-Backend API Testing for FinWise Subscription Plans and Feature Gating
-Tests the new subscription plan system:
-1. User Plan Derivation - returns correct plan based on role
-2. API Access Status - Enterprise plan gating
-3. API Keys Endpoint - Enterprise only access
-4. API Key Regeneration - Enterprise only access
-5. Legacy Role-Based Permissions - existing functionality
+Backend API Testing for Role-Based Notification Filtering System
+Tests the strict role-based notification filtering implemented in the backend:
+1. Business User Strict Isolation
+2. Accountant Operational Notifications  
+3. Kontabilist PRO Management-Only
+4. Admin Scope
+5. Cross-Role Isolation
+6. Unread Count Consistency
 """
 
 import requests
@@ -17,10 +18,11 @@ from pathlib import Path
 # Backend URL from frontend .env
 BACKEND_URL = "https://multibiz-manager-2.preview.emergentagent.com/api"
 
-# Test credentials for subscription plan testing
-BIZNES_USER_ID = "demo-user-123"           # Should get BUSINESS plan
-ACCOUNTANT_USER_ID = "accountant-user-001" # Should get ACCOUNTANT plan  
-ENTERPRISE_USER_ID = "enterprise-user-001" # Should get ENTERPRISE plan
+# Test users for role-based notification filtering
+BUSINESS_USER_ID = "demo-user-123"           # role: business, business_id: demo-business-001
+ACCOUNTANT_USER_ID = "accountant-user-001"   # role: accountant, 10 linked businesses
+KONTABILIST_PRO_USER_ID = "kontabilist-pro-001"  # role: kontabilist_pro
+ADMIN_USER_ID = "admin-user-001"             # role: admin
 
 class TestResults:
     def __init__(self):
