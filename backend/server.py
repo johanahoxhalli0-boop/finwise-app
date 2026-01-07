@@ -340,19 +340,11 @@ class Invoice(BaseModel):
     created_by: str
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    # Audit trail fields (for quick access, detailed log in unified_audit_logs)
+    last_modified_at: Optional[datetime] = None
+    last_modified_by: Optional[str] = None
+    last_modified_role: Optional[str] = None
 
-# Audit Log Model
-class AuditLog(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-    
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    invoice_id: str
-    user_id: str
-    user_role: UserRole
-    action: str  # "create", "update", "approve", "flag", "resolve"
-    fields_changed: dict = {}  # {field: {old: x, new: y}}
-    comment: Optional[str] = None
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class ExportJob(BaseModel):
     model_config = ConfigDict(extra="ignore")
