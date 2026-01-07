@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import axios from 'axios';
-import { Building2, Calculator, Crown, Loader2, Users } from 'lucide-react';
+import { Building2, Calculator, Crown, Loader2, Users, UserCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -26,6 +26,7 @@ const DEMO_PLANS = [
     icon: Building2,
     color: 'bg-blue-100 text-blue-700 hover:bg-blue-200',
     description: '25€/muaj',
+    urlParam: 'business',
   },
   {
     id: 'accountant',
@@ -35,15 +36,27 @@ const DEMO_PLANS = [
     icon: Calculator,
     color: 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200',
     description: '49€/muaj',
+    urlParam: 'accountant',
+  },
+  {
+    id: 'staff',
+    name: 'Staff (Zyrë)',
+    role: 'accountant',
+    plan: 'ACCOUNTANT',
+    icon: UserCheck,
+    color: 'bg-amber-100 text-amber-700 hover:bg-amber-200',
+    description: 'Kontabilist në zyrë',
+    urlParam: 'staff',
   },
   {
     id: 'kontabilist_pro',
     name: 'Kontabilist PRO',
-    role: 'accountant', // Kontabilist PRO users have accountant role with extra features
+    role: 'kontabilist_pro',
     plan: 'KONTABILIST_PRO',
     icon: Crown,
     color: 'bg-violet-100 text-violet-700 hover:bg-violet-200',
     description: '99€/muaj + API',
+    urlParam: 'kontabilist_pro',
   },
 ];
 
