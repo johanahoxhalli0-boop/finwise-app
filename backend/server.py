@@ -2197,20 +2197,42 @@ async def ensure_demo_data():
     """Ensure demo business, users, and invoices exist in MongoDB"""
     now = datetime.now(timezone.utc)
     
-    # Check if demo business exists
-    demo_business = await db.businesses.find_one({"id": "demo-business-001"}, {"_id": 0})
-    if not demo_business:
-        demo_business = {
-            "id": "demo-business-001",
-            "name": "Demo Biznes SH.P.K",
-            "owner_user_id": "demo-user-123",
-            "accountant_id": "accountant-user-001",
-            "created_at": now.isoformat(),
-        }
-        await db.businesses.insert_one(demo_business)
-        logger.info("✅ Created demo business")
+    # Define 10 demo businesses for accountant
+    DEMO_BUSINESSES = [
+        {"id": "demo-business-001", "name": "Demo Biznes SH.P.K", "nipt": "K11111111C", "country": "KOSOVO", "owner_user_id": "demo-user-123"},
+        {"id": "demo-business-002", "name": "Alfa Trading SH.P.K", "nipt": "L22222222A", "country": "ALBANIA", "owner_user_id": "user-002"},
+        {"id": "demo-business-003", "name": "Beta Solutions SH.P.K", "nipt": "K33333333B", "country": "KOSOVO", "owner_user_id": "user-003"},
+        {"id": "demo-business-004", "name": "Gamma Tech L.L.C", "nipt": "M44444444D", "country": "NORTH_MACEDONIA", "owner_user_id": "user-004"},
+        {"id": "demo-business-005", "name": "Delta Import-Export", "nipt": "L55555555E", "country": "ALBANIA", "owner_user_id": "user-005"},
+        {"id": "demo-business-006", "name": "Epsilon Consulting", "nipt": "K66666666F", "country": "KOSOVO", "owner_user_id": "user-006"},
+        {"id": "demo-business-007", "name": "Zeta Construction SH.A", "nipt": "N77777777G", "country": "MONTENEGRO", "owner_user_id": "user-007"},
+        {"id": "demo-business-008", "name": "Eta Services D.O.O", "nipt": "M88888888H", "country": "NORTH_MACEDONIA", "owner_user_id": "user-008"},
+        {"id": "demo-business-009", "name": "Theta Manufacturing", "nipt": "L99999999I", "country": "ALBANIA", "owner_user_id": "user-009"},
+        {"id": "demo-business-010", "name": "Iota Digital Agency", "nipt": "K10101010J", "country": "KOSOVO", "owner_user_id": "user-010"},
+    ]
     
-    # Create demo business user
+    # Create all demo businesses
+    all_business_ids = []
+    for biz_data in DEMO_BUSINESSES:
+        existing = await db.businesses.find_one({"id": biz_data["id"]}, {"_id": 0})
+        if not existing:
+            business_doc = {
+                "id": biz_data["id"],
+                "name": biz_data["name"],
+                "nipt": biz_data["nipt"],
+                "nipt_verified": True,
+                "country": biz_data["country"],
+                "business_identifier": biz_data["nipt"],
+                "business_identifier_status": "VERIFIED",
+                "owner_user_id": biz_data["owner_user_id"],
+                "accountant_id": "accountant-user-001",
+                "created_at": now.isoformat(),
+            }
+            await db.businesses.insert_one(business_doc)
+            logger.info(f"✅ Created business: {biz_data['name']}")
+        all_business_ids.append(biz_data["id"])
+    
+    # Create demo business user (owner of first business)
     business_user = await db.users.find_one({"id": "demo-user-123"}, {"_id": 0})
     if not business_user:
         business_user = {
@@ -2225,7 +2247,7 @@ async def ensure_demo_data():
         await db.users.insert_one(business_user)
         logger.info("✅ Created demo business user")
     
-    # Create demo accountant user
+    # Create demo accountant user with all 10 businesses linked
     accountant_user = await db.users.find_one({"id": "accountant-user-001"}, {"_id": 0})
     if not accountant_user:
         accountant_user = {
@@ -2234,11 +2256,20 @@ async def ensure_demo_data():
             "name": "Demo Kontabilist",
             "role": UserRole.ACCOUNTANT,
             "business_id": None,
-            "linked_business_ids": ["demo-business-001"],
+            "linked_business_ids": all_business_ids,
             "created_at": now.isoformat(),
         }
         await db.users.insert_one(accountant_user)
-        logger.info("✅ Created demo accountant user")
+        logger.info("✅ Created demo accountant user with 10 businesses")
+    else:
+        # Update existing accountant to have all 10 businesses
+        current_linked = accountant_user.get("linked_business_ids", [])
+        if len(current_linked) < 10:
+            await db.users.update_one(
+                {"id": "accountant-user-001"},
+                {"$set": {"linked_business_ids": all_business_ids}}
+            )
+            logger.info("✅ Updated accountant with all 10 businesses")
     
     # Check if demo accountant subscription exists  
     accountant_sub = await db.subscriptions.find_one({"user_id": "accountant-user-001"}, {"_id": 0})
@@ -2255,6 +2286,34 @@ async def ensure_demo_data():
         }
         await db.subscriptions.insert_one(accountant_sub)
         logger.info("✅ Created demo accountant subscription")
+    
+    # Create demo invoices for multiple businesses
+    for biz_data in DEMO_BUSINESSES[:5]:  # Create invoices for first 5 businesses
+        invoice_count = await db.invoices.count_documents({"business_id": biz_data["id"]})
+        if invoice_count == 0:
+            # Create 2-5 invoices per business
+            import random
+            num_invoices = random.randint(2, 5)
+            suppliers = ["ABC Shpk", "XYZ Ltd", "Delta Shpk", "Omega Trade", "Beta Services", "Alpha Co", "Gamma Ltd"]
+            statuses = ["Aprovuar", "Në Pritje", "Me Probleme"]
+            
+            for i in range(num_invoices):
+                invoice = {
+                    "id": f"inv-{biz_data['id'][-3:]}-{i+1:03d}",
+                    "business_id": biz_data["id"],
+                    "date": f"2025-01-{(i+1):02d}",
+                    "furnitori": random.choice(suppliers),
+                    "pershkrimi": f"Faturë #{i+1} - {biz_data['name'][:20]}",
+                    "amount": round(random.uniform(100, 1000), 2),
+                    "tvsh": round(random.uniform(20, 200), 2),
+                    "status": random.choice(statuses),
+                    "issue_hint": "",
+                    "created_by": biz_data["owner_user_id"],
+                    "created_at": now.isoformat(),
+                    "updated_at": now.isoformat(),
+                }
+                await db.invoices.insert_one(invoice)
+            logger.info(f"✅ Created {num_invoices} invoices for {biz_data['name']}")
     
     # Create demo invoices in MongoDB
     invoice_count = await db.invoices.count_documents({"business_id": "demo-business-001"})
