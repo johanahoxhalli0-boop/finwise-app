@@ -1438,6 +1438,14 @@ const DashboardPage = () => {
               </Card>
             )}
 
+            {/* Work Handoff Panel - For STAFF and PRO users in firms */}
+            {(isAccountant || isKontabilistPro) && (
+              <WorkHandoffPanel
+                userId={CURRENT_USER_ID}
+                userRole={userRole}
+              />
+            )}
+
             {/* Advanced Features */}
             <Card>
               <CardHeader>
