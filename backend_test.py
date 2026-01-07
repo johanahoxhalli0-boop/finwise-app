@@ -2659,40 +2659,81 @@ def test_enterprise_cross_company_reports():
 
 
 def main():
-    """Run Business Identity in Excel Exports tests"""
-    print("🚀 Starting FinWise Backend Tests - Business Identity in Excel Exports")
+    """Run all backend tests - focusing on NEW FEATURES"""
+    print("🚀 Starting FinWise Backend API Tests - NEW FEATURES PRIORITY")
     print(f"Backend URL: {BACKEND_URL}")
     print(f"Business User: {BIZNES_USER_ID}")
     print(f"Accountant User: {ACCOUNTANT_USER_ID}")
     print(f"Enterprise User: {ENTERPRISE_USER_ID}")
-    print("\nTesting Business Identity in Excel Exports Feature:")
-    print("1. GET /api/excel/preview?user_id=accountant-user-001 - Returns business object")
-    print("2. GET /api/excel/download - Check Content-Disposition header filename format")
-    print("3. GET /api/excel/download with business_id parameter")
-    print("4. Excel file content check - First 5 rows contain business metadata")
-    print("5. GET /api/notifications - EXPORT_READY notifications have metadata")
+    print("\n🎯 PRIORITY: Testing NEW FEATURES:")
+    print("1. Audit Logging System")
+    print("2. Role-Based Permissions System")
+    print("3. Enterprise Cross-Company Reports")
+    print("\n📋 Also testing existing features for regression...")
     
     all_passed = True
     
-    # Run Business Identity Excel Export tests
-    test_results = [
-        test_business_identity_excel_exports(),
+    # Run NEW FEATURES first (priority testing)
+    new_feature_tests = [
+        test_audit_logging,
+        test_role_based_permissions,
+        test_enterprise_cross_company_reports,
     ]
     
-    all_passed = all(test_results)
+    print("\n" + "="*60)
+    print("🎯 TESTING NEW FEATURES (PRIORITY)")
+    print("="*60)
     
-    print(f"\n{'='*60}")
-    if all_passed:
-        print("🎉 ALL BUSINESS IDENTITY EXCEL EXPORT TESTS PASSED!")
-        print("✅ Excel preview returns business object with id, name, identifier")
-        print("✅ Excel download filename includes business name and period")
-        print("✅ Excel download works with explicit business_id parameter")
-        print("✅ Excel file contains business metadata in first 5 rows")
-        print("✅ EXPORT_READY notifications include business metadata")
+    new_features_passed = True
+    for test_func in new_feature_tests:
+        try:
+            passed = test_func()
+            if not passed:
+                new_features_passed = False
+                all_passed = False
+        except Exception as e:
+            print(f"❌ NEW FEATURE Test {test_func.__name__} failed with exception: {e}")
+            new_features_passed = False
+            all_passed = False
+        print()  # Add spacing between tests
+    
+    # Run existing feature tests for regression
+    existing_feature_tests = [
+        test_business_identity_excel_exports,
+    ]
+    
+    print("\n" + "="*60)
+    print("📋 TESTING EXISTING FEATURES (REGRESSION)")
+    print("="*60)
+    
+    for test_func in existing_feature_tests:
+        try:
+            passed = test_func()
+            if not passed:
+                all_passed = False
+        except Exception as e:
+            print(f"❌ Existing Feature Test {test_func.__name__} failed with exception: {e}")
+            all_passed = False
+        print()  # Add spacing between tests
+    
+    # Final summary
+    print("="*60)
+    print("🎯 NEW FEATURES TEST SUMMARY:")
+    if new_features_passed:
+        print("✅ ALL NEW FEATURES TESTS PASSED!")
+        print("   ✅ Audit Logging System")
+        print("   ✅ Role-Based Permissions System")
+        print("   ✅ Enterprise Cross-Company Reports")
     else:
-        print("❌ SOME BUSINESS IDENTITY EXCEL EXPORT TESTS FAILED!")
-        print("Check the detailed results above for specific failures.")
-    print(f"{'='*60}")
+        print("❌ SOME NEW FEATURES TESTS FAILED!")
+        print("   Check the detailed results above for specific failures.")
+    
+    print("\n📋 OVERALL TEST SUMMARY:")
+    if all_passed:
+        print("🎉 ALL TESTS PASSED! Backend is working correctly.")
+    else:
+        print("❌ SOME TESTS FAILED! Check the results above.")
+    print("="*60)
     
     return all_passed
 
