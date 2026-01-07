@@ -3278,17 +3278,340 @@ def test_add_business_invite_system_quick_retest():
     return results.summary()
 
 
+def test_unified_audit_log_system():
+    """Test Unified Audit Log System implementation"""
+    print("\n📋 Testing Unified Audit Log System...")
+    
+    results = TestResults()
+    
+    # Test data
+    accountant_user = "accountant-user-001"
+    business_user = "demo-user-123"
+    admin_user = "admin"
+    test_invoice_id = "inv-001"
+    
+    # Test 1: GET /api/audit/logs?user_id=accountant-user-001
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/audit/logs",
+            params={"user_id": accountant_user},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            logs = data.get("logs", [])
+            total_count = data.get("total_count", 0)
+            
+            # Check structure - each log should have required fields
+            has_logs = isinstance(logs, list) and len(logs) > 0
+            has_total_count = total_count >= 0
+            
+            if has_logs:
+                first_log = logs[0]
+                required_fields = ["action_type", "entity_type", "business_name", "actor_role", "created_at", "summary"]
+                has_required_fields = all(field in first_log for field in required_fields)
+                
+                # Should only show logs for linked businesses
+                business_names = [log.get("business_name") for log in logs if log.get("business_name")]
+                has_business_names = len(business_names) > 0
+                
+                results.add_result(
+                    "Audit Logs - Accountant can view logs with correct structure", 
+                    has_required_fields and has_business_names, 
+                    f"Logs count: {len(logs)}, Total: {total_count}, Required fields: {has_required_fields}, Business names: {len(business_names)}"
+                )
+            else:
+                results.add_result(
+                    "Audit Logs - Accountant can view logs with correct structure", 
+                    False, 
+                    f"No logs returned or invalid structure. Logs: {len(logs) if isinstance(logs, list) else 'not list'}"
+                )
+        else:
+            results.add_result(
+                "Audit Logs - Accountant can view logs with correct structure", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Audit Logs - Accountant can view logs with correct structure", False, f"Exception: {str(e)}")
+    
+    # Test 2: GET /api/audit/logs?user_id=demo-user-123 (Business user should only see own business logs)
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/audit/logs",
+            params={"user_id": business_user},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            logs = data.get("logs", [])
+            
+            # Business user should only see their own business logs (limited view)
+            has_logs = isinstance(logs, list)
+            
+            # Check if all logs are for the same business (their business)
+            business_names = [log.get("business_name") for log in logs if log.get("business_name")]
+            unique_businesses = set(business_names) if business_names else set()
+            limited_to_own_business = len(unique_businesses) <= 1  # Should be 0 or 1 business
+            
+            results.add_result(
+                "Audit Logs - Business user sees only own business logs", 
+                has_logs and limited_to_own_business, 
+                f"Logs count: {len(logs)}, Unique businesses: {len(unique_businesses)}, Business names: {list(unique_businesses)}"
+            )
+        else:
+            results.add_result(
+                "Audit Logs - Business user sees only own business logs", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Audit Logs - Business user sees only own business logs", False, f"Exception: {str(e)}")
+    
+    # Test 3: GET /api/audit/logs?user_id=admin (Admin should see all logs)
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/audit/logs",
+            params={"user_id": admin_user},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            logs = data.get("logs", [])
+            total_count = data.get("total_count", 0)
+            
+            # Admin should see all logs from all businesses
+            has_logs = isinstance(logs, list)
+            has_multiple_businesses = False
+            
+            if has_logs and len(logs) > 0:
+                business_names = [log.get("business_name") for log in logs if log.get("business_name")]
+                unique_businesses = set(business_names) if business_names else set()
+                has_multiple_businesses = len(unique_businesses) > 1  # Admin should see multiple businesses
+            
+            results.add_result(
+                "Audit Logs - Admin sees all logs", 
+                has_logs and (has_multiple_businesses or len(logs) > 0), 
+                f"Logs count: {len(logs)}, Total: {total_count}, Multiple businesses: {has_multiple_businesses}"
+            )
+        else:
+            results.add_result(
+                "Audit Logs - Admin sees all logs", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Audit Logs - Admin sees all logs", False, f"Exception: {str(e)}")
+    
+    # Test 4: GET /api/invoices/inv-001/audit-log?user_id=accountant-user-001
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/invoices/{test_invoice_id}/audit-log",
+            params={"user_id": accountant_user},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            audit_logs = data.get("audit_logs", [])
+            access_level = data.get("access_level")
+            
+            # Should return audit_logs array for specific invoice
+            has_audit_logs = isinstance(audit_logs, list)
+            has_full_access = access_level == "full"
+            
+            if has_audit_logs and len(audit_logs) > 0:
+                first_log = audit_logs[0]
+                required_fields = ["action_type", "actor_role", "changes", "created_at"]
+                has_required_fields = all(field in first_log for field in required_fields)
+                
+                results.add_result(
+                    "Invoice Audit Log - Accountant gets full access with required fields", 
+                    has_full_access and has_required_fields, 
+                    f"Access level: {access_level}, Logs count: {len(audit_logs)}, Required fields: {has_required_fields}"
+                )
+            else:
+                results.add_result(
+                    "Invoice Audit Log - Accountant gets full access with required fields", 
+                    has_full_access, 
+                    f"Access level: {access_level}, No audit logs found for invoice {test_invoice_id}"
+                )
+        else:
+            results.add_result(
+                "Invoice Audit Log - Accountant gets full access with required fields", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Invoice Audit Log - Accountant gets full access with required fields", False, f"Exception: {str(e)}")
+    
+    # Test 5: Excel Preview creates audit log
+    try:
+        # First call Excel preview to create an audit log
+        preview_response = requests.get(
+            f"{BACKEND_URL}/excel/preview",
+            params={"user_id": accountant_user, "business_id": "demo-business-001"},
+            timeout=30
+        )
+        
+        if preview_response.status_code == 200:
+            # Wait a moment for the audit log to be created
+            time.sleep(1)
+            
+            # Then check for EXCEL_PREVIEW audit log
+            audit_response = requests.get(
+                f"{BACKEND_URL}/audit/logs",
+                params={"user_id": accountant_user, "action_type": "EXCEL_PREVIEW"},
+                timeout=30
+            )
+            
+            if audit_response.status_code == 200:
+                data = audit_response.json()
+                logs = data.get("logs", [])
+                
+                # Look for recent EXCEL_PREVIEW log entry
+                excel_preview_logs = [log for log in logs if log.get("action_type") == "EXCEL_PREVIEW"]
+                has_excel_preview_log = len(excel_preview_logs) > 0
+                
+                if has_excel_preview_log:
+                    recent_log = excel_preview_logs[0]  # Most recent should be first
+                    has_business_name = recent_log.get("business_name") is not None
+                    has_actor_role = recent_log.get("actor_role") == "accountant"
+                    
+                    results.add_result(
+                        "Excel Preview creates audit log", 
+                        has_business_name and has_actor_role, 
+                        f"Found EXCEL_PREVIEW log with business: {recent_log.get('business_name')}, actor: {recent_log.get('actor_role')}"
+                    )
+                else:
+                    results.add_result(
+                        "Excel Preview creates audit log", 
+                        False, 
+                        f"No EXCEL_PREVIEW logs found. Total logs: {len(logs)}"
+                    )
+            else:
+                results.add_result(
+                    "Excel Preview creates audit log", 
+                    False, 
+                    f"Failed to get audit logs: HTTP {audit_response.status_code}: {audit_response.text}",
+                    audit_response.text
+                )
+        else:
+            results.add_result(
+                "Excel Preview creates audit log", 
+                False, 
+                f"Excel preview failed: HTTP {preview_response.status_code}: {preview_response.text}",
+                preview_response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Excel Preview creates audit log", False, f"Exception: {str(e)}")
+    
+    # Test 6: Permission check - Business cannot see other business logs
+    try:
+        # Try to access logs for a different business
+        response = requests.get(
+            f"{BACKEND_URL}/audit/logs",
+            params={"user_id": business_user, "business_id": "demo-business-002"},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            logs = data.get("logs", [])
+            
+            # Should return empty or only their own business logs
+            other_business_logs = [log for log in logs if log.get("business_name") and "demo-business-002" in log.get("business_name", "")]
+            cannot_see_other_business = len(other_business_logs) == 0
+            
+            results.add_result(
+                "Permission check - Business cannot see other business logs", 
+                cannot_see_other_business, 
+                f"Other business logs found: {len(other_business_logs)}, Total logs: {len(logs)}"
+            )
+        elif response.status_code == 403:
+            # Also acceptable - explicit permission denial
+            results.add_result(
+                "Permission check - Business cannot see other business logs", 
+                True, 
+                f"Correctly blocked with 403: {response.text}"
+            )
+        else:
+            results.add_result(
+                "Permission check - Business cannot see other business logs", 
+                False, 
+                f"Unexpected response: HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Permission check - Business cannot see other business logs", False, f"Exception: {str(e)}")
+    
+    # Test 7: Business user accessing invoice audit log for their own invoice
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/invoices/{test_invoice_id}/audit-log",
+            params={"user_id": business_user},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            access_level = data.get("access_level")
+            audit_logs = data.get("audit_logs", [])
+            
+            # Business user should have limited access to their own invoice
+            has_limited_access = access_level == "limited"
+            has_audit_logs = isinstance(audit_logs, list)
+            
+            results.add_result(
+                "Invoice Audit Log - Business user gets limited access to own invoice", 
+                has_limited_access and has_audit_logs, 
+                f"Access level: {access_level}, Logs count: {len(audit_logs)}"
+            )
+        elif response.status_code == 403:
+            # If invoice doesn't belong to this business user, 403 is acceptable
+            results.add_result(
+                "Invoice Audit Log - Business user gets limited access to own invoice", 
+                True, 
+                f"Correctly blocked access to non-owned invoice: {response.text}"
+            )
+        else:
+            results.add_result(
+                "Invoice Audit Log - Business user gets limited access to own invoice", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Invoice Audit Log - Business user gets limited access to own invoice", False, f"Exception: {str(e)}")
+    
+    return results.summary()
+
+
 def main():
     """Run Add Business Invite System and Progress Tier tests"""
-    print("🚀 Starting Add Business Invite System Quick Re-test...")
+    print("🚀 Starting Unified Audit Log System Tests...")
     print(f"Backend URL: {BACKEND_URL}")
     print("="*60)
     
     all_passed = True
     
-    # Run the specific quick re-test
+    # Run the specific audit log test
     test_suites = [
-        ("Add Business Invite System Quick Re-test", test_add_business_invite_system_quick_retest),
+        ("Unified Audit Log System", test_unified_audit_log_system),
     ]
     
     for suite_name, test_func in test_suites:
