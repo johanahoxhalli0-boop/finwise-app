@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 
 # Backend URL from frontend .env
-BACKEND_URL = "https://finwise-rbac.preview.emergentagent.com/api"
+BACKEND_URL = "https://finwise-subs.preview.emergentagent.com/api"
 
 # Test credentials for subscription plan testing
 BIZNES_USER_ID = "demo-user-123"           # Should get BUSINESS plan

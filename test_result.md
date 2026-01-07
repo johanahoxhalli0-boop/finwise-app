@@ -53,7 +53,7 @@
 
 **Testing Agent**: Testing Subagent  
 **Test Date**: 2026-01-06  
-**Frontend URL**: https://finwise-rbac.preview.emergentagent.com  
+**Frontend URL**: https://finwise-subs.preview.emergentagent.com  
 
 #### ✅ NOTIFICATION CTA FIX - ANALYSIS COMPLETED
 
@@ -70,7 +70,7 @@
 - ✅ Notification structure includes proper type field and metadata
 
 **3. UI Component Analysis** ✅
-- ✅ Dashboard loads successfully at https://finwise-rbac.preview.emergentagent.com/dashboard
+- ✅ Dashboard loads successfully at https://finwise-subs.preview.emergentagent.com/dashboard
 - ✅ Notification bell component visible in top navigation
 - ✅ Invoice list shows "Me Probleme" status invoices correctly
 - ✅ Business dashboard shows proper role badge ("Biznes")
@@ -107,7 +107,7 @@
 
 **Testing Agent**: Testing Subagent  
 **Test Date**: 2026-01-06  
-**Backend URL**: https://finwise-rbac.preview.emergentagent.com/api  
+**Backend URL**: https://finwise-subs.preview.emergentagent.com/api  
 
 #### ✅ NEW SUBSCRIPTION PLAN FEATURES - ALL PASSED
 
@@ -170,7 +170,7 @@
 
 **Testing Agent**: Testing Subagent  
 **Test Date**: 2026-01-06  
-**Frontend URL**: https://finwise-rbac.preview.emergentagent.com  
+**Frontend URL**: https://finwise-subs.preview.emergentagent.com  
 
 #### ✅ PRICING PAGE - ALL TESTS PASSED
 
@@ -235,7 +235,7 @@
 
 **Testing Agent**: Testing Subagent  
 **Test Date**: 2026-01-06  
-**Frontend URL**: https://finwise-rbac.preview.emergentagent.com  
+**Frontend URL**: https://finwise-subs.preview.emergentagent.com  
 
 #### ✅ DEMO PLAN SWITCHING FEATURE - COMPREHENSIVE TESTING COMPLETED
 
