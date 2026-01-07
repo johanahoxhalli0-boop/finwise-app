@@ -141,6 +141,19 @@ const DashboardPage = () => {
   const [myBusinessesLoading, setMyBusinessesLoading] = useState(false);
   const [businessSearch, setBusinessSearch] = useState('');
   const [showMyBusinessesPanel, setShowMyBusinessesPanel] = useState(false);
+  
+  // Business Stats and Progress Tier
+  const [businessStats, setBusinessStats] = useState(null);
+  
+  // Add Business Modal state
+  const [showAddBusinessModal, setShowAddBusinessModal] = useState(false);
+  const [addBusinessForm, setAddBusinessForm] = useState({
+    businessName: '',
+    country: '',
+    businessIdentifier: '',
+    email: ''
+  });
+  const [addBusinessLoading, setAddBusinessLoading] = useState(false);
 
   // User permissions state
   const [userPermissions, setUserPermissions] = useState(null);
