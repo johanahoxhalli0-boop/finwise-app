@@ -1239,9 +1239,10 @@ def test_nipt_verification_system():
     admin_user = "admin-user-001"
     accountant_user = "accountant-user-001"
     business_id = "demo-business-001"
-    test_nipt_valid = "K87654321B"  # Different from existing K12345678A
+    test_business_id = "test-business-nipt-001"  # Use a different business for testing
+    test_nipt_valid = "K87654321B"  # Different from existing
     test_nipt_invalid_format = "123456789"
-    test_nipt_duplicate = "K12345678A"  # Should already exist
+    test_nipt_duplicate = "K87654321B"  # Will be set first, then tested for duplicate
     
     # Test 1: GET /api/accountant/linked-businesses
     try:
