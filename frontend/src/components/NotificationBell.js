@@ -30,10 +30,21 @@ const NotificationBell = () => {
   // Handle Excel download (only for EXPORT_READY)
   const handleDownload = async (notification) => {
     try {
-      if (!notification.export_job_id) {
+      // Defensive check: must be EXPORT_READY type with valid export_job_id
+      if (notification.type !== 'EXPORT_READY') {
         toast({
           title: "Gabim",
-          description: "ID e eksportit mungon. Provo përsëri.",
+          description: "Ky njoftim nuk është për shkarkim Excel.",
+          variant: "destructive",
+        });
+        return;
+      }
+      
+      // Check for valid export_job_id (not null, undefined, or empty string)
+      if (!notification.export_job_id || notification.export_job_id.trim() === '') {
+        toast({
+          title: "Gabim",
+          description: "ID e eksportit mungon. Eksporti mund të mos jetë gati ende.",
           variant: "destructive",
         });
         return;
