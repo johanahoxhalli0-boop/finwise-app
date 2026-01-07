@@ -406,17 +406,78 @@ def calculate_trial_status(subscription: dict) -> dict:
 
 @api_router.post("/trial/start", response_model=TrialStatusResponse)
 async def start_trial(request: StartTrialRequest):
-    """Start a 14-day free trial for a user"""
+    """Start a free trial for a user"""
     
     # Check if user already has a subscription
     existing = await db.subscriptions.find_one({"user_id": request.user_id}, {"_id": 0})
     
-    if existing and existing.get("is_trial_used"):
-        raise HTTPException(
-            status_code=400, 
-            detail="Trial-i tashmë është përdorur për këtë llogari."
-        )
+    if existing:
+        current_status = existing.get("status", "")
+        current_plan = existing.get("plan_id", "")
+        
+        # If user has ACTIVE paid subscription, don't downgrade - return current
+        if current_status in [SubscriptionStatus.ACTIVE, "active"]:
+            return TrialStatusResponse(
+                user_id=request.user_id,
+                plan_id=current_plan,
+                status=SubscriptionStatus.ACTIVE,
+                is_trial_active=False,
+                trial_start_date=existing.get("trial_start_date"),
+                trial_end_date=existing.get("trial_end_date"),
+                days_remaining=0,
+                has_full_access=True,
+                is_trial_used=True
+            )
+        
+        # If user has TRIAL for the same plan, reuse it
+        if current_status in [SubscriptionStatus.TRIAL, "trial"] and current_plan == request.plan_id:
+            trial_status = calculate_trial_status(existing)
+            return TrialStatusResponse(
+                user_id=request.user_id,
+                plan_id=current_plan,
+                status=SubscriptionStatus.TRIAL,
+                is_trial_active=trial_status.get("is_trial_active", False),
+                trial_start_date=existing.get("trial_start_date"),
+                trial_end_date=existing.get("trial_end_date"),
+                days_remaining=trial_status.get("days_remaining", 0),
+                has_full_access=trial_status.get("has_full_access", False),
+                is_trial_used=True
+            )
+        
+        # If user has TRIAL for different plan, update to new plan (allow plan switch during trial)
+        if current_status in [SubscriptionStatus.TRIAL, "trial"] and current_plan != request.plan_id:
+            now = datetime.now(timezone.utc)
+            # Keep original trial period, just switch plan
+            await db.subscriptions.update_one(
+                {"user_id": request.user_id},
+                {"$set": {
+                    "plan_id": request.plan_id,
+                    "updated_at": now.isoformat()
+                }}
+            )
+            
+            trial_status = calculate_trial_status(existing)
+            return TrialStatusResponse(
+                user_id=request.user_id,
+                plan_id=request.plan_id,
+                status=SubscriptionStatus.TRIAL,
+                is_trial_active=trial_status.get("is_trial_active", False),
+                trial_start_date=existing.get("trial_start_date"),
+                trial_end_date=existing.get("trial_end_date"),
+                days_remaining=trial_status.get("days_remaining", 0),
+                has_full_access=trial_status.get("has_full_access", False),
+                is_trial_used=True
+            )
+        
+        # If trial has expired, allow new trial only if no previous active subscription
+        if current_status in [SubscriptionStatus.EXPIRED, "expired"]:
+            # For now, don't allow new trial after expiration - user should pay
+            raise HTTPException(
+                status_code=400, 
+                detail="Trial-i ka përfunduar. Ju lutem zgjidhni një plan me pagesë."
+            )
     
+    # No existing subscription - create new trial
     now = datetime.now(timezone.utc)
     trial_end = now + timedelta(days=TRIAL_DURATION_DAYS)
     
@@ -437,15 +498,7 @@ async def start_trial(request: StartTrialRequest):
         if doc.get(key):
             doc[key] = doc[key].isoformat()
     
-    if existing:
-        # Update existing subscription
-        await db.subscriptions.update_one(
-            {"user_id": request.user_id},
-            {"$set": doc}
-        )
-    else:
-        # Create new subscription
-        await db.subscriptions.insert_one(doc)
+    await db.subscriptions.insert_one(doc)
     
     return TrialStatusResponse(
         user_id=request.user_id,
