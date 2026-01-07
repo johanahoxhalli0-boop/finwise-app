@@ -575,3 +575,41 @@ All frontend UI elements for the Multi-Business Selection feature are working co
 - ⚠️ Modal functionality untested due to technical limitations
 
 **Status:** ⚠️ MOSTLY SUCCESSFUL - 1 CRITICAL INCONSISTENCY FOUND
+
+---
+
+## NIPT UI Cleanup - Hide from Business Role
+
+**Test Date:** January 2026  
+**Feature:** Remove NIPT/Business ID verification UI from BUSINESS role
+
+### Changes Made:
+1. **Frontend (DashboardPage.js)**:
+   - REMOVED "NIPT i Biznesit" card completely for business users
+   - REMOVED NIPT modal rendering for business users (wrapped with `isAccountant &&`)
+   - KEPT "Verifikimi NIPT" card for ACCOUNTANT only
+   - KEPT "Bizneset e mia" card for ACCOUNTANT only
+
+### Test Results:
+
+**✅ Business User Dashboard (user=business):**
+- NO "NIPT i Biznesit" card
+- NO "Verifikimi NIPT" card  
+- NO "Bizneset e mia" card
+- NO NIPT mentions in UI
+- Shows: "Shkarko Excel" (no business name), "Dërgo te Kontabilisti"
+- Badge: "Biznes"
+
+**✅ Accountant User Dashboard (user=accountant):**
+- "Verifikimi NIPT" card visible with:
+  - "Biznese të kualifikuara" counter (0/10)
+  - "10 biznese të tjera për planin falas" message
+  - "Menaxho NIPT" button
+- "Bizneset e mia" card visible with 10 businesses
+- Badge: "Kontabilist"
+
+**✅ Backend Protection:**
+- NIPT endpoints remain protected (ADMIN only for verification)
+- Business users cannot verify NIPT (403 if attempted)
+
+**Status:** ✅ NIPT UI CLEANUP COMPLETED SUCCESSFULLY
