@@ -46,24 +46,41 @@ Multi-Business Selection for Accountants + Per-Business Excel Export (P0)
 ### Test URLs
 - Accountant dashboard: http://localhost:3000/dashboard?user=accountant
 - Business dashboard: http://localhost:3000/dashboard?user=business (or no param)
-- Business dashboard: http://localhost:3000/dashboard
 
 ### Expected Behavior
-1. Accountant clicks "Shkarko Excel – {BusinessName}" → modal shows business info
-2. Modal shows: Biznesi, NIPT/ID, Periudha, Totali
-3. Download creates file: `DEMO_BIZNES_SHPK_Janar_2026_FinWise.xlsx`
-4. Excel has metadata headers in first 5 rows
-5. Notification shows business name prominently
-6. Missing business context → disabled button + toast
+1. **Accountant Flow:**
+   - Dashboard shows "Bizneset e mia" card with 10 linked businesses
+   - Search filters businesses by name or NIPT
+   - Clicking a business selects it (highlighted with checkmark)
+   - "Shkarko Excel – {BusinessName}" button shows selected business
+   - Download Modal shows business name, NIPT badge, country in header
+   - Modal dropdown allows switching between businesses
+   - Invoice table has vertical scroll
+   - NO "Nuk dërgohet te kontabilisti" message in modal
+
+2. **Business User Flow:**
+   - Dashboard shows "NIPT i Biznesit" card (NOT "Bizneset e mia")
+   - "Shkarko Excel" button (no business name)
+   - "Dërgo te Kontabilisti" button visible
+   - Download Modal shows "Ky Excel ruhet..." message
+
+3. **API Behavior:**
+   - GET /api/accountant/businesses returns 10 businesses for accountant
+   - Supports search parameter
+   - Returns country_label for each business
+   - Returns invoice_count and total_amount for current month
 
 ### API Endpoints to Test
-- GET /api/excel/preview?user_id=accountant-user-001 (should include business object)
-- GET /api/excel/download?user_id=accountant-user-001 (check Content-Disposition header)
-- GET /api/notifications?user_id=accountant-user-001 (check EXPORT_READY has metadata)
+- GET /api/accountant/businesses?user_id=accountant-user-001 (returns 10 businesses)
+- GET /api/accountant/businesses?user_id=accountant-user-001&search=Demo (filters to 1)
+- GET /api/accountant/business/demo-business-001?user_id=accountant-user-001 (detail)
+- GET /api/users/me?user_id=accountant-user-001 (role should be "accountant")
+- GET /api/users/me?user_id=demo-user-123 (role should be "business")
 
 ### Test Data
-- Accountant: accountant-user-001
-- Business: demo-business-001 (Demo Biznes SH.P.K, NIPT: K11111111C)
+- Accountant: accountant-user-001 (role: accountant, 10 linked businesses)
+- Business: demo-user-123 (role: business)
+- Demo businesses: demo-business-001 through demo-business-010
 
 ## Test Results
 
