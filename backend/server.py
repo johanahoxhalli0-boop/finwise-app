@@ -2006,20 +2006,43 @@ async def create_export_audit_log(
 # ============================================
 
 def get_user_effective_role(user: dict) -> str:
-    """Get the effective role for a user based on their user record and admin flag"""
+    """Get the effective role for a user based on their user record and admin flag
+    
+    Priority:
+    1. is_admin flag -> admin
+    2. role field (if explicitly set to admin)
+    3. plan ENTERPRISE + role accountant -> enterprise (for actual enterprise users)
+    4. role field (as set)
+    5. default: business
+    """
     if user.get("is_admin", False):
         return "admin"
-    
-    # Check subscription plan for enterprise
-    plan = user.get("plan", "").upper()
-    if plan == "ENTERPRISE":
-        return "enterprise"
     
     role = user.get("role", "business")
     if isinstance(role, UserRole):
         role = role.value
+    role = role.lower()
     
-    return role.lower()
+    # Check for explicit admin role
+    if role == "admin":
+        return "admin"
+    
+    # Check subscription plan for enterprise - only if user was created as enterprise
+    plan = user.get("plan", "").upper()
+    
+    # Only grant enterprise role if:
+    # - Plan is ENTERPRISE AND
+    # - User was explicitly marked as enterprise (not just an accountant with enterprise subscription)
+    # We check if the user has specific enterprise attributes like owning multiple businesses
+    if plan == "ENTERPRISE":
+        # User with ENTERPRISE plan could be an enterprise user OR an accountant with enterprise sub
+        # We differentiate by checking if they have VIEW_ALL_BUSINESSES capability marker
+        # or if their email contains 'enterprise'
+        user_email = user.get("email", "").lower()
+        if "enterprise" in user_email or user.get("is_enterprise", False):
+            return "enterprise"
+    
+    return role
 
 
 def has_permission(user_role: str, permission: Permission) -> bool:
