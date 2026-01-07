@@ -180,3 +180,104 @@ Frontend Business Identity UI features are working correctly for accountants, wi
 - Test business user modal behavior once button access is resolved
 
 **Status:** ⚠️ FRONTEND TESTS MOSTLY SUCCESSFUL - 1 CRITICAL ISSUE FOR BUSINESS USERS
+
+---
+
+## Backend Testing Results - NEW FEATURES (Audit Logging, Role-Based Permissions, Enterprise Reports)
+
+**Test Date:** January 2026  
+**Testing Agent:** Backend Testing Subagent  
+**Test Status:** ⚠️ PARTIAL SUCCESS (11/17 tests passed)
+
+### 🎯 NEW FEATURES TEST SUMMARY
+
+#### 1. AUDIT LOGGING SYSTEM (2/4 tests passed)
+
+**✅ WORKING:**
+- Admin can view all export logs with correct structure
+- Enterprise users can view their own business logs
+
+**❌ CRITICAL ISSUES:**
+- **User Role Misidentification**: Accountant user (accountant-user-001) is being identified as "business" role instead of "accountant"
+- **Missing Stats Structure**: `/api/audit-logs/exports/stats` endpoint returns empty stats instead of expected structure with `total_exports`, `exports_by_action`, `exports_by_user_role`, `recent_activity`
+
+#### 2. ROLE-BASED PERMISSIONS SYSTEM (0/6 tests passed)
+
+**❌ CRITICAL ISSUES:**
+- **User Role Detection Failure**: All user role fields return `None` instead of actual roles ("business", "accountant", "enterprise", "admin")
+- **Incorrect Permission Assignment**: 
+  - Business user gets accountant permissions: `['SEND_EXCEL_TO_ACCOUNTANT', 'DOWNLOAD_BUSINESS_EXCEL', 'DOWNLOAD_OWN_EXCEL', 'VIEW_ASSIGNED_BUSINESSES', 'VIEW_OWN_INVOICES']`
+  - Accountant user gets basic permissions: `['DOWNLOAD_OWN_EXCEL', 'VIEW_OWN_INVOICES']`
+- **Access Control Bypass**: Accountant can access fake business (fake-business-999) - should return 403 but returns 200 with Excel file
+
+#### 3. ENTERPRISE CROSS-COMPANY REPORTS (2/4 tests passed)
+
+**✅ WORKING:**
+- Enterprise user can access reports with correct structure
+- Admin can access reports with comprehensive data
+
+**❌ CRITICAL ISSUES:**
+- **User Role Confusion**: 
+  - Accountant user (accountant-user-001) identified as "business" role
+  - Business user (demo-user-123) identified as "accountant" role
+- **Access Control Working**: Despite role confusion, access restrictions are working (403 responses)
+
+### 🔍 ROOT CAUSE ANALYSIS
+
+**Primary Issue**: **User Role Mapping Failure**
+- The backend is not correctly mapping user IDs to their roles
+- This affects all three new features
+- Possible causes:
+  1. User data not properly seeded in database
+  2. User lookup logic incorrect in `/api/user/permissions` endpoint
+  3. Role derivation logic failing
+
+**Secondary Issues**:
+1. **Audit Stats Endpoint**: Not implemented or returning empty data
+2. **Permission Matrix**: Not correctly applied based on roles
+3. **Access Control**: Inconsistent enforcement across endpoints
+
+### 📋 EXISTING FEATURES (REGRESSION TEST)
+
+**✅ Business Identity in Excel Exports: ALL TESTS PASSED (7/7)**
+- Excel preview returns correct business object
+- Download filename format correct
+- Business metadata in Excel headers working
+- Notifications include business metadata
+
+### 🚨 IMMEDIATE ACTION REQUIRED
+
+**HIGH PRIORITY:**
+1. **Fix User Role Detection**: Investigate why user roles are returning None or incorrect values
+2. **Implement Audit Stats Endpoint**: Complete the `/api/audit-logs/exports/stats` implementation
+3. **Fix Permission Matrix**: Ensure correct permissions are assigned based on actual user roles
+4. **Strengthen Access Control**: Fix business access restrictions for accountants
+
+**MEDIUM PRIORITY:**
+1. **Database Verification**: Verify test user data is correctly seeded
+2. **Role Derivation Logic**: Review user role assignment logic
+3. **Integration Testing**: Test role-based features end-to-end
+
+### 📊 DETAILED TEST RESULTS
+
+#### Audit Logging Tests:
+- ✅ Admin can view all export logs: 3 logs found with valid structure
+- ❌ Accountant blocked from viewing logs: User identified as "business" instead of "accountant"
+- ❌ Admin can view export stats: Stats endpoint returns empty/null data
+- ✅ Enterprise can view own business logs: 1 log found, correctly filtered
+
+#### Role-Based Permissions Tests:
+- ❌ Business user permissions: Role=None, got accountant permissions instead of basic
+- ❌ Accountant user permissions: Role=None, got basic permissions instead of extended
+- ❌ Enterprise user permissions: Role=None, got all permissions but missing role
+- ❌ Admin user permissions: Role=None, has FULL_ACCESS but missing role identification
+- ❌ Access restriction test: Accountant can access fake-business-999 (should be blocked)
+- ❌ Enterprise feature access: Role confusion affecting access control
+
+#### Enterprise Cross-Company Reports Tests:
+- ✅ Enterprise user access: Correct report structure with summary and businesses data
+- ❌ Accountant blocked: User identified as "business" instead of "accountant"
+- ❌ Business user blocked: User identified as "accountant" instead of "business"  
+- ✅ Admin access: Comprehensive data with 2 businesses in report
+
+**Status:** ⚠️ NEW FEATURES NEED CRITICAL FIXES - USER ROLE SYSTEM FAILURE
