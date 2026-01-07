@@ -1589,16 +1589,22 @@ def check_enterprise_access(user: dict) -> bool:
 
 async def compute_accountant_eligibility(accountant_id: str) -> dict:
     """
-    Compute accountant's free eligibility based on active business subscriptions.
+    Compute accountant's free eligibility based on QUALIFYING businesses.
     
-    An accountant gets FREE access to the Kontabilist plan if they have >= 10 
-    linked businesses with active BUSINESS subscriptions.
+    A QUALIFYING BUSINESS must satisfy ALL:
+    1) nipt_verified == true (NIPT required and verified)
+    2) subscription.plan == BUSINESS AND subscription.status == ACTIVE (paid, NOT trial)
+    3) business is linked to that accountant (accountant_id)
+    
+    Accountant gets FREE access if they have >= 10 qualifying businesses.
     
     Returns:
         dict: {
-            active_business_count: int,
+            qualifying_business_count: int,
+            total_linked_count: int,
             free_eligible: bool,
             effective_plan_status: str  # "FREE_BY_CLIENTS" | "PAID_REQUIRED" | "TRIAL" | "ACTIVE"
+            details: list  # Details of each business for debugging
         }
     """
     # Get accountant user to find linked businesses
@@ -1606,12 +1612,15 @@ async def compute_accountant_eligibility(accountant_id: str) -> dict:
     
     if not user:
         return {
-            "active_business_count": 0,
+            "qualifying_business_count": 0,
+            "total_linked_count": 0,
             "free_eligible": False,
-            "effective_plan_status": "PAID_REQUIRED"
+            "effective_plan_status": "PAID_REQUIRED",
+            "details": []
         }
     
     linked_business_ids = user.get("linked_business_ids", [])
+    total_linked = len(linked_business_ids)
     
     if not linked_business_ids:
         # Check if accountant has their own active subscription
@@ -1620,48 +1629,71 @@ async def compute_accountant_eligibility(accountant_id: str) -> dict:
             status = accountant_sub.get("status", "")
             if status in ["active", SubscriptionStatus.ACTIVE]:
                 return {
-                    "active_business_count": 0,
+                    "qualifying_business_count": 0,
+                    "total_linked_count": 0,
                     "free_eligible": False,
-                    "effective_plan_status": "ACTIVE"
+                    "effective_plan_status": "ACTIVE",
+                    "details": []
                 }
             elif status in ["trialing", "trial", SubscriptionStatus.TRIAL]:
                 return {
-                    "active_business_count": 0,
+                    "qualifying_business_count": 0,
+                    "total_linked_count": 0,
                     "free_eligible": False,
-                    "effective_plan_status": "TRIAL"
+                    "effective_plan_status": "TRIAL",
+                    "details": []
                 }
         
         return {
-            "active_business_count": 0,
+            "qualifying_business_count": 0,
+            "total_linked_count": 0,
             "free_eligible": False,
-            "effective_plan_status": "PAID_REQUIRED"
+            "effective_plan_status": "PAID_REQUIRED",
+            "details": []
         }
     
-    # Count active BUSINESS subscriptions from linked businesses
-    # First, find users (businesses) that have these business_ids
-    business_users = await db.users.find(
-        {"business_id": {"$in": linked_business_ids}, "role": {"$in": ["business", UserRole.BUSINESS]}},
-        {"_id": 0, "id": 1}
+    # Find businesses linked to this accountant with NIPT verified
+    businesses = await db.businesses.find(
+        {
+            "id": {"$in": linked_business_ids},
+            "accountant_id": accountant_id,
+            "nipt_verified": True
+        },
+        {"_id": 0}
     ).to_list(1000)
     
-    business_user_ids = [u["id"] for u in business_users]
+    # For each NIPT-verified business, check if they have active PAID subscription
+    qualifying_count = 0
+    details = []
     
-    if not business_user_ids:
-        # Fallback: check if any of the linked business IDs directly have subscriptions
-        active_count = await db.subscriptions.count_documents({
-            "user_id": {"$in": linked_business_ids},
-            "status": {"$in": ["active", SubscriptionStatus.ACTIVE]},
-            "plan_id": {"$in": ["business", "biznes", "BUSINESS", PlanType.BUSINESS, PlanType.BIZNES]}
-        })
-    else:
-        # Count active subscriptions for these business users
-        active_count = await db.subscriptions.count_documents({
-            "user_id": {"$in": business_user_ids},
-            "status": {"$in": ["active", SubscriptionStatus.ACTIVE]},
-            "plan_id": {"$in": ["business", "biznes", "BUSINESS", PlanType.BUSINESS, PlanType.BIZNES]}
+    for biz in businesses:
+        biz_id = biz.get("id")
+        owner_user_id = biz.get("owner_user_id")
+        
+        # Check subscription of the business owner
+        sub = await db.subscriptions.find_one(
+            {
+                "user_id": owner_user_id,
+                "status": {"$in": ["active", SubscriptionStatus.ACTIVE]},
+                "plan_id": {"$in": ["business", "biznes", "BUSINESS", PlanType.BUSINESS, PlanType.BIZNES]}
+            },
+            {"_id": 0}
+        )
+        
+        is_qualifying = sub is not None
+        if is_qualifying:
+            qualifying_count += 1
+        
+        details.append({
+            "business_id": biz_id,
+            "business_name": biz.get("name", "N/A"),
+            "nipt": biz.get("nipt"),
+            "nipt_verified": True,
+            "has_active_subscription": is_qualifying,
+            "is_qualifying": is_qualifying
         })
     
-    free_eligible = active_count >= ACCOUNTANT_FREE_THRESHOLD
+    free_eligible = qualifying_count >= ACCOUNTANT_FREE_THRESHOLD
     
     # Determine effective plan status
     if free_eligible:
@@ -1678,6 +1710,15 @@ async def compute_accountant_eligibility(accountant_id: str) -> dict:
             else:
                 effective_plan_status = "PAID_REQUIRED"
         else:
+            effective_plan_status = "PAID_REQUIRED"
+    
+    return {
+        "qualifying_business_count": qualifying_count,
+        "total_linked_count": total_linked,
+        "free_eligible": free_eligible,
+        "effective_plan_status": effective_plan_status,
+        "details": details
+    }
             effective_plan_status = "PAID_REQUIRED"
     
     return {
