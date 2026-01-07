@@ -204,6 +204,8 @@ class Notification(BaseModel):
     message: str
     export_job_id: Optional[str] = None  # For EXPORT_READY notifications
     invoice_id: Optional[str] = None  # For INVOICE_FLAG notifications
+    target_role: Optional[str] = None  # For role-targeted notifications (e.g., "ADMIN")
+    metadata: Optional[dict] = None  # Additional metadata for specific notification types
     is_read: bool = False
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
