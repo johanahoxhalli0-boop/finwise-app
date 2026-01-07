@@ -1350,6 +1350,7 @@ def test_nipt_verification_system():
     
     # Test 4: POST /api/businesses/{id}/set-nipt - Set up NIPT for duplicate test
     try:
+        # First set a NIPT on one business
         response = requests.post(
             f"{BACKEND_URL}/businesses/{test_business_id}/set-nipt",
             json={"nipt": test_nipt_duplicate},
@@ -1360,9 +1361,34 @@ def test_nipt_verification_system():
         if response.status_code == 200:
             # Now test duplicate with the same NIPT on a different business
             response2 = requests.post(
-                f"{BACKEND_URL}/businesses/{business_id}/set-nipt",
+                f"{BACKEND_URL}/businesses/different-business-001/set-nipt",
                 json={"nipt": test_nipt_duplicate},
-                params={"user_id": "demo-user-123"},
+                params={"user_id": "different-user-001"},
+                timeout=30
+            )
+            
+            if response2.status_code == 400:
+                response_text = response2.text
+                duplicate_error = "regjistruar" in response_text.lower() or "duplicate" in response_text.lower()
+                
+                results.add_result(
+                    "NIPT - Duplicate NIPT rejection", 
+                    duplicate_error, 
+                    f"Correctly rejected duplicate NIPT: {response_text}"
+                )
+            else:
+                results.add_result(
+                    "NIPT - Duplicate NIPT rejection", 
+                    False, 
+                    f"Expected 400, got {response2.status_code}: {response2.text}",
+                    response2.text
+                )
+        elif response.status_code == 400 and "regjistruar" in response.text.lower():
+            # The NIPT already exists, so let's test with a different business directly
+            response2 = requests.post(
+                f"{BACKEND_URL}/businesses/different-business-002/set-nipt",
+                json={"nipt": test_nipt_duplicate},
+                params={"user_id": "different-user-002"},
                 timeout=30
             )
             
