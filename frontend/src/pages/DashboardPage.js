@@ -193,16 +193,32 @@ const DashboardPage = () => {
   }, [CURRENT_USER_ID, toast]);
 
   // Fetch Excel preview data
-  const fetchExcelPreview = useCallback(async () => {
+  const fetchExcelPreview = useCallback(async (businessId = null) => {
     try {
-      const response = await axios.get(`${API}/excel/preview`, {
-        params: { user_id: CURRENT_USER_ID }
-      });
+      const params = { user_id: CURRENT_USER_ID };
+      if (businessId) {
+        params.business_id = businessId;
+      }
+      const response = await axios.get(`${API}/excel/preview`, { params });
       setExcelPreview(response.data);
+      
+      // Set business info for display
+      if (response.data.business) {
+        setCurrentBusinessInfo(response.data.business);
+      }
+      
+      // Set available businesses for accountant selector
+      if (response.data.available_businesses && response.data.available_businesses.length > 0) {
+        setAvailableBusinesses(response.data.available_businesses);
+        // Set first business as default if not already selected
+        if (!selectedBusinessId) {
+          setSelectedBusinessId(response.data.business?.id);
+        }
+      }
     } catch (err) {
       console.error('Error fetching excel preview:', err);
     }
-  }, [CURRENT_USER_ID]);
+  }, [CURRENT_USER_ID, selectedBusinessId]);
 
   // Fetch eligibility data for accountants
   const fetchEligibility = useCallback(async () => {
