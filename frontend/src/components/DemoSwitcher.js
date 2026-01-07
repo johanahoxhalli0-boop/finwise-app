@@ -122,7 +122,7 @@ const DemoSwitcher = ({ userId, currentRole, currentPlan, onSwitch }) => {
         
         {DEMO_PLANS.map((demoConfig) => {
           const Icon = demoConfig.icon;
-          const isActive = currentPlan?.toUpperCase() === demoConfig.plan;
+          const isActive = currentUserParam === demoConfig.urlParam;
           const isSwitching = switchingTo === demoConfig.id;
 
           return (
