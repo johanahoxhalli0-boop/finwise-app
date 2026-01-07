@@ -133,34 +133,57 @@ class ExportJobStatus(str, Enum):
     FAILED = "FAILED"
 
 class NotificationType(str, Enum):
-    # Business-specific notifications (for BUSINESS role)
-    EXPORT_READY = "EXPORT_READY"
-    INVOICE_FLAG = "INVOICE_FLAG"
-    INVOICE_CORRECTION = "INVOICE_CORRECTION"
-    TRIAL_WARNING = "TRIAL_WARNING"      # 3 days before trial ends
-    TRIAL_EXPIRED = "TRIAL_EXPIRED"      # Trial has ended
+    """
+    Type-safe notification types organized by recipient role.
+    Each type is designed for a specific audience.
+    """
+    # ===== BUSINESS ROLE NOTIFICATIONS =====
+    # Trial & Subscription
+    TRIAL_WARNING = "TRIAL_WARNING"              # X days before trial ends
+    TRIAL_EXPIRED = "TRIAL_EXPIRED"              # Trial has ended
     SUBSCRIPTION_WARNING = "SUBSCRIPTION_WARNING"  # Subscription ending soon
     SUBSCRIPTION_EXPIRED = "SUBSCRIPTION_EXPIRED"  # Subscription ended
-    VERIFICATION_REQUEST = "VERIFICATION_REQUEST"  # NIPT verification request for admin
-    BUSINESS_ID_VERIFIED = "BUSINESS_ID_VERIFIED"  # Business ID verified by admin
-    BUSINESS_ID_REJECTED = "BUSINESS_ID_REJECTED"  # Business ID rejected by admin
-    PROFILE_INCOMPLETE = "PROFILE_INCOMPLETE"  # Reminder to complete business profile
     SUBSCRIPTION_UPDATED = "SUBSCRIPTION_UPDATED"  # Subscription changed
-    INVOICE_APPROVED = "INVOICE_APPROVED"  # Invoice approved
-    ACCOUNTANT_INVITE = "ACCOUNTANT_INVITE"  # Accountant invitation received
-    ACCOUNTANT_REQUEST = "ACCOUNTANT_REQUEST"  # Accountant request to manage business
+    # Invites & Verification
+    INVITE_RECEIVED = "INVITE_RECEIVED"          # Accountant invitation received
+    BUSINESS_ID_VERIFIED = "BUSINESS_ID_VERIFIED"  # NIPT/Business ID verified
+    BUSINESS_ID_REJECTED = "BUSINESS_ID_REJECTED"  # NIPT/Business ID rejected
+    # Invoice notifications
+    INVOICE_FLAG = "INVOICE_FLAG"                # Invoice flagged by accountant
+    INVOICE_CORRECTION = "INVOICE_CORRECTION"    # Invoice needs correction
+    INVOICE_APPROVED = "INVOICE_APPROVED"        # Invoice approved
+    PROFILE_INCOMPLETE = "PROFILE_INCOMPLETE"    # Reminder to complete profile
+    # Legacy (keep for backward compatibility)
+    ACCOUNTANT_INVITE = "ACCOUNTANT_INVITE"      # Deprecated: use INVITE_RECEIVED
+    ACCOUNTANT_REQUEST = "ACCOUNTANT_REQUEST"    # Accountant request to manage
     
-    # Accountant-specific notifications (for ACCOUNTANT role)
-    MONTHLY_EXCEL_UPLOADED = "MONTHLY_EXCEL_UPLOADED"  # Business uploaded monthly Excel
-    BUSINESS_VERIFIED = "BUSINESS_VERIFIED"  # A managed business was verified
+    # ===== ACCOUNTANT ROLE NOTIFICATIONS =====
+    # Business operations
+    BUSINESS_VERIFIED = "BUSINESS_VERIFIED"      # A managed business was verified
+    EXPORT_READY = "EXPORT_READY"                # Excel export ready for download
+    MONTHLY_EXCEL_UPLOADED = "MONTHLY_EXCEL_UPLOADED"  # Business sent monthly Excel
+    # Client trial/subscription (prefix CLIENT_ for accountant view)
+    CLIENT_TRIAL_WARNING = "CLIENT_TRIAL_WARNING"  # Client's trial ending
+    CLIENT_TRIAL_EXPIRED = "CLIENT_TRIAL_EXPIRED"  # Client's trial ended
+    CLIENT_SUBSCRIPTION_WARNING = "CLIENT_SUBSCRIPTION_WARNING"  # Client sub ending
+    CLIENT_SUBSCRIPTION_EXPIRED = "CLIENT_SUBSCRIPTION_EXPIRED"  # Client sub ended
     
-    # Kontabilist PRO-specific notifications (for management)
-    STAFF_DECLARATION_SUCCESS = "STAFF_DECLARATION_SUCCESS"  # Staff declaration succeeded
-    STAFF_DECLARATION_FAILED = "STAFF_DECLARATION_FAILED"  # Staff declaration failed
-    STAFF_TASK_PENDING = "STAFF_TASK_PENDING"  # Staff task pending
-    STAFF_TASK_FAILED = "STAFF_TASK_FAILED"  # Staff task failed
-    OFFICE_SUBSCRIPTION_WARNING = "OFFICE_SUBSCRIPTION_WARNING"  # Office subscription ending
-    OFFICE_SUBSCRIPTION_EXPIRED = "OFFICE_SUBSCRIPTION_EXPIRED"  # Office subscription ended
+    # ===== KONTABILIST PRO (MANAGEMENT) NOTIFICATIONS =====
+    # Office subscription
+    PRO_SUBSCRIPTION_WARNING = "PRO_SUBSCRIPTION_WARNING"  # PRO office sub ending
+    PRO_SUBSCRIPTION_EXPIRED = "PRO_SUBSCRIPTION_EXPIRED"  # PRO office sub ended
+    # Staff tasks
+    STAFF_TASK_SUCCESS = "STAFF_TASK_SUCCESS"    # Staff task completed successfully
+    STAFF_TASK_FAILED = "STAFF_TASK_FAILED"      # Staff task failed
+    STAFF_TASK_PENDING = "STAFF_TASK_PENDING"    # Staff task pending attention
+    # Legacy (keep for backward compatibility)
+    STAFF_DECLARATION_SUCCESS = "STAFF_DECLARATION_SUCCESS"
+    STAFF_DECLARATION_FAILED = "STAFF_DECLARATION_FAILED"
+    OFFICE_SUBSCRIPTION_WARNING = "OFFICE_SUBSCRIPTION_WARNING"
+    OFFICE_SUBSCRIPTION_EXPIRED = "OFFICE_SUBSCRIPTION_EXPIRED"
+    
+    # ===== ADMIN NOTIFICATIONS =====
+    VERIFICATION_REQUEST = "VERIFICATION_REQUEST"  # NIPT verification request
 
 
 class NotificationScope(str, Enum):
@@ -180,6 +203,31 @@ class NotificationScope(str, Enum):
 
 
 # ============================================
+# Notification CTA (Call-to-Action) Schema
+# ============================================
+
+class NotificationCTA(BaseModel):
+    """Call-to-action button for notification"""
+    label: str  # Button text, e.g., "Shkarko Excel"
+    action: str  # Action type: "download", "view", "navigate", "dismiss"
+    url: Optional[str] = None  # Optional URL for navigation
+    export_job_id: Optional[str] = None  # For export download actions
+    invoice_id: Optional[str] = None  # For invoice-related actions
+    business_id: Optional[str] = None  # Target business for the action
+
+
+class NotificationMeta(BaseModel):
+    """Metadata for notification context"""
+    period: Optional[str] = None  # e.g., "2026-01" or "Janar 2026"
+    amount: Optional[float] = None  # Monetary amount if relevant
+    country: Optional[str] = None  # Country code
+    business_identifier: Optional[str] = None  # NIPT, VAT, etc.
+    invoice_count: Optional[int] = None  # Number of invoices
+    days_remaining: Optional[int] = None  # Days until expiration
+    file_name: Optional[str] = None  # File name for exports
+
+
+# ============================================
 # Role-Based Notification Type Definitions
 # ============================================
 
@@ -190,7 +238,8 @@ BUSINESS_NOTIFICATION_TYPES = [
     NotificationType.SUBSCRIPTION_WARNING.value,
     NotificationType.SUBSCRIPTION_EXPIRED.value,
     NotificationType.SUBSCRIPTION_UPDATED.value,
-    NotificationType.ACCOUNTANT_INVITE.value,
+    NotificationType.INVITE_RECEIVED.value,
+    NotificationType.ACCOUNTANT_INVITE.value,  # Legacy
     NotificationType.ACCOUNTANT_REQUEST.value,
     NotificationType.BUSINESS_ID_VERIFIED.value,
     NotificationType.BUSINESS_ID_REJECTED.value,
@@ -204,25 +253,34 @@ BUSINESS_NOTIFICATION_TYPES = [
 ACCOUNTANT_NOTIFICATION_TYPES = [
     NotificationType.BUSINESS_VERIFIED.value,
     NotificationType.BUSINESS_ID_VERIFIED.value,
-    NotificationType.TRIAL_WARNING.value,  # 2-3 days before
+    NotificationType.EXPORT_READY.value,
+    NotificationType.MONTHLY_EXCEL_UPLOADED.value,
+    NotificationType.CLIENT_TRIAL_WARNING.value,
+    NotificationType.CLIENT_TRIAL_EXPIRED.value,
+    NotificationType.CLIENT_SUBSCRIPTION_WARNING.value,
+    NotificationType.CLIENT_SUBSCRIPTION_EXPIRED.value,
+    NotificationType.INVOICE_APPROVED.value,
+    # Legacy types
+    NotificationType.TRIAL_WARNING.value,
     NotificationType.TRIAL_EXPIRED.value,
     NotificationType.SUBSCRIPTION_WARNING.value,
     NotificationType.SUBSCRIPTION_EXPIRED.value,
-    NotificationType.MONTHLY_EXCEL_UPLOADED.value,
-    NotificationType.EXPORT_READY.value,
-    NotificationType.INVOICE_APPROVED.value,
 ]
 
 # Types allowed for KONTABILIST_PRO role (management-level ONLY)
 KONTABILIST_PRO_NOTIFICATION_TYPES = [
+    NotificationType.PRO_SUBSCRIPTION_WARNING.value,
+    NotificationType.PRO_SUBSCRIPTION_EXPIRED.value,
+    NotificationType.STAFF_TASK_SUCCESS.value,
+    NotificationType.STAFF_TASK_FAILED.value,
+    NotificationType.STAFF_TASK_PENDING.value,
+    # Legacy types
     NotificationType.OFFICE_SUBSCRIPTION_WARNING.value,
     NotificationType.OFFICE_SUBSCRIPTION_EXPIRED.value,
-    NotificationType.SUBSCRIPTION_WARNING.value,
-    NotificationType.SUBSCRIPTION_EXPIRED.value,
     NotificationType.STAFF_DECLARATION_SUCCESS.value,
     NotificationType.STAFF_DECLARATION_FAILED.value,
-    NotificationType.STAFF_TASK_PENDING.value,
-    NotificationType.STAFF_TASK_FAILED.value,
+    NotificationType.SUBSCRIPTION_WARNING.value,
+    NotificationType.SUBSCRIPTION_EXPIRED.value,
 ]
 
 
