@@ -3249,6 +3249,164 @@ async def ensure_demo_data():
         await db.invoices.insert_many(demo_invoices)
         logger.info(f"✅ Created {len(demo_invoices)} demo invoices")
     
+    # ============================================
+    # Create Demo Firm & WorkItems for Kontabilist PRO
+    # ============================================
+    
+    # Create demo firm
+    demo_firm = await db.firms.find_one({"id": "demo-firm-001"}, {"_id": 0})
+    if not demo_firm:
+        demo_firm = {
+            "id": "demo-firm-001",
+            "name": "Zyra Demo Kontabiliteti",
+            "plan": "ACCOUNTANT_PRO",
+            "owner_user_id": "kontabilist-pro-001",
+            "description": "Zyrë kontabiliteti demo për testim",
+            "created_at": now.isoformat(),
+            "updated_at": now.isoformat()
+        }
+        await db.firms.insert_one(demo_firm)
+        logger.info("✅ Created demo firm")
+    
+    # Create PRO user if not exists
+    pro_user = await db.users.find_one({"id": "kontabilist-pro-001"}, {"_id": 0})
+    if not pro_user:
+        pro_user = {
+            "id": "kontabilist-pro-001",
+            "email": "pro@finwise.app",
+            "name": "Demo PRO Manager",
+            "role": "kontabilist_pro",
+            "business_id": None,
+            "firm_id": "demo-firm-001",
+            "linked_business_ids": [],
+            "is_kontabilist_pro": True,
+            "created_at": now.isoformat()
+        }
+        await db.users.insert_one(pro_user)
+        logger.info("✅ Created demo PRO user")
+    else:
+        # Ensure PRO user has firm_id
+        if not pro_user.get("firm_id"):
+            await db.users.update_one(
+                {"id": "kontabilist-pro-001"},
+                {"$set": {"firm_id": "demo-firm-001", "role": "kontabilist_pro"}}
+            )
+            logger.info("✅ Updated PRO user with firm_id")
+    
+    # Create STAFF user (accountant working in the firm)
+    staff_user = await db.users.find_one({"id": "staff-user-001"}, {"_id": 0})
+    if not staff_user:
+        staff_user = {
+            "id": "staff-user-001",
+            "email": "staff@finwise.app",
+            "name": "Demo Staff Kontabilist",
+            "role": "accountant",
+            "business_id": None,
+            "firm_id": "demo-firm-001",
+            "linked_business_ids": ["demo-business-001", "demo-business-002"],
+            "created_at": now.isoformat()
+        }
+        await db.users.insert_one(staff_user)
+        logger.info("✅ Created demo STAFF user")
+    else:
+        # Ensure STAFF user has firm_id
+        if not staff_user.get("firm_id"):
+            await db.users.update_one(
+                {"id": "staff-user-001"},
+                {"$set": {"firm_id": "demo-firm-001"}}
+            )
+    
+    # Create firm members
+    owner_member = await db.firm_members.find_one(
+        {"firm_id": "demo-firm-001", "user_id": "kontabilist-pro-001"},
+        {"_id": 0}
+    )
+    if not owner_member:
+        await db.firm_members.insert_one({
+            "id": "member-001",
+            "firm_id": "demo-firm-001",
+            "user_id": "kontabilist-pro-001",
+            "role_in_firm": "OWNER",
+            "status": "ACTIVE",
+            "created_at": now.isoformat(),
+            "updated_at": now.isoformat()
+        })
+        logger.info("✅ Created firm owner member")
+    
+    staff_member = await db.firm_members.find_one(
+        {"firm_id": "demo-firm-001", "user_id": "staff-user-001"},
+        {"_id": 0}
+    )
+    if not staff_member:
+        await db.firm_members.insert_one({
+            "id": "member-002",
+            "firm_id": "demo-firm-001",
+            "user_id": "staff-user-001",
+            "role_in_firm": "STAFF",
+            "status": "ACTIVE",
+            "invited_by": "kontabilist-pro-001",
+            "created_at": now.isoformat(),
+            "updated_at": now.isoformat()
+        })
+        logger.info("✅ Created firm staff member")
+    
+    # Create demo work items
+    work_items_count = await db.work_items.count_documents({"firm_id": "demo-firm-001"})
+    if work_items_count == 0:
+        demo_work_items = [
+            {
+                "id": "work-001",
+                "firm_id": "demo-firm-001",
+                "business_id": "demo-business-001",
+                "business_name": "Demo Biznes SH.P.K",
+                "period": "2026-01",
+                "type": "MONTHLY_EXPORT",
+                "created_by_user_id": "staff-user-001",
+                "created_by_name": "Demo Staff Kontabilist",
+                "status": "SUBMITTED",
+                "files": [{"kind": "EXCEL", "file_id": "file-001", "filename": "Export_Janar_2026.xlsx"}],
+                "summary": {"total": 5250.00, "tvsh": 1050.00, "invoices_count": 15},
+                "description": "Eksport mujor i faturave - Janar 2026",
+                "created_at": now.isoformat(),
+                "updated_at": now.isoformat()
+            },
+            {
+                "id": "work-002",
+                "firm_id": "demo-firm-001",
+                "business_id": "demo-business-002",
+                "business_name": "Alfa Trading SH.P.K",
+                "period": "2026-01",
+                "type": "MONTHLY_EXPORT",
+                "created_by_user_id": "staff-user-001",
+                "created_by_name": "Demo Staff Kontabilist",
+                "status": "DRAFT",
+                "files": [],
+                "summary": {"total": 3200.00, "tvsh": 640.00, "invoices_count": 8},
+                "description": "Draft - Eksport Alfa Trading",
+                "created_at": now.isoformat(),
+                "updated_at": now.isoformat()
+            },
+            {
+                "id": "work-003",
+                "firm_id": "demo-firm-001",
+                "business_id": "demo-business-001",
+                "business_name": "Demo Biznes SH.P.K",
+                "period": "2025-12",
+                "type": "MONTHLY_EXPORT",
+                "created_by_user_id": "staff-user-001",
+                "created_by_name": "Demo Staff Kontabilist",
+                "status": "APPROVED",
+                "files": [{"kind": "EXCEL", "file_id": "file-002", "filename": "Export_Dhjetor_2025.xlsx"}],
+                "summary": {"total": 4800.00, "tvsh": 960.00, "invoices_count": 12},
+                "reviewed_by_user_id": "kontabilist-pro-001",
+                "reviewed_at": now.isoformat(),
+                "created_at": now.isoformat(),
+                "updated_at": now.isoformat()
+            }
+        ]
+        await db.work_items.insert_many(demo_work_items)
+        logger.info(f"✅ Created {len(demo_work_items)} demo work items")
+    
     # Return the first business for backward compatibility
     return await db.businesses.find_one({"id": "demo-business-001"}, {"_id": 0})
 
