@@ -2968,7 +2968,7 @@ def test_add_business_invite_system():
         business_invite_data = {
             "business_name": "Business User Test",
             "country": "ALBANIA",
-            "business_identifier": "B99887766B"
+            "business_identifier": f"B{unique_id}B"  # Make it unique
         }
         
         response = requests.post(
