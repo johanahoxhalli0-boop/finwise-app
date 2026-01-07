@@ -2385,9 +2385,28 @@ async def check_business_access(user_id: str, business_id: str) -> tuple[bool, s
 # ============================================
 
 async def create_audit_log(invoice_id: str, user_id: str, user_role: str, 
-                           action: str, fields_changed: dict = None, comment: str = None):
-    """Create an audit log entry for invoice changes"""
-    audit_entry = {
+                           action: str, fields_changed: dict = None, comment: str = None,
+                           business_id: str = None, source: str = "api"):
+    """Create an audit log entry for invoice changes.
+    
+    This function creates entries in BOTH:
+    - db.audit_logs (legacy collection)
+    - db.unified_audit_logs (new unified collection)
+    """
+    now = datetime.now(timezone.utc)
+    
+    # Get business_id from invoice if not provided
+    if not business_id:
+        invoice = await db.invoices.find_one({"id": invoice_id}, {"_id": 0, "business_id": 1, "date": 1})
+        if invoice:
+            business_id = invoice.get("business_id")
+            # Extract period from date
+            period = invoice.get("date", "")[:7] if invoice.get("date") else None
+    else:
+        period = None
+    
+    # Legacy audit entry
+    legacy_entry = {
         "id": str(uuid.uuid4()),
         "invoice_id": invoice_id,
         "user_id": user_id,
@@ -2395,9 +2414,57 @@ async def create_audit_log(invoice_id: str, user_id: str, user_role: str,
         "action": action,
         "fields_changed": fields_changed or {},
         "comment": comment,
-        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "timestamp": now.isoformat(),
     }
-    await db.audit_logs.insert_one(audit_entry)
+    await db.audit_logs.insert_one(legacy_entry)
+    
+    # Map action to AuditActionType
+    action_type_map = {
+        "create": "INVOICE_CREATE",
+        "update": "INVOICE_UPDATE",
+        "approve": "INVOICE_APPROVE",
+        "flag": "INVOICE_FLAG_PROBLEM",
+        "resolve": "INVOICE_STATUS_CHANGE",
+    }
+    action_type = action_type_map.get(action, action.upper())
+    
+    # Transform fields_changed to changes list
+    changes = []
+    if fields_changed:
+        for field, values in fields_changed.items():
+            if isinstance(values, dict):
+                changes.append({
+                    "field": field,
+                    "from": values.get("old"),
+                    "to": values.get("new")
+                })
+    
+    # Create unified audit log entry
+    await create_unified_audit_log(
+        actor_user_id=user_id,
+        actor_role=user_role,
+        action_type=action_type,
+        entity_type="INVOICE",
+        entity_id=invoice_id,
+        business_id=business_id,
+        changes=changes,
+        period=period,
+        source=source,
+        metadata={"comment": comment} if comment else None
+    )
+    
+    # Also update invoice last_modified fields
+    await db.invoices.update_one(
+        {"id": invoice_id},
+        {"$set": {
+            "last_modified_at": now.isoformat(),
+            "last_modified_by": user_id,
+            "last_modified_role": user_role
+        }}
+    )
+    
+    logger.info(f"📝 Audit log: {action} on invoice {invoice_id} by {user_id} ({user_role})")
+    return legacy_entry
     logger.info(f"📝 Audit log: {action} on invoice {invoice_id} by {user_id} ({user_role})")
     return audit_entry
 
