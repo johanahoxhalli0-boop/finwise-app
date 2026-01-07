@@ -382,6 +382,7 @@ const NotificationBell = () => {
               {notifications.map((notification) => {
                 const style = getNotificationStyle(notification.type);
                 const IconComponent = style.icon;
+                const businessName = notification.metadata?.businessName || notification.business_name;
                 
                 return (
                   <div
@@ -400,6 +401,12 @@ const NotificationBell = () => {
                         <p className="text-sm font-medium text-foreground">
                           {notification.title}
                         </p>
+                        {/* Show business name prominently for EXPORT_READY */}
+                        {notification.type === 'EXPORT_READY' && businessName && (
+                          <p className="text-xs font-medium text-violet-600 mt-0.5">
+                            📁 {businessName}
+                          </p>
+                        )}
                         <p className="text-xs text-muted-foreground mt-0.5 truncate">
                           {notification.message || notification.business_name}
                         </p>
