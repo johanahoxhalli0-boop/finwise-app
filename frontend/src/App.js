@@ -329,7 +329,10 @@ const PricingCard = ({ plan, isYearly, onLockedFeatureClick, onStartTrial, onDem
           <Icon className="w-6 h-6 text-white" />
         </div>
         <CardTitle className="text-2xl">{plan.name}</CardTitle>
-        <CardDescription className="min-h-[40px]">{plan.description}</CardDescription>
+        {plan.subtitle && (
+          <p className="text-sm font-medium text-muted-foreground">{plan.subtitle}</p>
+        )}
+        <CardDescription className="min-h-[48px] mt-1">{plan.description}</CardDescription>
       </CardHeader>
       
       <CardContent className="flex-1">
