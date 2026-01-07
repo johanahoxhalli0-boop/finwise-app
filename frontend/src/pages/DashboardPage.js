@@ -293,7 +293,9 @@ const DashboardPage = () => {
         setCurrentBusinessInfo({
           id: firstBiz.id,
           name: firstBiz.name,
-          identifier: firstBiz.nipt
+          identifier: firstBiz.nipt,
+          country: firstBiz.country,
+          country_label: firstBiz.country_label
         });
       }
     } catch (err) {
