@@ -715,6 +715,58 @@ const SendExcelModal = ({
                 <p className="text-sm text-blue-600">Do të marrë njoftim brenda app-it</p>
               </div>
             </div>
+
+            {/* PRO Firm Submission Option - ONLY for firm members (STAFF role) */}
+            {isAccountant && canSubmitToPro && !submittedToPro && (
+              <div className="p-4 bg-gradient-to-r from-violet-50 to-indigo-50 rounded-xl border border-violet-200">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-violet-100 flex items-center justify-center">
+                    <Crown className="w-5 h-5 text-violet-600" />
+                  </div>
+                  <div className="flex-1">
+                    <p className="font-medium text-violet-900">Dërgo për Kontroll</p>
+                    <p className="text-sm text-violet-600">
+                      {firmMembership?.firm_name || 'Zyra juaj PRO'} do të kontrollojë punën
+                    </p>
+                  </div>
+                  <Button
+                    onClick={handleSubmitToPro}
+                    disabled={submittingToPro || loading}
+                    className="bg-violet-600 hover:bg-violet-700"
+                    data-testid="submit-to-pro-btn"
+                  >
+                    {submittingToPro ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        Duke dërguar...
+                      </>
+                    ) : (
+                      <>
+                        <Building2 className="w-4 h-4 mr-2" />
+                        Dorëzo për Kontroll
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* Success message after PRO submission */}
+            {isAccountant && submittedToPro && (
+              <div className="p-4 bg-emerald-50 rounded-xl border border-emerald-200">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center">
+                    <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                  </div>
+                  <div className="flex-1">
+                    <p className="font-medium text-emerald-900">U dorëzua për kontroll</p>
+                    <p className="text-sm text-emerald-600">
+                      Menaxheri i {firmMembership?.firm_name || 'zyrës PRO'} do ta kontrollojë punën tuaj
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Footer */}
@@ -732,29 +784,31 @@ const SendExcelModal = ({
                 <Button 
                   variant="outline" 
                   onClick={onClose}
-                  disabled={loading}
+                  disabled={loading || submittingToPro}
                   className="px-6"
                 >
-                  Anulo
+                  {submittedToPro ? 'Mbyll' : 'Anulo'}
                 </Button>
-                <Button 
-                  onClick={() => onConfirm(invoices)}
-                  disabled={loading}
-                  className="px-6 bg-emerald-600 hover:bg-emerald-700"
-                  data-testid="confirm-send-excel"
-                >
-                  {loading ? (
-                    <>
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      Duke dërguar...
-                    </>
-                  ) : (
-                    <>
-                      <Send className="w-4 h-4 mr-2" />
-                      Dërgo te Kontabilisti
-                    </>
-                  )}
-                </Button>
+                {!submittedToPro && (
+                  <Button 
+                    onClick={() => onConfirm(invoices)}
+                    disabled={loading || submittingToPro}
+                    className="px-6 bg-emerald-600 hover:bg-emerald-700"
+                    data-testid="confirm-send-excel"
+                  >
+                    {loading ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        Duke dërguar...
+                      </>
+                    ) : (
+                      <>
+                        <Send className="w-4 h-4 mr-2" />
+                        Dërgo te Kontabilisti
+                      </>
+                    )}
+                  </Button>
+                )}
               </div>
             </div>
           </DialogFooter>
