@@ -1104,13 +1104,58 @@ const DashboardPage = () => {
             <div className="mx-auto w-14 h-14 rounded-full bg-gradient-to-br from-blue-100 to-blue-200 flex items-center justify-center mb-3">
               <Download className="w-7 h-7 text-blue-600" />
             </div>
-            <DialogTitle className="text-center text-xl">Shkarko Excel</DialogTitle>
+            <DialogTitle className="text-center text-xl">
+              {isAccountant && currentBusinessInfo?.name 
+                ? `Shkarko Excel – ${currentBusinessInfo.name}`
+                : 'Shkarko Excel'
+              }
+            </DialogTitle>
             <DialogDescription className="text-center">
               Po shkarkoni Excel-in e muajit aktual
             </DialogDescription>
           </DialogHeader>
 
           <div className="py-4 space-y-4">
+            {/* Business Info for Accountants */}
+            {isAccountant && (
+              <div className="bg-violet-50 border border-violet-100 rounded-lg p-4 space-y-3">
+                <div className="flex items-center gap-2 text-violet-700 font-medium">
+                  <Building2 className="w-4 h-4" />
+                  Informacioni i Biznesit
+                </div>
+                
+                {/* Business Selector */}
+                {availableBusinesses.length > 1 && (
+                  <div className="space-y-1">
+                    <label className="text-xs text-violet-600">Zgjidhni Biznesin:</label>
+                    <select 
+                      className="w-full p-2 rounded border border-violet-200 bg-white text-sm"
+                      value={selectedBusinessId || ''}
+                      onChange={(e) => handleBusinessChange(e.target.value)}
+                      data-testid="business-selector"
+                    >
+                      {availableBusinesses.map((biz) => (
+                        <option key={biz.id} value={biz.id}>
+                          {biz.name} {biz.nipt ? `(${biz.nipt})` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+                
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <span className="text-violet-600">Biznesi:</span>
+                    <p className="font-medium text-violet-900">{currentBusinessInfo?.name || 'N/A'}</p>
+                  </div>
+                  <div>
+                    <span className="text-violet-600">NIPT/ID:</span>
+                    <p className="font-mono text-violet-900">{currentBusinessInfo?.identifier || 'N/A'}</p>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* Period Info */}
             <div className="bg-blue-50 border border-blue-100 rounded-lg p-4">
               <div className="flex items-center justify-between">
