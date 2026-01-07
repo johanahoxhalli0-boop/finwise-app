@@ -283,6 +283,9 @@ ACCOUNTANT_ONLY_TYPES = [
     NotificationType.BUSINESS_SUBSCRIPTION_ENDING.value,
     NotificationType.EXPORT_READY.value,
     NotificationType.INVOICE_STATUS_CHANGED.value,
+    # Work item response notifications (for STAFF in firms)
+    NotificationType.WORK_APPROVED.value,
+    NotificationType.WORK_REJECTED.value,
     # Legacy compatibility
     NotificationType.CLIENT_TRIAL_WARNING.value,
     NotificationType.CLIENT_TRIAL_EXPIRED.value,
