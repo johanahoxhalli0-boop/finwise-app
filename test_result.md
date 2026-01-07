@@ -68,4 +68,85 @@ NIPT Verification System for Accountant Free Plan Eligibility
 - Business: demo-business-001 (NIPT: K12345678A, verified by admin)
 
 ## Test Results
-(Testing agent will fill this section)
+
+### Backend Testing Completed - NIPT Verification System
+
+**Testing Date:** 2026-01-07  
+**Testing Agent:** Testing Subagent  
+**Test Scope:** NIPT Verification System for Accountant Free Plan Eligibility
+
+#### Test Summary: ✅ ALL TESTS PASSED (9/9)
+
+**Critical Backend Endpoints Tested:**
+
+1. **✅ GET /api/accountant/linked-businesses** 
+   - **Status:** WORKING
+   - **Result:** Returns linked businesses with NIPT status and eligibility fields
+   - **Details:** Total: 2 businesses, Qualifying: 0 (correct - trial subscriptions don't count)
+
+2. **✅ GET /api/accountant/eligibility**
+   - **Status:** WORKING  
+   - **Result:** Correctly calculates 0/10 qualifying businesses, is_free_eligible=false
+   - **Details:** Qualifying business logic working (requires NIPT verified + active PAID subscription)
+
+3. **✅ POST /api/businesses/{id}/set-nipt - Format Validation**
+   - **Status:** WORKING
+   - **Result:** Correctly rejects invalid format (123456789)
+   - **Details:** Albanian NIPT format enforced: Letter + 8 digits + Letter
+
+4. **✅ POST /api/businesses/{id}/set-nipt - Uniqueness Validation**
+   - **Status:** WORKING
+   - **Result:** Correctly rejects duplicate NIPT across different businesses
+   - **Details:** NIPT uniqueness properly enforced
+
+5. **✅ POST /api/businesses/{id}/set-nipt - Valid NIPT**
+   - **Status:** WORKING
+   - **Result:** Accepts valid NIPT (K11111111C), sets nipt_verified=false
+   - **Details:** NIPT set successfully, requires verification
+
+6. **✅ POST /api/businesses/{id}/request-verification**
+   - **Status:** WORKING
+   - **Result:** Successfully marks business as pending verification
+   - **Details:** Status: "pending_verification"
+
+7. **✅ POST /api/businesses/{id}/verify-nipt - Anti-Abuse Protection**
+   - **Status:** WORKING
+   - **Result:** Correctly blocks linked accountant from verifying their own business
+   - **Details:** Returns 403 with proper error message
+
+8. **✅ POST /api/businesses/{id}/verify-nipt - Admin Verification**
+   - **Status:** WORKING
+   - **Result:** Admin (admin-user-001) successfully verifies NIPT
+   - **Details:** Sets nipt_verified=true, verified_by=admin-user-001
+
+9. **✅ GET /api/businesses/{id}/nipt-status**
+   - **Status:** WORKING
+   - **Result:** Returns complete NIPT status including verification details
+   - **Details:** Shows NIPT, verification status, and verifier information
+
+#### Key Findings:
+
+**✅ NIPT Format Validation:** Albanian format (Letter + 8 digits + Letter) properly enforced  
+**✅ NIPT Uniqueness:** Duplicate NIPT rejection working across businesses  
+**✅ Anti-Abuse Protection:** Linked accountants cannot verify their own businesses  
+**✅ Admin-Only Verification:** Only admin users can verify NIPT  
+**✅ Eligibility Calculation:** Correctly shows 0/10 qualifying (trial doesn't count as active paid)  
+**✅ Qualifying Business Logic:** Requires both NIPT verified AND active PAID Business subscription  
+
+#### Test Data Validation:
+
+- **Admin User:** admin-user-001 (is_admin=true) - ✅ Working
+- **Accountant User:** accountant-user-001 - ✅ Properly linked to businesses
+- **Demo Business:** demo-business-001 - ✅ Linked to accountant
+- **NIPT Examples:** K12345678A, K87654321B, K11111111C, K33333333E - ✅ All working
+
+#### Status History:
+- **working:** true
+- **agent:** testing
+- **comment:** All 9 NIPT verification endpoints tested successfully. NIPT format validation, uniqueness enforcement, anti-abuse protection, and admin-only verification all working correctly. Eligibility calculation properly shows 0/10 qualifying businesses (trial subscriptions don't count as active paid). System ready for production use.
+
+#### Next Steps for Main Agent:
+- ✅ Backend NIPT verification system fully functional
+- ✅ All security measures (anti-abuse, admin-only verification) working
+- ✅ Eligibility calculation logic correct
+- **Recommendation:** System is ready - main agent can summarize and finish the implementation
