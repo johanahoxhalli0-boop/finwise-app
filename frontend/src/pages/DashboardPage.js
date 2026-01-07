@@ -1889,17 +1889,19 @@ const DashboardPage = () => {
         </DialogContent>
       </Dialog>
 
-      {/* NIPT Management Modal */}
-      <NIPTManagementModal
-        isOpen={showNIPTModal}
-        onClose={() => setShowNIPTModal(false)}
-        userId={CURRENT_USER_ID}
-        userRole={userRole}
-        onUpdate={() => {
-          fetchEligibility();
-          fetchUserInfo();
-        }}
-      />
+      {/* NIPT Management Modal - Only for Accountants */}
+      {isAccountant && (
+        <NIPTManagementModal
+          isOpen={showNIPTModal}
+          onClose={() => setShowNIPTModal(false)}
+          userId={CURRENT_USER_ID}
+          userRole={userRole}
+          onUpdate={() => {
+            fetchEligibility();
+            fetchUserInfo();
+          }}
+        />
+      )}
       
       {/* Toast notifications */}
       <Toaster />
