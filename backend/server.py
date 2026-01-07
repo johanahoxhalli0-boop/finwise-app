@@ -5089,9 +5089,13 @@ async def create_excel_export(request: CreateExportRequest):
         logger.info(f"✅ Export job completed: {export_job.id}")
         
         # Create notification for accountant
+        # P0 SECURITY: Use ACCOUNTANT scope
         if business.get("accountant_id"):
             notification = Notification(
-                to_user_id=business["accountant_id"],
+                scope=NotificationScope.ACCOUNTANT,
+                recipient_user_id=business["accountant_id"],
+                accountant_id=business["accountant_id"],
+                to_user_id=business["accountant_id"],  # Legacy
                 business_id=business["id"],
                 business_name=business["name"],
                 type=NotificationType.EXPORT_READY,
