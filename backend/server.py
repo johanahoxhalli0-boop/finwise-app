@@ -334,7 +334,29 @@ class Business(BaseModel):
     name: str
     owner_user_id: str
     accountant_id: Optional[str] = None
-    accountant_id: Optional[str] = None
+    
+    # Business Registration Fields (Onboarding)
+    country: Optional[str] = None  # KOSOVO, ALBANIA, NORTH_MACEDONIA, MONTENEGRO
+    business_identifier: Optional[str] = None  # NUI/NIPT/EDB/PIB (generic field)
+    business_identifier_status: str = "NOT_SET"  # NOT_SET, PENDING_VERIFICATION, VERIFIED, REJECTED
+    business_identifier_set_at: Optional[str] = None
+    business_identifier_verified_at: Optional[str] = None
+    business_identifier_verified_by: Optional[str] = None
+    business_identifier_verification_note: Optional[str] = None
+    
+    # Profile Completion
+    profile_completed: bool = False
+    profile_completed_at: Optional[str] = None
+    
+    # Legacy NIPT fields (keep for backward compatibility)
+    nipt: Optional[str] = None
+    nipt_verified: bool = False
+    nipt_verified_at: Optional[str] = None
+    nipt_verified_by: Optional[str] = None
+    nipt_verification_requested: bool = False
+    nipt_verification_requested_at: Optional[str] = None
+    nipt_verification_requested_by: Optional[str] = None
+    
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 # Request/Response models for exports and notifications
