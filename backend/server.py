@@ -1820,6 +1820,56 @@ async def can_approve_invoice(user: dict) -> tuple[bool, str]:
 
 
 # ============================================
+# Admin Verification Endpoints
+# ============================================
+
+@api_router.get("/admin/pending-verifications")
+async def get_pending_verifications(user_id: str):
+    """Get all pending NIPT verification requests (admin only)"""
+    
+    # Check if user is admin
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    is_admin = user.get("is_admin", False) or user.get("role") == "admin"
+    if not is_admin:
+        raise HTTPException(status_code=403, detail="Vetëm administratorët mund të shohin kërkesar për verifikim")
+    
+    # Get all businesses with pending verification
+    pending_businesses = await db.businesses.find(
+        {
+            "nipt_verification_requested": True,
+            "nipt_verified": {"$ne": True}
+        },
+        {"_id": 0}
+    ).to_list(1000)
+    
+    # Enrich with requester info
+    enriched = []
+    for biz in pending_businesses:
+        requester_id = biz.get("nipt_verification_requested_by")
+        requester = None
+        if requester_id:
+            requester = await db.users.find_one({"id": requester_id}, {"_id": 0, "id": 1, "email": 1, "name": 1})
+        
+        enriched.append({
+            "business_id": biz.get("id"),
+            "business_name": biz.get("name"),
+            "nipt": biz.get("nipt"),
+            "requested_at": biz.get("nipt_verification_requested_at"),
+            "requested_by": requester,
+            "owner_user_id": biz.get("owner_user_id"),
+            "accountant_id": biz.get("accountant_id"),
+        })
+    
+    return {
+        "count": len(enriched),
+        "pending_verifications": enriched
+    }
+
+
+# ============================================
 # Audit Log Functions
 # ============================================
 
