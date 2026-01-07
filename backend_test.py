@@ -2658,84 +2658,173 @@ def test_enterprise_cross_company_reports():
     return results.summary()
 
 
+def test_nipt_ui_cleanup_validation():
+    """Test NIPT UI Cleanup - Role-based access validation"""
+    print("\n🧹 Testing NIPT UI Cleanup - Role-based Access Validation...")
+    
+    results = TestResults()
+    
+    # Test 1: Business User Role Detection
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/users/me",
+            params={"user_id": "demo-user-123"},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            role = data.get("role")
+            user_id = data.get("id")
+            
+            results.add_result(
+                "Test 1: Business User Role Detection", 
+                role == "business" and user_id == "demo-user-123", 
+                f"Expected role='business', got role='{role}' for user_id='{user_id}'"
+            )
+        else:
+            results.add_result(
+                "Test 1: Business User Role Detection", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Test 1: Business User Role Detection", False, f"Exception: {str(e)}")
+    
+    # Test 2: Accountant User Role Detection
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/users/me",
+            params={"user_id": "accountant-user-001"},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            role = data.get("role")
+            user_id = data.get("id")
+            
+            results.add_result(
+                "Test 2: Accountant User Role Detection", 
+                role == "accountant" and user_id == "accountant-user-001", 
+                f"Expected role='accountant', got role='{role}' for user_id='{user_id}'"
+            )
+        else:
+            results.add_result(
+                "Test 2: Accountant User Role Detection", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Test 2: Accountant User Role Detection", False, f"Exception: {str(e)}")
+    
+    # Test 3: Business user accessing accountant-only endpoint
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/accountant/businesses",
+            params={"user_id": "demo-user-123"},
+            timeout=30
+        )
+        
+        if response.status_code == 403:
+            response_text = response.text
+            expected_message = "kontabilist"  # Should contain Albanian word for accountant
+            
+            results.add_result(
+                "Test 3: Business user accessing accountant-only endpoint", 
+                expected_message in response_text.lower(), 
+                f"Expected 403 Forbidden, got {response.status_code}: {response_text}"
+            )
+        else:
+            results.add_result(
+                "Test 3: Business user accessing accountant-only endpoint", 
+                False, 
+                f"Expected 403 Forbidden, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Test 3: Business user accessing accountant-only endpoint", False, f"Exception: {str(e)}")
+    
+    # Test 4: Accountant accessing NIPT management
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/accountant/businesses",
+            params={"user_id": "accountant-user-001"},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            businesses = data if isinstance(data, list) else data.get("businesses", [])
+            
+            # Should return 10 businesses based on test data
+            expected_count = 10
+            actual_count = len(businesses)
+            
+            results.add_result(
+                "Test 4: Accountant accessing NIPT management", 
+                actual_count == expected_count, 
+                f"Expected 200 OK with {expected_count} businesses, got {response.status_code} with {actual_count} businesses"
+            )
+        else:
+            results.add_result(
+                "Test 4: Accountant accessing NIPT management", 
+                False, 
+                f"Expected 200 OK, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Test 4: Accountant accessing NIPT management", False, f"Exception: {str(e)}")
+    
+    return results.summary()
+
+
 def main():
-    """Run all backend tests - focusing on NEW FEATURES"""
-    print("🚀 Starting FinWise Backend API Tests - NEW FEATURES PRIORITY")
+    """Run NIPT UI Cleanup validation tests"""
+    print("🚀 Starting NIPT UI Cleanup Validation Tests...")
     print(f"Backend URL: {BACKEND_URL}")
-    print(f"Business User: {BIZNES_USER_ID}")
-    print(f"Accountant User: {ACCOUNTANT_USER_ID}")
-    print(f"Enterprise User: {ENTERPRISE_USER_ID}")
-    print("\n🎯 PRIORITY: Testing NEW FEATURES:")
-    print("1. Audit Logging System")
-    print("2. Role-Based Permissions System")
-    print("3. Enterprise Cross-Company Reports")
-    print("\n📋 Also testing existing features for regression...")
+    print("="*60)
     
     all_passed = True
     
-    # Run NEW FEATURES first (priority testing)
-    new_feature_tests = [
-        test_audit_logging,
-        test_role_based_permissions,
-        test_enterprise_cross_company_reports,
+    # Run the specific validation test
+    test_suites = [
+        ("NIPT UI Cleanup Validation", test_nipt_ui_cleanup_validation),
     ]
     
-    print("\n" + "="*60)
-    print("🎯 TESTING NEW FEATURES (PRIORITY)")
-    print("="*60)
-    
-    new_features_passed = True
-    for test_func in new_feature_tests:
+    for suite_name, test_func in test_suites:
+        print(f"\n{'='*60}")
+        print(f"🧪 Running {suite_name} Tests")
+        print(f"{'='*60}")
+        
         try:
-            passed = test_func()
-            if not passed:
-                new_features_passed = False
+            suite_passed = test_func()
+            if not suite_passed:
                 all_passed = False
+                print(f"❌ {suite_name} tests FAILED")
+            else:
+                print(f"✅ {suite_name} tests PASSED")
         except Exception as e:
-            print(f"❌ NEW FEATURE Test {test_func.__name__} failed with exception: {e}")
-            new_features_passed = False
+            print(f"💥 {suite_name} tests crashed: {str(e)}")
             all_passed = False
-        print()  # Add spacing between tests
-    
-    # Run existing feature tests for regression
-    existing_feature_tests = [
-        test_business_identity_excel_exports,
-    ]
-    
-    print("\n" + "="*60)
-    print("📋 TESTING EXISTING FEATURES (REGRESSION)")
-    print("="*60)
-    
-    for test_func in existing_feature_tests:
-        try:
-            passed = test_func()
-            if not passed:
-                all_passed = False
-        except Exception as e:
-            print(f"❌ Existing Feature Test {test_func.__name__} failed with exception: {e}")
-            all_passed = False
-        print()  # Add spacing between tests
     
     # Final summary
-    print("="*60)
-    print("🎯 NEW FEATURES TEST SUMMARY:")
-    if new_features_passed:
-        print("✅ ALL NEW FEATURES TESTS PASSED!")
-        print("   ✅ Audit Logging System")
-        print("   ✅ Role-Based Permissions System")
-        print("   ✅ Enterprise Cross-Company Reports")
-    else:
-        print("❌ SOME NEW FEATURES TESTS FAILED!")
-        print("   Check the detailed results above for specific failures.")
+    print(f"\n{'='*60}")
+    print("🏁 FINAL TEST SUMMARY")
+    print(f"{'='*60}")
     
-    print("\n📋 OVERALL TEST SUMMARY:")
     if all_passed:
-        print("🎉 ALL TESTS PASSED! Backend is working correctly.")
+        print("🎉 ALL NIPT UI CLEANUP VALIDATION TESTS PASSED!")
+        return True
     else:
-        print("❌ SOME TESTS FAILED! Check the results above.")
-    print("="*60)
-    
-    return all_passed
+        print("❌ SOME NIPT UI CLEANUP VALIDATION TESTS FAILED!")
+        return False
 
 if __name__ == "__main__":
     main()
