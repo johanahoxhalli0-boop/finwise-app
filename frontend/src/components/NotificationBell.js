@@ -264,6 +264,25 @@ const NotificationBell = () => {
       );
     }
     
+    // VERIFICATION_REQUEST - Go to admin verifications
+    if (notification.type === 'VERIFICATION_REQUEST') {
+      return (
+        <Button
+          size="sm"
+          variant="default"
+          className={`h-7 text-xs ${style.ctaColor}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            handleVerificationRequest(notification);
+          }}
+          data-testid={`verification-btn-${notification.id}`}
+        >
+          <IconComponent className="w-3 h-3 mr-1" />
+          {style.ctaText}
+        </Button>
+      );
+    }
+    
     // EXPORT_READY - Download Excel (ONLY if export_job_id is valid)
     if (notification.type === 'EXPORT_READY') {
       const hasValidExportId = notification.export_job_id && notification.export_job_id.trim() !== '';
