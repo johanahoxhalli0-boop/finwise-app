@@ -2886,10 +2886,12 @@ def test_add_business_invite_system():
     
     # Test 3: POST /api/accountant/business-invites?user_id=accountant-user-001
     try:
+        import time
+        unique_id = str(int(time.time()))[-6:]  # Use last 6 digits of timestamp
         invite_data = {
             "business_name": "Test API Biz",
             "country": "ALBANIA",
-            "business_identifier": "A11223344A"
+            "business_identifier": f"A{unique_id}A"  # Make it unique
         }
         
         response = requests.post(
