@@ -2871,6 +2871,287 @@ async def send_excel_to_accountant(request: SendExcelRequest):
     }
 
 
+# ============================================
+# Audit Log Endpoints (Admin & Enterprise Only)
+# ============================================
+
+@api_router.get("/audit-logs/exports")
+async def get_export_audit_logs(
+    user_id: str, 
+    business_id: str = None,
+    action_type: str = None,
+    limit: int = 100,
+    skip: int = 0
+):
+    """Get export audit logs (Admin: all, Enterprise: own businesses only)
+    
+    Audit logs are WRITE-ONLY and cannot be modified or deleted.
+    """
+    # Check permission
+    has_perm, user_role, error = await check_permission(user_id, Permission.VIEW_AUDIT_LOGS)
+    if not has_perm:
+        raise HTTPException(status_code=403, detail=error)
+    
+    # Get user for business filtering
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    # Build query filter
+    query = {}
+    
+    # Admin can see all, Enterprise only their businesses
+    if user_role == "enterprise":
+        linked = user.get("linked_business_ids", [])
+        owned = user.get("business_id")
+        business_ids = linked + ([owned] if owned else [])
+        if business_ids:
+            query["business_id"] = {"$in": business_ids}
+        else:
+            return {"logs": [], "total": 0, "message": "Nuk keni biznese të lidhura"}
+    
+    # Filter by specific business if provided
+    if business_id:
+        # Verify user has access to this business
+        has_access, error = await check_business_access(user_id, business_id)
+        if not has_access:
+            raise HTTPException(status_code=403, detail=error)
+        query["business_id"] = business_id
+    
+    # Filter by action type if provided
+    if action_type:
+        query["action_type"] = action_type
+    
+    # Get total count
+    total = await db.export_audit_logs.count_documents(query)
+    
+    # Get logs (newest first)
+    logs = await db.export_audit_logs.find(
+        query, 
+        {"_id": 0}
+    ).sort("timestamp", -1).skip(skip).limit(limit).to_list(limit)
+    
+    # Log the audit log access (meta-audit!)
+    await create_export_audit_log(
+        user_id=user_id,
+        user_role=user_role,
+        action_type=AuditActionType.VIEW_AUDIT_LOGS,
+        metadata={
+            "query_business_id": business_id,
+            "query_action_type": action_type,
+            "results_count": len(logs),
+        }
+    )
+    
+    return {
+        "logs": logs,
+        "total": total,
+        "limit": limit,
+        "skip": skip,
+        "user_role": user_role,
+    }
+
+
+@api_router.get("/audit-logs/exports/stats")
+async def get_export_audit_stats(user_id: str, business_id: str = None):
+    """Get summary statistics of export audit logs"""
+    
+    # Check permission
+    has_perm, user_role, error = await check_permission(user_id, Permission.VIEW_AUDIT_LOGS)
+    if not has_perm:
+        raise HTTPException(status_code=403, detail=error)
+    
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    # Build query filter
+    query = {}
+    
+    if user_role == "enterprise":
+        linked = user.get("linked_business_ids", [])
+        owned = user.get("business_id")
+        business_ids = linked + ([owned] if owned else [])
+        if business_ids:
+            query["business_id"] = {"$in": business_ids}
+    
+    if business_id:
+        has_access, error = await check_business_access(user_id, business_id)
+        if not has_access:
+            raise HTTPException(status_code=403, detail=error)
+        query["business_id"] = business_id
+    
+    # Get counts by action type
+    pipeline = [
+        {"$match": query},
+        {"$group": {
+            "_id": "$action_type",
+            "count": {"$sum": 1},
+            "latest": {"$max": "$timestamp"}
+        }}
+    ]
+    
+    results = await db.export_audit_logs.aggregate(pipeline).to_list(100)
+    
+    stats = {
+        "by_action_type": {r["_id"]: {"count": r["count"], "latest": r["latest"]} for r in results},
+        "total_logs": sum(r["count"] for r in results),
+    }
+    
+    return stats
+
+
+# ============================================
+# Enterprise Cross-Company Reports
+# ============================================
+
+@api_router.get("/enterprise/cross-company-report")
+async def get_cross_company_report(user_id: str):
+    """Get aggregated cross-company report for Enterprise users
+    
+    Only ENTERPRISE role users can access this endpoint.
+    Returns: total revenue, total VAT, invoice count, per-business breakdown.
+    """
+    # Check permission
+    has_perm, user_role, error = await check_permission(user_id, Permission.VIEW_CROSS_COMPANY_REPORTS)
+    if not has_perm:
+        raise HTTPException(status_code=403, detail=error)
+    
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    # Get all linked businesses for enterprise user
+    linked = user.get("linked_business_ids", [])
+    owned = user.get("business_id")
+    
+    business_ids = linked.copy()
+    if owned and owned not in business_ids:
+        business_ids.append(owned)
+    
+    if not business_ids:
+        return {
+            "summary": {
+                "total_revenue": 0,
+                "total_vat": 0,
+                "total_invoices": 0,
+                "business_count": 0,
+            },
+            "businesses": [],
+            "user_role": user_role,
+        }
+    
+    # Get all businesses
+    businesses = await db.businesses.find(
+        {"id": {"$in": business_ids}},
+        {"_id": 0}
+    ).to_list(100)
+    
+    # Aggregate data for each business
+    total_revenue = 0
+    total_vat = 0
+    total_invoices = 0
+    business_breakdown = []
+    
+    for biz in businesses:
+        biz_id = biz.get("id")
+        
+        # Get invoices for this business
+        invoices = await db.invoices.find(
+            {"business_id": biz_id},
+            {"_id": 0}
+        ).to_list(10000)
+        
+        # Calculate totals
+        biz_revenue = 0
+        biz_vat = 0
+        status_counts = {"Aprovuar": 0, "Në Pritje": 0, "Me Probleme": 0}
+        
+        for inv in invoices:
+            amount = inv.get("amount", 0)
+            if isinstance(amount, str):
+                try:
+                    amount = float(amount.replace("€", "").replace(",", ".").strip())
+                except:
+                    amount = 0
+            biz_revenue += amount
+            biz_vat += inv.get("tvsh", amount * 0.2)
+            
+            status = inv.get("status", "")
+            if status in status_counts:
+                status_counts[status] += 1
+        
+        total_revenue += biz_revenue
+        total_vat += biz_vat
+        total_invoices += len(invoices)
+        
+        business_breakdown.append({
+            "id": biz_id,
+            "name": biz.get("name", "Pa emër"),
+            "nipt": biz.get("nipt", ""),
+            "invoice_count": len(invoices),
+            "revenue": round(biz_revenue, 2),
+            "vat": round(biz_vat, 2),
+            "status_counts": status_counts,
+        })
+    
+    # Sort by revenue (descending)
+    business_breakdown.sort(key=lambda x: x["revenue"], reverse=True)
+    
+    return {
+        "summary": {
+            "total_revenue": round(total_revenue, 2),
+            "total_vat": round(total_vat, 2),
+            "total_invoices": total_invoices,
+            "business_count": len(businesses),
+        },
+        "businesses": business_breakdown,
+        "user_role": user_role,
+    }
+
+
+# ============================================
+# Permission Check Endpoint
+# ============================================
+
+@api_router.get("/user/permissions")
+async def get_user_permissions(user_id: str):
+    """Get the permissions for a user based on their role"""
+    
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    effective_role = get_user_effective_role(user)
+    permissions = ROLE_PERMISSIONS.get(effective_role, set())
+    
+    # Convert to list of permission names
+    permission_list = [p.value for p in permissions]
+    
+    # Also include specific feature flags for frontend
+    feature_flags = {
+        "can_view_own_invoices": has_permission(effective_role, Permission.VIEW_OWN_INVOICES),
+        "can_view_assigned_businesses": has_permission(effective_role, Permission.VIEW_ASSIGNED_BUSINESSES),
+        "can_view_all_businesses": has_permission(effective_role, Permission.VIEW_ALL_BUSINESSES),
+        "can_download_own_excel": has_permission(effective_role, Permission.DOWNLOAD_OWN_EXCEL),
+        "can_download_business_excel": has_permission(effective_role, Permission.DOWNLOAD_BUSINESS_EXCEL),
+        "can_send_excel": has_permission(effective_role, Permission.SEND_EXCEL_TO_ACCOUNTANT),
+        "can_verify_nipt": has_permission(effective_role, Permission.VERIFY_NIPT),
+        "can_view_audit_logs": has_permission(effective_role, Permission.VIEW_AUDIT_LOGS),
+        "can_view_cross_company_reports": has_permission(effective_role, Permission.VIEW_CROSS_COMPANY_REPORTS),
+        "can_manage_users": has_permission(effective_role, Permission.MANAGE_USERS),
+        "is_admin": effective_role == "admin",
+        "is_enterprise": effective_role == "enterprise",
+    }
+    
+    return {
+        "user_id": user_id,
+        "effective_role": effective_role,
+        "permissions": permission_list,
+        "feature_flags": feature_flags,
+    }
+
+
 @api_router.get("/reports/summary")
 async def get_reports_summary(user_id: str, period: str = "current"):
     """Get reports summary for analytics page"""
