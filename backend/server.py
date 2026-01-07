@@ -2998,8 +2998,9 @@ async def download_excel(user_id: str, business_id: str = None):
     
     # Calculate total for audit log
     total_amount = sum(inv.get("amount", 0) for inv in invoices)
+    total_tvsh = sum(inv.get("tvsh", 0) for inv in invoices)
     
-    # Create audit log entry (WRITE-ONLY)
+    # Create legacy audit log entry (WRITE-ONLY)
     effective_role = get_user_effective_role(user)
     await create_export_audit_log(
         user_id=user_id,
@@ -3012,6 +3013,27 @@ async def download_excel(user_id: str, business_id: str = None):
             "year": year,
             "invoice_count": len(invoices),
             "total_amount": round(total_amount, 2),
+            "file_name": file_name,
+        }
+    )
+    
+    # Create UNIFIED audit log entry
+    await create_unified_audit_log(
+        actor_user_id=user_id,
+        actor_role=effective_role,
+        action_type="EXCEL_DOWNLOAD",
+        entity_type="EXCEL_EXPORT",
+        entity_id=None,
+        business_id=target_business_id,
+        changes=[],
+        period=f"{year}-{now.month:02d}",
+        source="dashboard",
+        metadata={
+            "month": month_name,
+            "year": year,
+            "invoice_count": len(invoices),
+            "total_amount": round(total_amount, 2),
+            "total_tvsh": round(total_tvsh, 2),
             "file_name": file_name,
         }
     )
