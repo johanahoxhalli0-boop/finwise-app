@@ -53,7 +53,7 @@ const pricingPlans = [
   {
     id: "accountant",
     name: "Kontabilist",
-    description: "Ideale për kontabilistë profesionalë",
+    description: "49€/muaj — FALAS vetëm me 10+ biznese AKTIVE (me NIPT të verifikuar + abonim Business aktiv)",
     monthlyPrice: 49,
     yearlyPrice: 490,
     icon: Calculator,
