@@ -5158,12 +5158,61 @@ async def get_notifications(user_id: str):
 
 @api_router.get("/notifications/unread-count")
 async def get_unread_count(user_id: str):
-    """Get unread notification count for a user"""
+    """
+    Get unread notification count for a user.
+    Uses same role-based filtering as GET /notifications.
+    """
     
-    count = await db.notifications.count_documents({
-        "to_user_id": user_id,
-        "is_read": False
-    })
+    # Get user info for role-based filtering
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        return {"unread_count": 0}
+    
+    user_role = user.get("role", "business")
+    user_business_id = user.get("business_id")
+    linked_business_ids = user.get("linked_business_ids", [])
+    is_admin = user.get("is_admin", False) or user_role == "admin"
+    
+    # Build query based on role (same logic as GET /notifications)
+    if is_admin:
+        query = {
+            "$or": [
+                {"to_user_id": user_id},
+                {"target_role": "admin"}
+            ],
+            "is_read": False
+        }
+    elif user_role in ["accountant", "kontabilist_pro"]:
+        query = {
+            "$or": [
+                {"to_user_id": user_id},
+                {"business_id": {"$in": linked_business_ids}} if linked_business_ids else {"to_user_id": user_id}
+            ],
+            "is_read": False
+        }
+    else:
+        # Business user
+        business_specific_types = [
+            "EXPORT_READY", "INVOICE_FLAG", "INVOICE_APPROVED",
+            "TRIAL_WARNING", "TRIAL_EXPIRED", "SUBSCRIPTION_UPDATED",
+            "BUSINESS_ID_VERIFIED", "BUSINESS_ID_REJECTED"
+        ]
+        
+        query = {
+            "$or": [
+                {"to_user_id": user_id},
+                {
+                    "$and": [
+                        {"business_id": user_business_id},
+                        {"type": {"$in": business_specific_types}}
+                    ]
+                } if user_business_id else {"to_user_id": user_id}
+            ],
+            "target_role": {"$nin": ["admin", "accountant"]},
+            "is_read": False
+        }
+    
+    count = await db.notifications.count_documents(query)
     
     return {"unread_count": count}
 
