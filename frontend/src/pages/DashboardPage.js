@@ -1202,33 +1202,6 @@ const DashboardPage = () => {
               </Card>
             )}
 
-            {/* NIPT Card for Business users */}
-            {!isAccountant && (
-              <Card className="border-blue-200 bg-blue-50/30">
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-lg flex items-center gap-2">
-                    <Shield className="w-5 h-5 text-blue-600" />
-                    NIPT i Biznesit
-                  </CardTitle>
-                  <CardDescription>Statusi i regjistrimit tuaj</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <Button
-                    variant="outline"
-                    className="w-full justify-start border-blue-200 hover:bg-blue-50"
-                    onClick={() => setShowNIPTModal(true)}
-                    data-testid="btn-nipt-business"
-                  >
-                    <FileSpreadsheet className="w-4 h-4 mr-2 text-blue-600" />
-                    Vendos / Shiko NIPT
-                  </Button>
-                  <p className="text-xs text-muted-foreground px-1 mt-2">
-                    NIPT-i i verifikuar siguron lidhjen e sigurt me kontabilistin.
-                  </p>
-                </CardContent>
-              </Card>
-            )}
-
             {/* Enterprise Cross-Company Overview */}
             {userPermissions?.feature_flags?.can_view_cross_company_reports && crossCompanyReport && (
               <Card className="border-indigo-200 bg-gradient-to-br from-indigo-50 to-purple-50">
