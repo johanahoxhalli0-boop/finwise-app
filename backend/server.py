@@ -3317,6 +3317,221 @@ async def get_current_business(user_id: str):
     return business
 
 
+# ============================================
+# NIPT Verification Endpoints
+# ============================================
+
+class SetNIPTRequest(BaseModel):
+    nipt: str
+
+class VerifyNIPTRequest(BaseModel):
+    verified_by: str  # User ID of accountant/admin verifying
+
+
+@api_router.post("/businesses/{business_id}/set-nipt")
+async def set_business_nipt(business_id: str, request: SetNIPTRequest, user_id: str):
+    """Set NIPT for a business (business owner only)"""
+    
+    nipt = request.nipt.strip().upper()
+    
+    if not nipt:
+        raise HTTPException(status_code=400, detail="NIPT nuk mund të jetë bosh")
+    
+    # Validate NIPT format (Albanian NIPT: letter + 8 digits + letter, e.g., K12345678A)
+    import re
+    if not re.match(r'^[A-Z]\d{8}[A-Z]$', nipt):
+        raise HTTPException(
+            status_code=400, 
+            detail="Formati i NIPT-it është i gabuar. Duhet të jetë: shkronjë + 8 shifra + shkronjë (p.sh. K12345678A)"
+        )
+    
+    # Check NIPT uniqueness
+    existing = await db.businesses.find_one({"nipt": nipt, "id": {"$ne": business_id}}, {"_id": 0})
+    if existing:
+        raise HTTPException(
+            status_code=400, 
+            detail="Ky NIPT është tashmë i regjistruar për një biznes tjetër"
+        )
+    
+    # Find business
+    business = await db.businesses.find_one({"id": business_id}, {"_id": 0})
+    
+    now = datetime.now(timezone.utc)
+    
+    if business:
+        # Update existing business
+        await db.businesses.update_one(
+            {"id": business_id},
+            {"$set": {
+                "nipt": nipt,
+                "nipt_verified": False,  # Reset verification when NIPT changes
+                "nipt_verified_at": None,
+                "nipt_verified_by": None,
+                "updated_at": now.isoformat()
+            }}
+        )
+    else:
+        # Create new business record
+        user = await db.users.find_one({"id": user_id}, {"_id": 0})
+        new_business = {
+            "id": business_id,
+            "name": user.get("name", "Business") if user else "Business",
+            "owner_user_id": user_id,
+            "accountant_id": None,
+            "nipt": nipt,
+            "nipt_verified": False,
+            "nipt_verified_at": None,
+            "nipt_verified_by": None,
+            "created_at": now.isoformat(),
+            "updated_at": now.isoformat()
+        }
+        await db.businesses.insert_one(new_business)
+    
+    return {
+        "ok": True,
+        "business_id": business_id,
+        "nipt": nipt,
+        "nipt_verified": False,
+        "message": "NIPT u vendos me sukses. Duhet të verifikohet nga kontabilisti."
+    }
+
+
+@api_router.post("/businesses/{business_id}/verify-nipt")
+async def verify_business_nipt(business_id: str, request: VerifyNIPTRequest):
+    """Verify NIPT for a business (accountant/admin only)"""
+    
+    # Get verifier info
+    verifier = await db.users.find_one({"id": request.verified_by}, {"_id": 0})
+    if not verifier:
+        raise HTTPException(status_code=404, detail="Përdoruesi verifikues nuk u gjet")
+    
+    # Only accountants can verify NIPT
+    if verifier.get("role") not in ["accountant", UserRole.ACCOUNTANT]:
+        raise HTTPException(
+            status_code=403, 
+            detail="Vetëm kontabilistët mund të verifikojnë NIPT-in"
+        )
+    
+    # Get business
+    business = await db.businesses.find_one({"id": business_id}, {"_id": 0})
+    if not business:
+        raise HTTPException(status_code=404, detail="Biznesi nuk u gjet")
+    
+    if not business.get("nipt"):
+        raise HTTPException(status_code=400, detail="Biznesi nuk ka NIPT të vendosur")
+    
+    if business.get("nipt_verified"):
+        return {
+            "ok": True,
+            "business_id": business_id,
+            "nipt": business.get("nipt"),
+            "nipt_verified": True,
+            "message": "NIPT është tashmë i verifikuar"
+        }
+    
+    now = datetime.now(timezone.utc)
+    
+    # Verify NIPT
+    await db.businesses.update_one(
+        {"id": business_id},
+        {"$set": {
+            "nipt_verified": True,
+            "nipt_verified_at": now.isoformat(),
+            "nipt_verified_by": request.verified_by,
+            "accountant_id": request.verified_by,  # Link business to accountant
+            "updated_at": now.isoformat()
+        }}
+    )
+    
+    # Also add business to accountant's linked_business_ids if not already there
+    accountant = await db.users.find_one({"id": request.verified_by}, {"_id": 0})
+    if accountant:
+        linked = accountant.get("linked_business_ids", [])
+        if business_id not in linked:
+            linked.append(business_id)
+            await db.users.update_one(
+                {"id": request.verified_by},
+                {"$set": {"linked_business_ids": linked}}
+            )
+    
+    return {
+        "ok": True,
+        "business_id": business_id,
+        "nipt": business.get("nipt"),
+        "nipt_verified": True,
+        "verified_at": now.isoformat(),
+        "verified_by": request.verified_by,
+        "message": "NIPT u verifikua me sukses"
+    }
+
+
+@api_router.get("/businesses/{business_id}/nipt-status")
+async def get_nipt_status(business_id: str):
+    """Get NIPT verification status for a business"""
+    
+    business = await db.businesses.find_one({"id": business_id}, {"_id": 0})
+    
+    if not business:
+        return {
+            "business_id": business_id,
+            "nipt": None,
+            "nipt_verified": False,
+            "nipt_verified_at": None,
+            "message": "Biznesi nuk u gjet"
+        }
+    
+    return {
+        "business_id": business_id,
+        "nipt": business.get("nipt"),
+        "nipt_verified": business.get("nipt_verified", False),
+        "nipt_verified_at": business.get("nipt_verified_at"),
+        "nipt_verified_by": business.get("nipt_verified_by")
+    }
+
+
+# ============================================
+# Accountant Eligibility Endpoint
+# ============================================
+
+@api_router.get("/accountant/eligibility")
+async def get_accountant_eligibility(user_id: str):
+    """
+    Get accountant's eligibility for FREE Kontabilist plan.
+    
+    Requirements for FREE:
+    - >= 10 QUALIFYING businesses
+    
+    A QUALIFYING business must have:
+    - NIPT verified (nipt_verified == true)
+    - Active PAID Business subscription (status == active, NOT trial)
+    - Linked to this accountant
+    """
+    
+    # Verify user is an accountant
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    if user.get("role") not in ["accountant", UserRole.ACCOUNTANT]:
+        raise HTTPException(
+            status_code=400, 
+            detail="Ky endpoint është vetëm për kontabilistët"
+        )
+    
+    eligibility = await compute_accountant_eligibility(user_id)
+    
+    return {
+        "user_id": user_id,
+        "qualifying_business_count": eligibility["qualifying_business_count"],
+        "total_linked_count": eligibility["total_linked_count"],
+        "required_for_free": ACCOUNTANT_FREE_THRESHOLD,
+        "is_free_eligible": eligibility["free_eligible"],
+        "effective_plan_status": eligibility["effective_plan_status"],
+        "businesses": eligibility.get("details", []),
+        "message": f"{'FALAS - Keni mjaftueshëm biznese të kualifikuara' if eligibility['free_eligible'] else f'Keni {eligibility[\"qualifying_business_count\"]}/{ACCOUNTANT_FREE_THRESHOLD} biznese të kualifikuara'}"
+    }
+
+
 # Include the router in the main app
 app.include_router(api_router)
 
