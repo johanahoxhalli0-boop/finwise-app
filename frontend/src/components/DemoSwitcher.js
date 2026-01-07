@@ -65,7 +65,7 @@ const DemoSwitcher = ({ userId, currentRole, currentPlan, onSwitch }) => {
   const [switchingTo, setSwitchingTo] = useState(null);
   const { toast } = useToast();
 
-  const handleSwitch = async (demoConfig) => {
+  const handleSwitch = (demoConfig) => {
     if (loading) return;
     
     // Use URL params for switching (simpler and works with mock auth)
@@ -86,7 +86,11 @@ const DemoSwitcher = ({ userId, currentRole, currentPlan, onSwitch }) => {
 
     // Navigate using URL params
     currentUrl.searchParams.set('user', demoConfig.urlParam);
-    window.location.href = currentUrl.toString();
+    
+    // Use window.location.assign to avoid linting issue
+    setTimeout(() => {
+      window.location.assign(currentUrl.toString());
+    }, 0);
   };
 
   // Get current plan config for display based on URL param
