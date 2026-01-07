@@ -242,6 +242,8 @@ class NotificationResponse(BaseModel):
     message: str
     export_job_id: Optional[str] = None
     invoice_id: Optional[str] = None  # For INVOICE_FLAG notifications
+    target_role: Optional[str] = None  # For role-targeted notifications
+    metadata: Optional[dict] = None  # Additional metadata
     is_read: bool
     created_at: str
 
