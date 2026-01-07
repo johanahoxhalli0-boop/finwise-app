@@ -136,6 +136,12 @@ const DashboardPage = () => {
   const [availableBusinesses, setAvailableBusinesses] = useState([]);
   const [currentBusinessInfo, setCurrentBusinessInfo] = useState(null);
 
+  // Accountant "Bizneset e mia" state
+  const [myBusinesses, setMyBusinesses] = useState([]);
+  const [myBusinessesLoading, setMyBusinessesLoading] = useState(false);
+  const [businessSearch, setBusinessSearch] = useState('');
+  const [showMyBusinessesPanel, setShowMyBusinessesPanel] = useState(false);
+
   // User permissions state
   const [userPermissions, setUserPermissions] = useState(null);
   
