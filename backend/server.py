@@ -3713,9 +3713,12 @@ async def complete_business_setup(request: BusinessSetupRequest, user_id: str):
     id_label = BUSINESS_ID_LABELS.get(request.country.upper(), "Business ID")
     
     for admin in admin_users:
+        # P0 SECURITY: Use GLOBAL_ADMIN scope - only admins should see this
         notification = {
             "id": str(uuid.uuid4()),
-            "to_user_id": admin["id"],
+            "scope": NotificationScope.GLOBAL_ADMIN,
+            "recipient_user_id": admin["id"],
+            "to_user_id": admin["id"],  # Legacy compatibility
             "business_id": business_id,
             "business_name": request.business_name.strip(),
             "type": NotificationType.VERIFICATION_REQUEST.value,
