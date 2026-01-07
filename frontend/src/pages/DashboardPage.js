@@ -676,7 +676,7 @@ const DashboardPage = () => {
 
   // Check if Business can edit this invoice
   const canBusinessEdit = (invoice) => {
-    if isAccountantOrPro return true; // Accountant can always edit
+    if (isAccountantOrPro) return true; // Accountant can always edit
     return invoice?.status !== 'Aprovuar'; // Business can edit if not approved
   };
 
