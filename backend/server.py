@@ -2556,6 +2556,145 @@ async def check_business_access(user_id: str, business_id: str) -> tuple[bool, s
 
 
 # ============================================
+# Notification Helper Functions
+# ============================================
+
+async def create_notification_with_audit(
+    notification_type: str,
+    recipient_role: str,
+    recipient_user_id: str,
+    title: str,
+    message: str,
+    business_id: Optional[str] = None,
+    business_name: Optional[str] = None,
+    accountant_id: Optional[str] = None,
+    cta: Optional[dict] = None,
+    meta: Optional[dict] = None,
+    actor_user_id: Optional[str] = None,
+    actor_role: Optional[str] = None,
+    scope: Optional[str] = None
+) -> dict:
+    """
+    Create a notification with proper schema and optional audit log linking.
+    
+    Args:
+        notification_type: NotificationType value
+        recipient_role: Target role (business, accountant, kontabilist_pro, admin)
+        recipient_user_id: Target user ID
+        title: Notification title
+        message: Notification message
+        business_id: Related business ID (if applicable)
+        business_name: Business display name
+        accountant_id: Related accountant ID (for ACCOUNTANT scope)
+        cta: Call-to-action {label, action, url?, export_job_id?, invoice_id?, business_id?}
+        meta: Metadata {period?, amount?, country?, business_identifier?, days_remaining?}
+        actor_user_id: User who triggered this notification (for audit)
+        actor_role: Role of the actor
+        scope: NotificationScope value (auto-determined if not provided)
+    
+    Returns:
+        Created notification document
+    """
+    now = datetime.now(timezone.utc)
+    notification_id = str(uuid.uuid4())
+    audit_event_id = None
+    
+    # Auto-determine scope if not provided
+    if scope is None:
+        if recipient_role == "admin":
+            scope = NotificationScope.GLOBAL_ADMIN
+        elif recipient_role == "kontabilist_pro":
+            scope = NotificationScope.ACCOUNTANT_PRO
+        elif recipient_role == "accountant" and accountant_id:
+            scope = NotificationScope.ACCOUNTANT
+        elif business_id:
+            scope = NotificationScope.BUSINESS
+        else:
+            scope = NotificationScope.USER
+    
+    # Create audit log if actor is provided (real user action)
+    if actor_user_id:
+        audit_event_id = str(uuid.uuid4())
+        audit_log = {
+            "id": audit_event_id,
+            "entity_type": "NOTIFICATION",
+            "entity_id": notification_id,
+            "business_id": business_id,
+            "actor_user_id": actor_user_id,
+            "actor_role": actor_role or "system",
+            "action_type": AuditActionType.NOTIFICATION_CREATED.value,
+            "changes": [],
+            "metadata": {
+                "notification_type": notification_type,
+                "recipient_user_id": recipient_user_id,
+                "recipient_role": recipient_role
+            },
+            "source": "system",
+            "created_at": now.isoformat()
+        }
+        await db.unified_audit_logs.insert_one(audit_log)
+    
+    # Build notification document with standard schema
+    notification = {
+        "id": notification_id,
+        # Type and targeting
+        "type": notification_type,
+        "recipient_role": recipient_role,
+        "recipient_user_id": recipient_user_id,
+        # Scope
+        "scope": scope if isinstance(scope, str) else scope.value,
+        # Business context
+        "business_id": business_id,
+        "business_name": business_name,
+        "accountant_id": accountant_id,
+        # Content
+        "title": title,
+        "message": message,
+        # CTA
+        "cta": cta,
+        # Metadata
+        "meta": meta,
+        # Audit linking
+        "audit_event_id": audit_event_id,
+        # Legacy fields for backward compatibility
+        "to_user_id": recipient_user_id,
+        "export_job_id": cta.get("export_job_id") if cta else None,
+        "invoice_id": cta.get("invoice_id") if cta else None,
+        "target_role": recipient_role.upper() if recipient_role else None,
+        "metadata": meta,  # Legacy metadata field
+        # Timestamps
+        "is_read": False,
+        "created_at": now.isoformat(),
+        "read_at": None
+    }
+    
+    await db.notifications.insert_one(notification)
+    logger.info(f"🔔 Created notification {notification_id} ({notification_type}) for {recipient_user_id}")
+    
+    return notification
+
+
+def build_export_cta(export_job_id: str, business_id: str) -> dict:
+    """Build CTA for EXPORT_READY notifications"""
+    return {
+        "label": "Shkarko Excel",
+        "action": "download",
+        "export_job_id": export_job_id,
+        "business_id": business_id
+    }
+
+
+def build_export_meta(period: str, invoice_count: int, file_name: str = None, business_identifier: str = None) -> dict:
+    """Build metadata for EXPORT_READY notifications"""
+    return {
+        "period": period,
+        "invoice_count": invoice_count,
+        "file_name": file_name,
+        "business_identifier": business_identifier
+    }
+
+
+# ============================================
 # Legacy Audit Log Functions (for invoices)
 # ============================================
 
