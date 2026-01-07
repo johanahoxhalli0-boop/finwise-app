@@ -8,13 +8,14 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { Toaster } from '@/components/ui/toaster';
 import { 
   Receipt, FileSpreadsheet, Send, Download, Building2, 
   BarChart3, Code, Lock, Sparkles, Upload, CheckCircle2,
   Clock, AlertTriangle, CreditCard, Settings, ExternalLink, Loader2, Plug, Mail, User,
-  Eye, Edit3, Save, X, Calendar, MessageSquare, ChevronRight, Shield, TrendingUp, PieChart
+  Eye, Edit3, Save, X, Calendar, MessageSquare, ChevronRight, Shield, TrendingUp, PieChart, Plus
 } from 'lucide-react';
 import { useTrialContext, FEATURES, getPlanDisplayName } from '@/context/TrialContext';
 import FeatureGate, { useFeatureAccess } from '@/components/FeatureGate';
