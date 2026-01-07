@@ -7,47 +7,45 @@
 ## Current Test Context
 
 ### Feature Implemented
-Business Identity in Excel Exports for Accountants (UX + Safety)
+Multi-Business Selection for Accountants + Per-Business Excel Export (P0)
 
 ### Changes Made
 
 1. **Backend (server.py)**:
-   - Updated `generate_excel_file()` to add metadata header rows:
-     * Biznesi: {businessName}
-     * NIPT/ID: {businessIdentifier}
-     * Periudha: {YYYY-MM}
-     * Eksportuar nga: {role}
-     * Eksportuar me: FinWise
-   - Added `sanitize_filename()` helper function
-   - Updated `GET /api/excel/download` endpoint:
-     * Now accepts optional `business_id` param for accountants
-     * Returns filename: `{BUSINESS_NAME}_{PERIOD}_FinWise.xlsx`
-   - Updated `GET /api/excel/preview` endpoint:
-     * Returns `business` object with id, name, identifier
-     * Returns `available_businesses` list for accountant selector
-   - Updated `POST /api/excel/send` endpoint:
-     * Includes business metadata in notification
-     * Uses sanitized filename with business name
+   - Created 10 demo businesses (seed data) with different names, NIPTs, countries
+   - Updated `ensure_demo_data()` to link all 10 businesses to accountant
+   - Added invoices for first 5 businesses for January 2026
+   - **NEW ENDPOINT** `GET /api/accountant/businesses`:
+     * Returns all businesses linked to an accountant
+     * Supports `search` parameter for filtering by name/NIPT
+     * Returns: id, name, nipt, country, country_label, invoice_count, total_amount
+   - **NEW ENDPOINT** `GET /api/accountant/business/{business_id}`:
+     * Returns detailed info for a specific business
+     * Includes invoice stats for current month
 
 2. **Frontend (DashboardPage.js)**:
-   - Added `selectedBusinessId` and `currentBusinessInfo` state
-   - Added `availableBusinesses` for accountant selector
-   - Updated download modal to show:
-     * Title with business name: "Shkarko Excel – {BusinessName}"
-     * Business selector dropdown for accountants with multiple businesses
-     * Business info: Biznesi + NIPT/ID
-     * Period and Total
-   - Updated download button to show business name for accountants
-   - Added guard for missing business context (shows toast)
-   - Updated `handleConfirmDownload` to pass business_id param
-
-3. **Frontend (NotificationBell.js)**:
-   - Added business name display for EXPORT_READY notifications
-   - Added guard for missing businessId in notification metadata
-   - Updated download success toast to include business name
+   - Added "Bizneset e mia" card for accountants with:
+     * Search box for filtering businesses
+     * Scrollable list (max-h-[240px]) of all linked businesses
+     * Each business shows: name, NIPT badge, country, invoice count, total amount, NIPT verified badge
+     * Click to select business for export
+     * Selected business highlighted with checkmark
+     * "Biznes aktiv për export" indicator bar
+   - Updated "Shkarko Excel" button:
+     * Disabled with tooltip when no business selected
+     * Shows business name in button text when selected
+   - Updated Download Excel Modal:
+     * Compact header showing business name + NIPT + country
+     * Business selector dropdown for quick switching
+     * Modal width reduced (520px for accountant)
+     * Vertical scroll for invoice table
+     * NO "Nuk dërgohet te kontabilisti" message for accountants (role-aware)
+   - Fixed role detection to use `/api/users/me` as source of truth
+   - Removed NIPT card duplication (now "Verifikimi NIPT" is separate smaller card)
 
 ### Test URLs
 - Accountant dashboard: http://localhost:3000/dashboard?user=accountant
+- Business dashboard: http://localhost:3000/dashboard?user=business (or no param)
 - Business dashboard: http://localhost:3000/dashboard
 
 ### Expected Behavior
