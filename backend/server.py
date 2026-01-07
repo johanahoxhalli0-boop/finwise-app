@@ -4509,6 +4509,53 @@ def _get_action_summary(action: str, fields_changed: dict) -> str:
     return summaries.get(action, action)
 
 
+def _map_legacy_action(action: str) -> str:
+    """Map legacy action names to new AuditActionType"""
+    mapping = {
+        "create": "INVOICE_CREATE",
+        "update": "INVOICE_UPDATE",
+        "approve": "INVOICE_APPROVE",
+        "flag": "INVOICE_FLAG_PROBLEM",
+        "resolve": "INVOICE_STATUS_CHANGE",
+    }
+    return mapping.get(action, action.upper() if action else "UNKNOWN")
+
+
+def _transform_legacy_changes(fields_changed: dict) -> list:
+    """Transform legacy fields_changed dict to new changes list format"""
+    changes = []
+    for field, values in fields_changed.items():
+        if isinstance(values, dict):
+            changes.append({
+                "field": field,
+                "from": values.get("old"),
+                "to": values.get("new")
+            })
+        else:
+            changes.append({
+                "field": field,
+                "from": None,
+                "to": values
+            })
+    return changes
+
+
+def _get_action_summary_new(action_type: str, changes: list) -> str:
+    """Generate human-readable summary of action (new format)"""
+    summaries = {
+        "INVOICE_CREATE": "Fatura u krijua",
+        "INVOICE_UPDATE": f"Fatura u përditësua ({len(changes)} fusha)",
+        "INVOICE_APPROVE": "Fatura u aprovua",
+        "INVOICE_FLAG_PROBLEM": "Fatura u shënua me probleme",
+        "INVOICE_STATUS_CHANGE": "Statusi u ndryshua",
+        "INVOICE_DELETE": "Fatura u fshi",
+        "EXCEL_PREVIEW": "Excel u shikua",
+        "EXCEL_DOWNLOAD": "Excel u shkarkua",
+        "EXCEL_SEND": "Excel u dërgua",
+    }
+    return summaries.get(action_type, action_type)
+
+
 # ============================================
 # User Info Endpoint
 # ============================================
