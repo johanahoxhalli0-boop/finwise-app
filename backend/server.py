@@ -2413,7 +2413,8 @@ async def ensure_demo_data():
         await db.invoices.insert_many(demo_invoices)
         logger.info(f"✅ Created {len(demo_invoices)} demo invoices")
     
-    return demo_business
+    # Return the first business for backward compatibility
+    return await db.businesses.find_one({"id": "demo-business-001"}, {"_id": 0})
 
 
 async def get_invoices_from_db(business_id: str, month: int = None, year: int = None):
