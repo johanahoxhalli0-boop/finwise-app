@@ -742,7 +742,7 @@ const DashboardPage = () => {
   };
 
   const handleMultiBusiness = () => {
-    if (hasKontabilist PROPlan() && checkAccess(FEATURES.MULTI_BUSINESS)) {
+    if (hasKontabilistProPlan() && checkAccess(FEATURES.MULTI_BUSINESS)) {
       toast({
         title: "Multi-Biznes",
         description: "Duke hapur menaxhimin multi-biznes...",
@@ -1449,7 +1449,7 @@ const DashboardPage = () => {
                 </div>
 
                 {/* API Akses - ONLY visible for Kontabilist PRO plan */}
-                {hasKontabilist PROPlan() && (
+                {hasKontabilistProPlan() && (
                   <div className="space-y-1">
                     <FeatureButton
                       feature={FEATURES.API_ACCESS}
@@ -1468,7 +1468,7 @@ const DashboardPage = () => {
                 )}
 
                 {/* Multi-Biznes - ONLY visible for Kontabilist PRO plan */}
-                {hasKontabilist PROPlan() && (
+                {hasKontabilistProPlan() && (
                   <FeatureButton
                     feature={FEATURES.MULTI_BUSINESS}
                     icon={Building2}
