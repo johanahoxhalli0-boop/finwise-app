@@ -273,7 +273,8 @@ const DashboardPage = () => {
     fetchInvoices();
     fetchExcelPreview();
     fetchSubscription();
-  }, [fetchUserInfo, fetchInvoices, fetchExcelPreview, fetchSubscription]);
+    fetchPermissions();
+  }, [fetchUserInfo, fetchInvoices, fetchExcelPreview, fetchSubscription, fetchPermissions]);
 
   // Fetch eligibility when role changes to accountant
   useEffect(() => {
@@ -281,6 +282,13 @@ const DashboardPage = () => {
       fetchEligibility();
     }
   }, [userRole, fetchEligibility]);
+
+  // Fetch cross-company report for enterprise users
+  useEffect(() => {
+    if (userPermissions?.feature_flags?.can_view_cross_company_reports) {
+      fetchCrossCompanyReport();
+    }
+  }, [userPermissions, fetchCrossCompanyReport]);
 
   // Re-fetch when filter changes
   useEffect(() => {
