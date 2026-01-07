@@ -127,6 +127,10 @@ const DashboardPage = () => {
   const [editForm, setEditForm] = useState({});
   const [saveLoading, setSaveLoading] = useState(false);
 
+  // NIPT Management Modal state
+  const [showNIPTModal, setShowNIPTModal] = useState(false);
+  const [eligibilityData, setEligibilityData] = useState(null);
+
   // Fetch current user info
   const fetchUserInfo = useCallback(async () => {
     try {
