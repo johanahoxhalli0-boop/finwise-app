@@ -3109,17 +3109,186 @@ def test_add_business_invite_system():
     return results.summary()
 
 
+def test_add_business_invite_system_quick_retest():
+    """Quick re-test after fixes for Add Business Invite System"""
+    print("\n🏢 Quick Re-test: Add Business Invite System...")
+    
+    results = TestResults()
+    
+    # Test data
+    business_user = "demo-user-123"
+    accountant_user = "accountant-user-001"
+    admin_user = "admin"
+    
+    # Test 1: Business User Access Blocked
+    print("\n1. Testing Business User Access Blocked...")
+    try:
+        response = requests.post(
+            f"{BACKEND_URL}/accountant/business-invites",
+            params={"user_id": business_user},
+            json={
+                "business_name": "Test",
+                "country": "ALBANIA",
+                "business_identifier": "TEST12345"
+            },
+            timeout=30
+        )
+        
+        if response.status_code == 403:
+            response_text = response.text
+            expected_message = "Vetëm kontabilistët dhe enterprise mund të shtojnë biznese"
+            
+            results.add_result(
+                "Business User Access Blocked", 
+                expected_message in response_text, 
+                f"403 Forbidden with message: {response_text}"
+            )
+        else:
+            results.add_result(
+                "Business User Access Blocked", 
+                False, 
+                f"Expected 403, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Business User Access Blocked", False, f"Exception: {str(e)}")
+    
+    # Test 2: Admin Pending Invites
+    print("\n2. Testing Admin Pending Invites...")
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/admin/pending-business-invites",
+            params={"user_id": admin_user},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            count = data.get("count", 0)
+            pending_invites = data.get("pending_invites", [])
+            
+            results.add_result(
+                "Admin Pending Invites", 
+                count > 0 and isinstance(pending_invites, list), 
+                f"200 OK with count: {count}, pending_invites array length: {len(pending_invites)}"
+            )
+        else:
+            results.add_result(
+                "Admin Pending Invites", 
+                False, 
+                f"Expected 200, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Admin Pending Invites", False, f"Exception: {str(e)}")
+    
+    # Test 3: Admin Verify Business (first get a pending business ID)
+    print("\n3. Testing Admin Verify Business...")
+    pending_business_id = None
+    
+    # First, get a pending business ID from test 2
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/admin/pending-business-invites",
+            params={"user_id": admin_user},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            pending_invites = data.get("pending_invites", [])
+            if pending_invites and len(pending_invites) > 0:
+                pending_business_id = pending_invites[0].get("id")
+        
+        if pending_business_id:
+            # Now verify the business
+            response = requests.post(
+                f"{BACKEND_URL}/admin/verify-business",
+                params={"user_id": admin_user},
+                json={
+                    "business_id": pending_business_id,
+                    "approved": True
+                },
+                timeout=30
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                status = data.get("status")
+                
+                results.add_result(
+                    "Admin Verify Business", 
+                    status == "VERIFIED", 
+                    f"200 OK with status: {status}"
+                )
+            else:
+                results.add_result(
+                    "Admin Verify Business", 
+                    False, 
+                    f"Expected 200, got {response.status_code}: {response.text}",
+                    response.text
+                )
+        else:
+            results.add_result(
+                "Admin Verify Business", 
+                False, 
+                "No pending business ID found to verify"
+            )
+            
+    except Exception as e:
+        results.add_result("Admin Verify Business", False, f"Exception: {str(e)}")
+    
+    # Test 4: Updated Accountant Stats
+    print("\n4. Testing Updated Accountant Stats...")
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/accountant/business-stats",
+            params={"user_id": accountant_user},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            verified_count = data.get("verified_count", 0)
+            is_free_eligible = data.get("is_free_eligible", False)
+            progress_tier = data.get("progress_tier", {})
+            
+            # Check if verified count increased and is_free_eligible is correct
+            has_verified_count = verified_count > 0
+            has_progress_tier = isinstance(progress_tier, dict) and "label" in progress_tier
+            
+            results.add_result(
+                "Updated Accountant Stats", 
+                has_verified_count and has_progress_tier, 
+                f"Verified count: {verified_count}, Free eligible: {is_free_eligible}, Progress tier: {progress_tier.get('label', 'N/A')}"
+            )
+        else:
+            results.add_result(
+                "Updated Accountant Stats", 
+                False, 
+                f"Expected 200, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Updated Accountant Stats", False, f"Exception: {str(e)}")
+    
+    return results.summary()
+
+
 def main():
     """Run Add Business Invite System and Progress Tier tests"""
-    print("🚀 Starting Add Business Invite System and Progress Tier Tests...")
+    print("🚀 Starting Add Business Invite System Quick Re-test...")
     print(f"Backend URL: {BACKEND_URL}")
     print("="*60)
     
     all_passed = True
     
-    # Run the specific test
+    # Run the specific quick re-test
     test_suites = [
-        ("Add Business Invite System and Progress Tier", test_add_business_invite_system),
+        ("Add Business Invite System Quick Re-test", test_add_business_invite_system_quick_retest),
     ]
     
     for suite_name, test_func in test_suites:
