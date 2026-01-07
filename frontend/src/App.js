@@ -914,6 +914,7 @@ function App() {
                 <Route path="/checkout" element={<CheckoutPage />} />
                 <Route path="/checkout/success" element={<CheckoutSuccessPage />} />
                 <Route path="/checkout/cancel" element={<CheckoutCancelPage />} />
+                <Route path="/admin/verifikime" element={<AdminVerificationsPage />} />
               </Routes>
             </React.Suspense>
           </NotificationProvider>
