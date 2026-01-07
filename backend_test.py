@@ -2150,6 +2150,514 @@ def test_admin_notification_system():
     return results.summary()
 
 
+def test_audit_logging():
+    """Test Audit Logging System - NEW FEATURE"""
+    print("\n📋 Testing Audit Logging System...")
+    
+    results = TestResults()
+    
+    # Test data
+    admin_user = "admin-user-001"
+    accountant_user = "accountant-user-001"
+    enterprise_user = "enterprise-user-001"
+    business_user = "demo-user-123"
+    
+    # Test 1: GET /api/audit-logs/exports?user_id=admin-user-001 (Admin can see all)
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/audit-logs/exports",
+            params={"user_id": admin_user},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            logs = data.get("logs", [])
+            user_role = data.get("user_role")
+            
+            # Check that admin gets logs and has admin role
+            has_logs = isinstance(logs, list)
+            is_admin = user_role == "admin"
+            
+            # Check log structure if logs exist
+            valid_log_structure = True
+            if logs:
+                first_log = logs[0]
+                required_fields = ["user_id", "user_role", "business_id", "action_type", "timestamp", "metadata"]
+                valid_log_structure = all(field in first_log for field in required_fields)
+            
+            results.add_result(
+                "Audit Logs - Admin can view all export logs", 
+                has_logs and is_admin and valid_log_structure, 
+                f"User role: {user_role}, Log count: {len(logs)}, Valid structure: {valid_log_structure}"
+            )
+        else:
+            results.add_result(
+                "Audit Logs - Admin can view all export logs", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Audit Logs - Admin can view all export logs", False, f"Exception: {str(e)}")
+    
+    # Test 2: GET /api/audit-logs/exports?user_id=accountant-user-001 (Accountant should be blocked)
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/audit-logs/exports",
+            params={"user_id": accountant_user},
+            timeout=30
+        )
+        
+        if response.status_code == 403:
+            response_text = response.text
+            permission_denied = "permission" in response_text.lower() or "access" in response_text.lower() or "admin" in response_text.lower()
+            
+            results.add_result(
+                "Audit Logs - Accountant blocked from viewing logs", 
+                permission_denied, 
+                f"Correctly blocked with 403: {response_text}"
+            )
+        else:
+            results.add_result(
+                "Audit Logs - Accountant blocked from viewing logs", 
+                False, 
+                f"Expected 403, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Audit Logs - Accountant blocked from viewing logs", False, f"Exception: {str(e)}")
+    
+    # Test 3: GET /api/audit-logs/exports/stats?user_id=admin-user-001
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/audit-logs/exports/stats",
+            params={"user_id": admin_user},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            stats = data.get("stats", {})
+            
+            # Check stats structure
+            expected_stats = ["total_exports", "exports_by_action", "exports_by_user_role", "recent_activity"]
+            has_valid_stats = all(stat in stats for stat in expected_stats)
+            
+            results.add_result(
+                "Audit Logs - Admin can view export stats", 
+                has_valid_stats, 
+                f"Stats keys: {list(stats.keys()) if stats else None}"
+            )
+        else:
+            results.add_result(
+                "Audit Logs - Admin can view export stats", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Audit Logs - Admin can view export stats", False, f"Exception: {str(e)}")
+    
+    # Test 4: Enterprise user should see only their own business logs
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/audit-logs/exports",
+            params={"user_id": enterprise_user},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            logs = data.get("logs", [])
+            user_role = data.get("user_role")
+            
+            # Enterprise should get logs but filtered to their businesses
+            has_logs = isinstance(logs, list)
+            is_enterprise = user_role == "enterprise"
+            
+            results.add_result(
+                "Audit Logs - Enterprise can view own business logs", 
+                has_logs and is_enterprise, 
+                f"User role: {user_role}, Log count: {len(logs)}"
+            )
+        else:
+            results.add_result(
+                "Audit Logs - Enterprise can view own business logs", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Audit Logs - Enterprise can view own business logs", False, f"Exception: {str(e)}")
+    
+    return results.summary()
+
+
+def test_role_based_permissions():
+    """Test Role-Based Permissions System - NEW FEATURE"""
+    print("\n🔐 Testing Role-Based Permissions System...")
+    
+    results = TestResults()
+    
+    # Test data
+    admin_user = "admin-user-001"
+    accountant_user = "accountant-user-001"
+    enterprise_user = "enterprise-user-001"
+    business_user = "demo-user-123"
+    
+    # Test 1: GET /api/user/permissions?user_id=demo-user-123 (Business)
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/user/permissions",
+            params={"user_id": business_user},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            permissions = data.get("permissions", [])
+            user_role = data.get("user_role")
+            
+            # Business should have only basic permissions
+            expected_business_permissions = ["VIEW_OWN_INVOICES", "DOWNLOAD_OWN_EXCEL"]
+            has_correct_permissions = all(perm in permissions for perm in expected_business_permissions)
+            no_extra_permissions = not any(perm in permissions for perm in ["VIEW_ALL_BUSINESSES", "VIEW_AUDIT_LOGS", "FULL_ACCESS"])
+            
+            results.add_result(
+                "Permissions - Business user has correct permissions", 
+                has_correct_permissions and no_extra_permissions and user_role == "business", 
+                f"Role: {user_role}, Permissions: {permissions}"
+            )
+        else:
+            results.add_result(
+                "Permissions - Business user has correct permissions", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Permissions - Business user has correct permissions", False, f"Exception: {str(e)}")
+    
+    # Test 2: GET /api/user/permissions?user_id=accountant-user-001 (Accountant)
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/user/permissions",
+            params={"user_id": accountant_user},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            permissions = data.get("permissions", [])
+            user_role = data.get("user_role")
+            
+            # Accountant should have extended permissions
+            expected_accountant_permissions = [
+                "VIEW_OWN_INVOICES", "VIEW_ASSIGNED_BUSINESSES", 
+                "DOWNLOAD_OWN_EXCEL", "DOWNLOAD_BUSINESS_EXCEL", "SEND_EXCEL_TO_ACCOUNTANT"
+            ]
+            has_correct_permissions = all(perm in permissions for perm in expected_accountant_permissions)
+            no_admin_permissions = not any(perm in permissions for perm in ["FULL_ACCESS", "MANAGE_USERS"])
+            
+            results.add_result(
+                "Permissions - Accountant user has correct permissions", 
+                has_correct_permissions and no_admin_permissions and user_role == "accountant", 
+                f"Role: {user_role}, Permissions: {permissions}"
+            )
+        else:
+            results.add_result(
+                "Permissions - Accountant user has correct permissions", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Permissions - Accountant user has correct permissions", False, f"Exception: {str(e)}")
+    
+    # Test 3: GET /api/user/permissions?user_id=enterprise-user-001 (Enterprise)
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/user/permissions",
+            params={"user_id": enterprise_user},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            permissions = data.get("permissions", [])
+            user_role = data.get("user_role")
+            
+            # Enterprise should have advanced permissions
+            expected_enterprise_permissions = [
+                "VIEW_ALL_BUSINESSES", "VIEW_AUDIT_LOGS", "VIEW_CROSS_COMPANY_REPORTS"
+            ]
+            has_correct_permissions = all(perm in permissions for perm in expected_enterprise_permissions)
+            no_full_access = "FULL_ACCESS" not in permissions  # Only admin should have FULL_ACCESS
+            
+            results.add_result(
+                "Permissions - Enterprise user has correct permissions", 
+                has_correct_permissions and no_full_access and user_role == "enterprise", 
+                f"Role: {user_role}, Permissions: {permissions}"
+            )
+        else:
+            results.add_result(
+                "Permissions - Enterprise user has correct permissions", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Permissions - Enterprise user has correct permissions", False, f"Exception: {str(e)}")
+    
+    # Test 4: GET /api/user/permissions?user_id=admin-user-001 (Admin)
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/user/permissions",
+            params={"user_id": admin_user},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            permissions = data.get("permissions", [])
+            user_role = data.get("user_role")
+            
+            # Admin should have FULL_ACCESS
+            has_full_access = "FULL_ACCESS" in permissions
+            is_admin = user_role == "admin"
+            
+            results.add_result(
+                "Permissions - Admin user has FULL_ACCESS", 
+                has_full_access and is_admin, 
+                f"Role: {user_role}, Has FULL_ACCESS: {has_full_access}, Total permissions: {len(permissions)}"
+            )
+        else:
+            results.add_result(
+                "Permissions - Admin user has FULL_ACCESS", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Permissions - Admin user has FULL_ACCESS", False, f"Exception: {str(e)}")
+    
+    # Test 5: Access restriction test - Accountant trying to access fake business
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/excel/download",
+            params={"user_id": accountant_user, "business_id": "fake-business-999"},
+            timeout=30
+        )
+        
+        if response.status_code == 403:
+            response_text = response.text
+            access_denied = "access" in response_text.lower() or "permission" in response_text.lower() or "authorized" in response_text.lower()
+            
+            results.add_result(
+                "Permissions - Accountant blocked from accessing unassigned business", 
+                access_denied, 
+                f"Correctly blocked with 403: {response_text}"
+            )
+        else:
+            results.add_result(
+                "Permissions - Accountant blocked from accessing unassigned business", 
+                False, 
+                f"Expected 403, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Permissions - Accountant blocked from accessing unassigned business", False, f"Exception: {str(e)}")
+    
+    # Test 6: Business user trying to access enterprise features
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/enterprise/cross-company-report",
+            params={"user_id": business_user},
+            timeout=30
+        )
+        
+        if response.status_code == 403:
+            response_text = response.text
+            access_denied = "enterprise" in response_text.lower() or "permission" in response_text.lower()
+            
+            results.add_result(
+                "Permissions - Business user blocked from enterprise features", 
+                access_denied, 
+                f"Correctly blocked with 403: {response_text}"
+            )
+        else:
+            results.add_result(
+                "Permissions - Business user blocked from enterprise features", 
+                False, 
+                f"Expected 403, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Permissions - Business user blocked from enterprise features", False, f"Exception: {str(e)}")
+    
+    return results.summary()
+
+
+def test_enterprise_cross_company_reports():
+    """Test Enterprise Cross-Company Reports - NEW FEATURE"""
+    print("\n🏢 Testing Enterprise Cross-Company Reports...")
+    
+    results = TestResults()
+    
+    # Test data
+    admin_user = "admin-user-001"
+    accountant_user = "accountant-user-001"
+    enterprise_user = "enterprise-user-001"
+    business_user = "demo-user-123"
+    
+    # Test 1: GET /api/enterprise/cross-company-report?user_id=enterprise-user-001 (should work)
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/enterprise/cross-company-report",
+            params={"user_id": enterprise_user},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            summary = data.get("summary", {})
+            businesses = data.get("businesses", [])
+            user_role = data.get("user_role")
+            
+            # Check summary structure
+            expected_summary_fields = ["total_revenue", "total_vat", "total_invoices", "business_count"]
+            has_valid_summary = all(field in summary for field in expected_summary_fields)
+            
+            # Check businesses structure
+            valid_business_structure = True
+            if businesses:
+                first_business = businesses[0]
+                expected_business_fields = ["id", "name", "nipt", "invoice_count", "revenue", "vat", "status_counts"]
+                valid_business_structure = all(field in first_business for field in expected_business_fields)
+            
+            is_enterprise_role = user_role == "enterprise"
+            
+            results.add_result(
+                "Cross-Company Reports - Enterprise user can access reports", 
+                has_valid_summary and valid_business_structure and is_enterprise_role, 
+                f"Role: {user_role}, Business count: {len(businesses)}, Summary fields: {list(summary.keys())}"
+            )
+        else:
+            results.add_result(
+                "Cross-Company Reports - Enterprise user can access reports", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Cross-Company Reports - Enterprise user can access reports", False, f"Exception: {str(e)}")
+    
+    # Test 2: GET /api/enterprise/cross-company-report?user_id=accountant-user-001 (should fail)
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/enterprise/cross-company-report",
+            params={"user_id": accountant_user},
+            timeout=30
+        )
+        
+        if response.status_code == 403:
+            response_text = response.text
+            access_denied = "enterprise" in response_text.lower() or "permission" in response_text.lower() or "access" in response_text.lower()
+            
+            results.add_result(
+                "Cross-Company Reports - Accountant blocked from reports", 
+                access_denied, 
+                f"Correctly blocked with 403: {response_text}"
+            )
+        else:
+            results.add_result(
+                "Cross-Company Reports - Accountant blocked from reports", 
+                False, 
+                f"Expected 403, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Cross-Company Reports - Accountant blocked from reports", False, f"Exception: {str(e)}")
+    
+    # Test 3: GET /api/enterprise/cross-company-report?user_id=demo-user-123 (should fail)
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/enterprise/cross-company-report",
+            params={"user_id": business_user},
+            timeout=30
+        )
+        
+        if response.status_code == 403:
+            response_text = response.text
+            access_denied = "enterprise" in response_text.lower() or "permission" in response_text.lower() or "access" in response_text.lower()
+            
+            results.add_result(
+                "Cross-Company Reports - Business user blocked from reports", 
+                access_denied, 
+                f"Correctly blocked with 403: {response_text}"
+            )
+        else:
+            results.add_result(
+                "Cross-Company Reports - Business user blocked from reports", 
+                False, 
+                f"Expected 403, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Cross-Company Reports - Business user blocked from reports", False, f"Exception: {str(e)}")
+    
+    # Test 4: Admin should also be able to access cross-company reports
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/enterprise/cross-company-report",
+            params={"user_id": admin_user},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            summary = data.get("summary", {})
+            businesses = data.get("businesses", [])
+            user_role = data.get("user_role")
+            
+            # Admin should get comprehensive data
+            has_summary = "total_revenue" in summary and "business_count" in summary
+            has_businesses = isinstance(businesses, list)
+            is_admin = user_role == "admin"
+            
+            results.add_result(
+                "Cross-Company Reports - Admin can access reports", 
+                has_summary and has_businesses and is_admin, 
+                f"Role: {user_role}, Business count: {len(businesses)}, Has summary: {has_summary}"
+            )
+        else:
+            results.add_result(
+                "Cross-Company Reports - Admin can access reports", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Cross-Company Reports - Admin can access reports", False, f"Exception: {str(e)}")
+    
+    return results.summary()
+
+
 def main():
     """Run Business Identity in Excel Exports tests"""
     print("🚀 Starting FinWise Backend Tests - Business Identity in Excel Exports")
