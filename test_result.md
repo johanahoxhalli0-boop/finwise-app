@@ -739,3 +739,118 @@ Quick validation test for NIPT UI Cleanup feature - all role-based access contro
 - ✅ Add Business modal opens and submits successfully
 - ✅ New business appears with "⏳ Në pritje" status
 - ✅ Counter updates: "⏳ 2 në pritje" after adding new business
+
+---
+
+## Backend Testing Results - Add Business Invite System and Progress Tier
+
+**Test Date:** January 2026  
+**Testing Agent:** Backend Testing Subagent  
+**Test Status:** ⚠️ MOSTLY SUCCESSFUL (7/9 tests passed)
+
+### 🎯 ADD BUSINESS INVITE SYSTEM TEST SUMMARY
+
+The Add Business Invite System and Progress Tier feature is mostly working correctly with 2 critical issues identified:
+
+#### ✅ PASSED TESTS (7/9):
+
+**1. ✅ GET /api/accountant/business-stats?user_id=accountant-user-001**
+   - Returns verified_count: 11, pending_count: 3, progress_tier: ✅ PASS
+   - Progress tier structure complete: label, current, target, is_free_eligible ✅ PASS
+   - Free eligibility logic working: >=10 verified = true ✅ PASS
+   - Progress tier shows "Rritje" with 11/50 businesses
+
+**2. ✅ GET /api/accountant/businesses?user_id=accountant-user-001**
+   - Returns 14 businesses with required fields: status, status_label, nipt_verified ✅ PASS
+   - Includes verified_count, pending_count, progress_tier in response ✅ PASS
+   - Business data structure correct and complete
+
+**3. ✅ POST /api/accountant/business-invites?user_id=accountant-user-001**
+   - Successfully creates business invite: ✅ PASS
+   - Returns: ok=true, status="PENDING_VERIFICATION", business_id ✅ PASS
+   - Response format matches specification
+
+**4. ✅ POST /api/accountant/business-invites (Duplicate Identifier)**
+   - Correctly rejects duplicate identifier with 400 error: ✅ PASS
+   - Error message: "Ky identifikues biznesi është tashmë i regjistruar" ✅ PASS
+   - Global unique identifier check working
+
+**5. ✅ POST /api/admin/verify-business**
+   - Admin can approve business verification: ✅ PASS
+   - Returns: ok=true, status="VERIFIED", message ✅ PASS
+   - Business status updated correctly
+
+**6. ✅ Updated Stats After Verification**
+   - Verified count increases after admin approval: ✅ PASS
+   - Pending count decreases appropriately: ✅ PASS
+   - Stats calculation working correctly
+
+#### ❌ FAILED TESTS (2/9):
+
+**1. ❌ CRITICAL ISSUE: Business User Access Control**
+   - **Problem**: Business users can create business invites (should be blocked)
+   - **Expected**: 403 Forbidden for business users
+   - **Actual**: 200 OK - business invite created successfully
+   - **Impact**: Security vulnerability - business users bypassing accountant-only restriction
+
+**2. ❌ CRITICAL ISSUE: Admin Pending Invites Endpoint**
+   - **Problem**: GET /api/admin/pending-business-invites returns empty list
+   - **Expected**: List of pending businesses including newly created ones
+   - **Actual**: Empty array (0 businesses)
+   - **Impact**: Admin cannot see pending businesses for verification
+
+### 📊 BACKEND IMPLEMENTATION STATUS
+
+#### ✅ WORKING FEATURES:
+- ✅ Progress tier calculation and display
+- ✅ Business stats endpoint with complete data structure
+- ✅ Business invite creation for accountants
+- ✅ Duplicate identifier validation (global uniqueness)
+- ✅ Admin business verification workflow
+- ✅ Stats updates after verification
+- ✅ Free plan eligibility logic (>=10 verified businesses)
+
+#### ❌ CRITICAL ISSUES REQUIRING FIXES:
+1. **Access Control Bug**: Business users can access accountant-only endpoints
+2. **Admin Pending List**: Admin cannot view pending business invites
+
+### 🔍 DETAILED TEST RESULTS
+
+#### API Endpoint Tests:
+- ✅ Business stats endpoint: Complete data structure with progress tier
+- ✅ Accountant businesses endpoint: All required fields present
+- ✅ Business invite creation: Working for accountants
+- ❌ Business user restriction: Not enforced (security issue)
+- ❌ Admin pending invites: Returns empty list
+- ✅ Admin verification: Working correctly
+- ✅ Stats updates: Reflecting changes after verification
+
+#### Data Integrity Tests:
+- ✅ Progress tier calculation: "Rritje" tier (11/50) correctly calculated
+- ✅ Free eligibility: True for >=10 verified businesses
+- ✅ Duplicate prevention: Global identifier uniqueness enforced
+- ✅ Status transitions: PENDING_VERIFICATION → VERIFIED working
+- ✅ Counter updates: Verified/pending counts updating correctly
+
+#### Rate Limiting Tests:
+- ⚠️ **NOT TESTED**: Max 20 pending invites per accountant (requires separate test)
+
+### 🚨 IMMEDIATE ACTION REQUIRED
+
+**HIGH PRIORITY:**
+1. **Fix Business User Access Control**: Implement proper role-based access control for POST /api/accountant/business-invites
+2. **Fix Admin Pending Invites Endpoint**: Ensure GET /api/admin/pending-business-invites returns correct data
+3. **Test Rate Limiting**: Verify 20 pending invites limit per accountant
+
+**MEDIUM PRIORITY:**
+1. **Notification System**: Verify admin notifications are created for new business invites
+2. **Email Integration**: Test email sending for business invites (if implemented)
+
+### 📋 NEXT STEPS
+
+- **Backend fixes needed** for 2 critical access control and data retrieval issues
+- **Rate limiting testing** should be added to test suite
+- **Notification system testing** should be expanded
+- All other core functionality is working correctly
+
+**Status:** ⚠️ ADD BUSINESS INVITE SYSTEM MOSTLY WORKING - 2 CRITICAL FIXES NEEDED
