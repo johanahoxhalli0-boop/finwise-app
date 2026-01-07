@@ -128,6 +128,23 @@ class User(BaseModel):
     linked_business_ids: List[str] = []  # For accountants - businesses they manage
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
+
+# Business Model (for NIPT verification and accountant eligibility)
+class Business(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+    owner_user_id: str  # The business user who owns this business
+    accountant_id: Optional[str] = None  # Linked accountant
+    nipt: Optional[str] = None  # Albanian NIPT (Tax ID)
+    nipt_verified: bool = False
+    nipt_verified_at: Optional[datetime] = None
+    nipt_verified_by: Optional[str] = None  # User ID who verified (accountant/admin)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
 # Invoice Model (stored in MongoDB)
 class Invoice(BaseModel):
     model_config = ConfigDict(extra="ignore")
