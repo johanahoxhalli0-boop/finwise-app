@@ -5112,15 +5112,23 @@ async def create_excel_export(request: CreateExportRequest):
 
 
 @api_router.get("/notifications", response_model=List[NotificationResponse])
-async def get_notifications(user_id: str):
+async def get_notifications(user_id: str, all: bool = False):
     """
     Get notifications for a user (newest first).
     
-    Filtering by role:
-    - BUSINESS: Only notifications for own business + user-specific notifications
-    - ACCOUNTANT/KONTABILIST_PRO: Notifications for all linked businesses
-    - ADMIN: All notifications
+    P0 SECURITY: Role-based filtering with scope system.
+    
+    Filtering rules:
+    - BUSINESS: Only notifications where:
+        - recipient_user_id == user_id (USER scope)
+        - OR (scope == BUSINESS AND business_id == user's business_id)
+    - ACCOUNTANT/KONTABILIST_PRO: Only notifications where:
+        - recipient_user_id == user_id (USER scope)
+        - OR (scope == ACCOUNTANT AND accountant_id == user_id)
+        - OR (scope == BUSINESS AND business_id IN user's linked_business_ids)
+    - ADMIN: Only GLOBAL_ADMIN scope by default, or all if ?all=true
     """
+    await ensure_demo_data()
     
     # Get user info for role-based filtering
     user = await db.users.find_one({"id": user_id}, {"_id": 0})
@@ -5132,83 +5140,159 @@ async def get_notifications(user_id: str):
     linked_business_ids = user.get("linked_business_ids", [])
     is_admin = user.get("is_admin", False) or user_role == "admin"
     
-    # Build query based on role
+    # Build query based on role (P0 SECURITY FILTERING)
     if is_admin:
-        # Admin sees all notifications targeted to them or global admin notifications
-        query = {
-            "$or": [
-                {"to_user_id": user_id},
-                {"target_role": "admin"}
-            ]
-        }
+        if all:
+            # Admin with ?all=true sees everything
+            query = {}
+        else:
+            # Admin sees GLOBAL_ADMIN scope + direct notifications to them
+            query = {
+                "$or": [
+                    {"scope": NotificationScope.GLOBAL_ADMIN},
+                    {"recipient_user_id": user_id},
+                    # Legacy support
+                    {"to_user_id": user_id},
+                    {"target_role": {"$in": ["admin", "ADMIN"]}}
+                ]
+            }
     elif user_role in ["accountant", "kontabilist_pro"]:
         # Accountant/PRO sees:
-        # - Notifications directly to them
-        # - Notifications for any of their linked businesses
-        query = {
-            "$or": [
-                {"to_user_id": user_id},
-                {"business_id": {"$in": linked_business_ids}} if linked_business_ids else {"to_user_id": user_id}
-            ]
-        }
-    else:
-        # Business user sees ONLY:
-        # - Notifications directly to them
-        # - Notifications for their own business
-        # - User-specific notifications (trial, subscription, etc.)
-        business_specific_types = [
-            "EXPORT_READY", "INVOICE_FLAG", "INVOICE_APPROVED",
-            "TRIAL_WARNING", "TRIAL_EXPIRED", "SUBSCRIPTION_UPDATED",
-            "BUSINESS_ID_VERIFIED", "BUSINESS_ID_REJECTED"
+        # - Notifications directly to them (USER scope)
+        # - Notifications for accountant (ACCOUNTANT scope with their ID)
+        # - Notifications for linked businesses (BUSINESS scope)
+        or_conditions = [
+            # USER scope: Direct to this user
+            {"recipient_user_id": user_id},
+            # Legacy: to_user_id
+            {"to_user_id": user_id},
+            # ACCOUNTANT scope: Targeted to this accountant
+            {"$and": [
+                {"scope": NotificationScope.ACCOUNTANT},
+                {"accountant_id": user_id}
+            ]}
         ]
         
+        # Add BUSINESS scope for linked businesses
+        if linked_business_ids:
+            or_conditions.append({
+                "$and": [
+                    {"scope": NotificationScope.BUSINESS},
+                    {"business_id": {"$in": linked_business_ids}}
+                ]
+            })
+            # Legacy: business_id without scope (assume BUSINESS scope)
+            or_conditions.append({
+                "$and": [
+                    {"scope": {"$exists": False}},
+                    {"business_id": {"$in": linked_business_ids}},
+                    {"target_role": {"$nin": ["admin", "ADMIN"]}}
+                ]
+            })
+        
+        query = {"$or": or_conditions}
+    else:
+        # BUSINESS user - STRICT FILTERING (P0 SECURITY)
+        # Only sees notifications that are:
+        # 1. Directly to them (USER scope or legacy to_user_id)
+        # 2. For their business (BUSINESS scope with their business_id)
+        # MUST NOT see notifications for other businesses or accountants!
+        
+        or_conditions = [
+            # USER scope: Direct to this user
+            {"recipient_user_id": user_id},
+            # Legacy: to_user_id equals this user
+            {"to_user_id": user_id}
+        ]
+        
+        if user_business_id:
+            # BUSINESS scope: Only for their own business
+            or_conditions.append({
+                "$and": [
+                    {"scope": NotificationScope.BUSINESS},
+                    {"business_id": user_business_id}
+                ]
+            })
+            # Legacy notifications: Must have matching business_id AND be for business users
+            or_conditions.append({
+                "$and": [
+                    {"scope": {"$exists": False}},
+                    {"business_id": user_business_id},
+                    {"target_role": {"$nin": ["admin", "ADMIN", "accountant", "ACCOUNTANT"]}}
+                ]
+            })
+        
         query = {
-            "$or": [
-                # Direct notifications to this user
-                {"to_user_id": user_id},
-                # Notifications for their business that are business-relevant
-                {
-                    "$and": [
-                        {"business_id": user_business_id},
-                        {"type": {"$in": business_specific_types}}
-                    ]
-                } if user_business_id else {"to_user_id": user_id}
+            "$and": [
+                {"$or": or_conditions},
+                # NEVER show GLOBAL_ADMIN or ACCOUNTANT scope to business users
+                {"scope": {"$nin": [NotificationScope.GLOBAL_ADMIN, NotificationScope.ACCOUNTANT]}}
             ]
         }
-        
-        # Exclude notifications meant for accountants/admins
-        query["target_role"] = {"$nin": ["admin", "accountant"]}
+        # For legacy notifications without scope, exclude admin-targeted ones
+        query["target_role"] = {"$nin": ["admin", "ADMIN"]}
     
     notifications = await db.notifications.find(
         query,
         {"_id": 0}
     ).sort("created_at", -1).to_list(100)
     
-    # Ensure all notifications have required fields with defaults
+    # Normalize and ensure all notifications have required fields with defaults
+    normalized = []
     for notif in notifications:
-        if "export_job_id" not in notif or notif["export_job_id"] is None:
-            notif["export_job_id"] = None
-        if "invoice_id" not in notif or notif["invoice_id"] is None:
-            notif["invoice_id"] = None
-        if "target_role" not in notif:
-            notif["target_role"] = None
-        if "metadata" not in notif:
-            notif["metadata"] = None
+        # Handle legacy migration: infer scope from existing fields
+        if "scope" not in notif or notif.get("scope") is None:
+            # Infer scope from legacy data
+            if notif.get("target_role") in ["admin", "ADMIN"]:
+                notif["scope"] = NotificationScope.GLOBAL_ADMIN
+            elif notif.get("recipient_user_id") or notif.get("to_user_id"):
+                # Check if it's user-specific (trial, subscription)
+                user_specific_types = ["TRIAL_WARNING", "TRIAL_EXPIRED", "SUBSCRIPTION_UPDATED", "PROFILE_INCOMPLETE"]
+                if notif.get("type") in user_specific_types:
+                    notif["scope"] = NotificationScope.USER
+                elif notif.get("business_id") and notif.get("business_id") != "system":
+                    notif["scope"] = NotificationScope.BUSINESS
+                else:
+                    notif["scope"] = NotificationScope.USER
+            elif notif.get("business_id"):
+                notif["scope"] = NotificationScope.BUSINESS
+            else:
+                notif["scope"] = NotificationScope.USER
+        
+        # Set recipient_user_id from legacy to_user_id if not set
+        if not notif.get("recipient_user_id") and notif.get("to_user_id"):
+            notif["recipient_user_id"] = notif["to_user_id"]
+        
+        # Ensure all required fields exist
+        notif.setdefault("export_job_id", None)
+        notif.setdefault("invoice_id", None)
+        notif.setdefault("target_role", None)
+        notif.setdefault("metadata", None)
+        notif.setdefault("recipient_user_id", None)
+        notif.setdefault("recipient_role", None)
+        notif.setdefault("accountant_id", None)
+        notif.setdefault("to_user_id", notif.get("recipient_user_id"))
+        notif.setdefault("business_name", "")
+        notif.setdefault("business_id", None)
+        
         # Ensure export_job_id and invoice_id are strings if they have values
         if notif["export_job_id"] and not isinstance(notif["export_job_id"], str):
             notif["export_job_id"] = str(notif["export_job_id"])
         if notif["invoice_id"] and not isinstance(notif["invoice_id"], str):
             notif["invoice_id"] = str(notif["invoice_id"])
+        
+        normalized.append(notif)
     
-    return notifications
+    return normalized
 
 
 @api_router.get("/notifications/unread-count")
 async def get_unread_count(user_id: str):
     """
     Get unread notification count for a user.
-    Uses same role-based filtering as GET /notifications.
+    Uses same role-based filtering as GET /notifications (P0 SECURITY).
     """
+    await ensure_demo_data()
     
     # Get user info for role-based filtering
     user = await db.users.find_one({"id": user_id}, {"_id": 0})
@@ -5224,38 +5308,64 @@ async def get_unread_count(user_id: str):
     if is_admin:
         query = {
             "$or": [
+                {"scope": NotificationScope.GLOBAL_ADMIN},
+                {"recipient_user_id": user_id},
                 {"to_user_id": user_id},
-                {"target_role": "admin"}
+                {"target_role": {"$in": ["admin", "ADMIN"]}}
             ],
             "is_read": False
         }
     elif user_role in ["accountant", "kontabilist_pro"]:
-        query = {
-            "$or": [
-                {"to_user_id": user_id},
-                {"business_id": {"$in": linked_business_ids}} if linked_business_ids else {"to_user_id": user_id}
-            ],
-            "is_read": False
-        }
-    else:
-        # Business user
-        business_specific_types = [
-            "EXPORT_READY", "INVOICE_FLAG", "INVOICE_APPROVED",
-            "TRIAL_WARNING", "TRIAL_EXPIRED", "SUBSCRIPTION_UPDATED",
-            "BUSINESS_ID_VERIFIED", "BUSINESS_ID_REJECTED"
+        or_conditions = [
+            {"recipient_user_id": user_id},
+            {"to_user_id": user_id},
+            {"$and": [
+                {"scope": NotificationScope.ACCOUNTANT},
+                {"accountant_id": user_id}
+            ]}
         ]
+        if linked_business_ids:
+            or_conditions.append({
+                "$and": [
+                    {"scope": NotificationScope.BUSINESS},
+                    {"business_id": {"$in": linked_business_ids}}
+                ]
+            })
+            or_conditions.append({
+                "$and": [
+                    {"scope": {"$exists": False}},
+                    {"business_id": {"$in": linked_business_ids}},
+                    {"target_role": {"$nin": ["admin", "ADMIN"]}}
+                ]
+            })
+        query = {"$or": or_conditions, "is_read": False}
+    else:
+        # BUSINESS user - STRICT FILTERING
+        or_conditions = [
+            {"recipient_user_id": user_id},
+            {"to_user_id": user_id}
+        ]
+        if user_business_id:
+            or_conditions.append({
+                "$and": [
+                    {"scope": NotificationScope.BUSINESS},
+                    {"business_id": user_business_id}
+                ]
+            })
+            or_conditions.append({
+                "$and": [
+                    {"scope": {"$exists": False}},
+                    {"business_id": user_business_id},
+                    {"target_role": {"$nin": ["admin", "ADMIN", "accountant", "ACCOUNTANT"]}}
+                ]
+            })
         
         query = {
-            "$or": [
-                {"to_user_id": user_id},
-                {
-                    "$and": [
-                        {"business_id": user_business_id},
-                        {"type": {"$in": business_specific_types}}
-                    ]
-                } if user_business_id else {"to_user_id": user_id}
+            "$and": [
+                {"$or": or_conditions},
+                {"scope": {"$nin": [NotificationScope.GLOBAL_ADMIN, NotificationScope.ACCOUNTANT]}}
             ],
-            "target_role": {"$nin": ["admin", "accountant"]},
+            "target_role": {"$nin": ["admin", "ADMIN"]},
             "is_read": False
         }
     
