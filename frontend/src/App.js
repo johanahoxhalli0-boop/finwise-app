@@ -24,7 +24,7 @@ const TRIAL_DAYS = 7;
 // Accountant free eligibility threshold
 const ACCOUNTANT_FREE_THRESHOLD = 10;
 
-// Pricing data - Updated with 3 plans: Business 25€, Kontabilist 49€, Enterprise 99€
+// Pricing data - Updated with 3 plans: Business 25€, Kontabilist 49€, Kontabilist PRO 99€
 const pricingPlans = [
   {
     id: "business",
@@ -435,7 +435,7 @@ const PricingPageContent = () => {
   const getDemoUserId = () => {
     const userType = searchParams.get('user');
     if (userType === 'accountant') return 'accountant-user-001';
-    if (userType === 'enterprise') return 'enterprise-user-001';
+    if (userType === 'kontabilist_pro') return 'kontabilist-pro-user-001';
     return 'demo-user-123';
   };
 
@@ -492,7 +492,7 @@ const PricingPageContent = () => {
     const planConfig = {
       business: { role: 'business', plan: 'BUSINESS' },
       accountant: { role: 'accountant', plan: 'ACCOUNTANT' },
-      enterprise: { role: 'accountant', plan: 'ENTERPRISE' },
+      kontabilist_pro: { role: 'accountant', plan: 'KONTABILIST_PRO' },
     };
     
     const config = planConfig[planId] || planConfig.business;
@@ -512,8 +512,8 @@ const PricingPageContent = () => {
         
         // Redirect to dashboard with appropriate user param
         let dashboardUrl = '/dashboard';
-        if (config.role === 'accountant' && config.plan === 'ENTERPRISE') {
-          dashboardUrl = '/dashboard?user=enterprise';
+        if (config.role === 'accountant' && config.plan === 'KONTABILIST_PRO') {
+          dashboardUrl = '/dashboard?user=kontabilist_pro';
         } else if (config.role === 'accountant') {
           dashboardUrl = '/dashboard?user=accountant';
         }
@@ -887,13 +887,13 @@ const ReportsPage = React.lazy(() => import('@/pages/ReportsPage'));
 const AdminVerificationsPage = React.lazy(() => import('@/pages/AdminVerificationsPage'));
 
 function App() {
-  // Demo user IDs - use URL params to switch between business, accountant, enterprise, and admin
+  // Demo user IDs - use URL params to switch between business, accountant, kontabilist_pro, and admin
   const getDefaultUserId = () => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const userType = params.get('user');
       if (userType === 'accountant') return 'accountant-user-001';
-      if (userType === 'enterprise') return 'enterprise-user-001';
+      if (userType === 'kontabilist_pro') return 'kontabilist-pro-user-001';
       if (userType === 'admin') return 'admin-user-001';
     }
     return 'demo-user-123';

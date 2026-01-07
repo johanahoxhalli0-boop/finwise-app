@@ -37,10 +37,10 @@ const DEMO_PLANS = [
     description: '49€/muaj',
   },
   {
-    id: 'enterprise',
-    name: 'Enterprise',
-    role: 'accountant', // Enterprise users have accountant role with extra features
-    plan: 'ENTERPRISE',
+    id: 'kontabilist_pro',
+    name: 'Kontabilist PRO',
+    role: 'accountant', // Kontabilist PRO users have accountant role with extra features
+    plan: 'KONTABILIST_PRO',
     icon: Crown,
     color: 'bg-violet-100 text-violet-700 hover:bg-violet-200',
     description: '99€/muaj + API',

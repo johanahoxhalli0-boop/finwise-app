@@ -18,7 +18,7 @@ const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 const STRIPE_PUBLISHABLE_KEY = process.env.REACT_APP_STRIPE_PUBLISHABLE_KEY;
 
-// Plan details with features - Updated pricing: Business 25€, Kontabilist 49€, Enterprise 99€
+// Plan details with features - Updated pricing: Business 25€, Kontabilist 49€, Kontabilist PRO 99€
 const planDetails = {
   business: {
     id: 'business',
@@ -59,9 +59,9 @@ const planDetails = {
     ],
     description: 'Ideale për kontabilistë profesionalë',
   },
-  enterprise: {
-    id: 'enterprise',
-    name: 'Enterprise',
+  kontabilist_pro: {
+    id: 'kontabilist_pro',
+    name: 'Kontabilist PRO',
     icon: Shield,
     color: 'from-violet-500 to-violet-600',
     colorLight: 'bg-violet-50 border-violet-200',
