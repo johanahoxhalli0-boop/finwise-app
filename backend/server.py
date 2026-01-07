@@ -608,24 +608,39 @@ class ExportJobResponse(BaseModel):
     completed_at: Optional[str] = None
 
 class NotificationResponse(BaseModel):
+    """
+    Standard notification schema with type safety and audit linking.
+    """
     id: str
-    # New scope-based fields
-    scope: Optional[str] = None
+    # Type and targeting (required)
+    type: str  # NotificationType value
+    recipient_role: Optional[str] = None  # business, accountant, kontabilist_pro, admin
     recipient_user_id: Optional[str] = None
-    recipient_role: Optional[str] = None
+    # Scope for filtering
+    scope: Optional[str] = None  # NotificationScope value
+    # Business context
     business_id: Optional[str] = None
-    accountant_id: Optional[str] = None
-    # Legacy fields (backward compatible)
-    to_user_id: Optional[str] = None
     business_name: Optional[str] = None
-    type: NotificationType
+    accountant_id: Optional[str] = None
+    # Content
     title: str
     message: str
+    # CTA (Call-to-Action)
+    cta: Optional[dict] = None  # {label, action, url?, export_job_id?, invoice_id?, business_id?}
+    # Metadata
+    meta: Optional[dict] = None  # {period?, amount?, country?, business_identifier?, days_remaining?}
+    # Audit linking
+    audit_event_id: Optional[str] = None  # Links to unified_audit_logs.id
+    # Legacy fields (backward compatible)
+    to_user_id: Optional[str] = None
     export_job_id: Optional[str] = None
-    invoice_id: Optional[str] = None  # For INVOICE_FLAG notifications
-    target_role: Optional[str] = None  # For role-targeted notifications
-    metadata: Optional[dict] = None  # Additional metadata
-    is_read: bool
+    invoice_id: Optional[str] = None
+    target_role: Optional[str] = None
+    metadata: Optional[dict] = None  # Legacy metadata field
+    # Timestamps
+    is_read: bool = False
+    created_at: Optional[str] = None
+    read_at: Optional[str] = None
     created_at: str
 
 
