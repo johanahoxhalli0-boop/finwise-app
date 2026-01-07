@@ -1551,10 +1551,26 @@ const DashboardPage = () => {
         invoices={excelPreview?.invoices || invoices}
         onInvoicesChange={setInvoices}
         onInvoiceAction={handleInvoiceAction}
-        businessName="Demo Biznes SH.P.K"
+        businessName={currentBusinessInfo?.name || "Demo Biznes SH.P.K"}
+        businessId={selectedBusinessId || currentBusinessInfo?.id || "demo-business-001"}
         businessUserId={CURRENT_USER_ID}
         userRole={userRole}
+        userId={CURRENT_USER_ID}
         excelPreview={excelPreview}
+        onSubmitToPro={(result) => {
+          if (result.error) {
+            toast({
+              title: "❌ Gabim",
+              description: result.error,
+              variant: "destructive",
+            });
+          } else {
+            toast({
+              title: "✅ U dorëzua për kontroll",
+              description: `Puna u dërgua te ${result.firmName || 'Kontabilist PRO'}`,
+            });
+          }
+        }}
       />
       
       {/* Download Excel Preview Modal */}
