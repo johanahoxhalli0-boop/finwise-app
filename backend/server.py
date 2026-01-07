@@ -3632,11 +3632,11 @@ async def send_excel_to_accountant(request: SendExcelRequest):
     await db.export_jobs.insert_one(export_record)
     
     # Create notification for accountant with proper CTA and metadata
-    # P0 SECURITY: Use ACCOUNTANT scope - only the accountant should see this
+    # CRITICAL: target_role=ACCOUNTANT ensures only accountants see this
     period_display = f"{month_name} {year}"
     await create_notification_with_audit(
         notification_type=NotificationType.EXPORT_READY.value,
-        recipient_role="accountant",
+        target_role="ACCOUNTANT",  # STRICT: Only accountants see EXPORT_READY
         recipient_user_id=business["accountant_id"],
         title=f"📊 Excel i {period_display} - {business_name}",
         message=f"Biznesi {business_name} ka dërguar Excel-in e muajit {period_display}. Kliko për ta shkarkuar.",
@@ -3652,7 +3652,7 @@ async def send_excel_to_accountant(request: SendExcelRequest):
         ),
         actor_user_id=user_id,
         actor_role=get_user_effective_role(user),
-        scope=NotificationScope.ACCOUNTANT
+        scope=NotificationScope.ACCOUNTANT.value
     )
     
     # Calculate total for audit log
