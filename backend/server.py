@@ -6671,9 +6671,12 @@ async def check_trial_expirations():
             days_left = max(0, (trial_end - now).days)
             
             # Create warning notification
+            # P0 SECURITY: Use USER scope - only this specific user
             notification = {
                 "id": str(uuid.uuid4()),
-                "to_user_id": user_id,
+                "scope": NotificationScope.USER,
+                "recipient_user_id": user_id,
+                "to_user_id": user_id,  # Legacy compatibility
                 "business_id": "system",
                 "business_name": "FinWise",
                 "type": NotificationType.TRIAL_WARNING,
