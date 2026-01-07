@@ -3132,24 +3132,6 @@ async def get_excel_preview(user_id: str, business_id: str = None):
         ).to_list(100)
         available_businesses = all_businesses
     
-    return {
-        "period": {
-            "month": month_name,
-            "year": year,
-            "display": f"{month_name} {year}",
-        },
-        "business": {
-            "id": target_business_id,
-            "name": business_name,
-            "identifier": business_identifier,
-        },
-        "available_businesses": available_businesses,  # For accountant business selector
-        "stats": stats,
-        "invoices": preview_invoices,
-        "problematic_invoices": problematic,
-        "user_role": user_role,
-    }
-    
     # Create unified audit log for Excel preview BEFORE returning
     try:
         await create_unified_audit_log(
@@ -3171,7 +3153,23 @@ async def get_excel_preview(user_id: str, business_id: str = None):
     except Exception as e:
         logger.error(f"Failed to create audit log: {e}")
     
-    return result
+    return {
+        "period": {
+            "month": month_name,
+            "year": year,
+            "display": f"{month_name} {year}",
+        },
+        "business": {
+            "id": target_business_id,
+            "name": business_name,
+            "identifier": business_identifier,
+        },
+        "available_businesses": available_businesses,
+        "stats": stats,
+        "invoices": preview_invoices,
+        "problematic_invoices": problematic,
+        "user_role": user_role,
+    }
 
 
 class SendExcelRequest(BaseModel):
