@@ -4557,9 +4557,12 @@ async def notify_business_about_flag(request: FlagNotificationRequest):
     now = datetime.now(timezone.utc)
     
     # Create notification for business user
+    # P0 SECURITY: Use USER scope - only this specific user should see this
     notification = {
         "id": str(uuid.uuid4()),
-        "to_user_id": request.business_user_id,
+        "scope": NotificationScope.USER,
+        "recipient_user_id": request.business_user_id,
+        "to_user_id": request.business_user_id,  # Legacy compatibility
         "business_id": "demo-business-001",
         "business_name": "Kontabilisti juaj",
         "type": NotificationType.INVOICE_FLAG,
