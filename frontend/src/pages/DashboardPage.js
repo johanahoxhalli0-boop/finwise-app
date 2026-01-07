@@ -273,6 +273,53 @@ const DashboardPage = () => {
     }
   }, [CURRENT_USER_ID, userRole]);
 
+  // Fetch accountant's linked businesses ("Bizneset e mia")
+  const fetchMyBusinesses = useCallback(async (searchTerm = '') => {
+    if (userRole !== 'accountant') return;
+    
+    setMyBusinessesLoading(true);
+    try {
+      const params = { user_id: CURRENT_USER_ID };
+      if (searchTerm.trim()) {
+        params.search = searchTerm.trim();
+      }
+      const response = await axios.get(`${API}/accountant/businesses`, { params });
+      setMyBusinesses(response.data.businesses || []);
+      
+      // Auto-select first business if none selected
+      if (!selectedBusinessId && response.data.businesses?.length > 0) {
+        const firstBiz = response.data.businesses[0];
+        setSelectedBusinessId(firstBiz.id);
+        setCurrentBusinessInfo({
+          id: firstBiz.id,
+          name: firstBiz.name,
+          identifier: firstBiz.nipt
+        });
+      }
+    } catch (err) {
+      console.error('Error fetching my businesses:', err);
+    } finally {
+      setMyBusinessesLoading(false);
+    }
+  }, [CURRENT_USER_ID, userRole, selectedBusinessId]);
+
+  // Handle business selection from "Bizneset e mia"
+  const handleSelectBusiness = useCallback((business) => {
+    setSelectedBusinessId(business.id);
+    setCurrentBusinessInfo({
+      id: business.id,
+      name: business.name,
+      identifier: business.nipt
+    });
+    // Refresh invoices and excel preview for this business
+    fetchInvoices();
+    fetchExcelPreview(business.id);
+    toast({
+      title: "Biznes i zgjedhur",
+      description: `Tani po punoni me: ${business.name}`,
+    });
+  }, [fetchInvoices, fetchExcelPreview, toast]);
+
   // Initial data fetch
   useEffect(() => {
     fetchUserInfo();
