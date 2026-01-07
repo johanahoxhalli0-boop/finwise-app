@@ -3127,6 +3127,26 @@ async def get_excel_preview(user_id: str, business_id: str = None):
         "problematic_invoices": problematic,
         "user_role": user_role,
     }
+    
+    # Create unified audit log for Excel preview
+    await create_unified_audit_log(
+        actor_user_id=user_id,
+        actor_role=user_role,
+        action_type="EXCEL_PREVIEW",
+        entity_type="EXCEL_EXPORT",
+        entity_id=None,
+        business_id=target_business_id,
+        changes=[],
+        period=f"{year}-{now.month:02d}",
+        source="dashboard",
+        metadata={
+            "invoice_count": len(invoices),
+            "total_amount": total_amount,
+            "total_tvsh": total_tvsh
+        }
+    )
+    
+    return result
 
 
 class SendExcelRequest(BaseModel):
