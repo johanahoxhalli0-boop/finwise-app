@@ -67,7 +67,7 @@ INVITE_TOKEN_EXPIRY_DAYS = 7
 PLAN_PRICES = {
     "BUSINESS": 19.99,
     "ACCOUNTANT": 49.00,
-    "ENTERPRISE": 99.00,
+    "KONTABILIST_PRO": 99.00,
 }
 
 # Supported Countries for Business Registration
