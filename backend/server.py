@@ -239,6 +239,8 @@ ROLE_PERMISSIONS = {
 class UserRole(str, Enum):
     BUSINESS = "business"
     ACCOUNTANT = "accountant"
+    ENTERPRISE = "enterprise"
+    ADMIN = "admin"
 
 # Subscription Plan enum - separate from role for feature gating
 class SubscriptionPlan(str, Enum):
