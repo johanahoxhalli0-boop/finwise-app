@@ -122,6 +122,27 @@ const NotificationBell = () => {
     }
   };
 
+  // Handle verification request notification - navigate to admin verifications
+  const handleVerificationRequest = async (notification) => {
+    try {
+      if (!notification.is_read) {
+        await markAsRead(notification.id);
+      }
+      setOpen(false);
+      // Navigate to admin verification queue, with businessId if available
+      const businessId = notification.metadata?.businessId;
+      if (businessId) {
+        navigate(`/admin/verifikime?business=${businessId}`);
+      } else {
+        navigate('/admin/verifikime');
+      }
+    } catch (err) {
+      console.error('Verification request notification error:', err);
+      // Fallback navigation
+      navigate('/admin/verifikime');
+    }
+  };
+
   // Handle notification click (entire row)
   const handleNotificationClick = (notification) => {
     if (notification.type === 'INVOICE_FLAG') {
