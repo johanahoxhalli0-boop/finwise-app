@@ -109,7 +109,7 @@ const DashboardPage = () => {
   const [userRole, setUserRole] = useState('business');
   const isAccountant = userRole === 'accountant';
   const isKontabilistPro = userRole === 'kontabilist_pro';
-  const isAccountantOrPro = isAccountantOrPro;
+  const isAccountantOrPro = isAccountant || isKontabilistPro;
   
   // Subscription state for trial expiration
   const [subscription, setSubscription] = useState(null);
