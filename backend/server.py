@@ -477,9 +477,15 @@ class ExportJobResponse(BaseModel):
 
 class NotificationResponse(BaseModel):
     id: str
-    to_user_id: str
-    business_id: str
-    business_name: str
+    # New scope-based fields
+    scope: Optional[str] = None
+    recipient_user_id: Optional[str] = None
+    recipient_role: Optional[str] = None
+    business_id: Optional[str] = None
+    accountant_id: Optional[str] = None
+    # Legacy fields (backward compatible)
+    to_user_id: Optional[str] = None
+    business_name: Optional[str] = None
     type: NotificationType
     title: str
     message: str
