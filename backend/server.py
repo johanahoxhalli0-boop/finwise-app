@@ -5605,7 +5605,7 @@ async def get_notifications(user_id: str, all: bool = False):
 async def get_unread_count(user_id: str):
     """
     Get unread notification count for a user.
-    Uses same strict role-based filtering as GET /notifications (P0 SECURITY).
+    Uses same STRICT target_role filtering as GET /notifications.
     """
     await ensure_demo_data()
     
@@ -5614,90 +5614,50 @@ async def get_unread_count(user_id: str):
     if not user:
         return {"unread_count": 0}
     
-    user_role = user.get("role", "business")
+    user_role = user.get("role", "business").lower()
     user_business_id = user.get("business_id")
     linked_business_ids = user.get("linked_business_ids", [])
     is_admin = user.get("is_admin", False) or user_role == "admin"
     
-    # Build query based on role (same strict logic as GET /notifications)
+    # Determine the target_role for filtering
     if is_admin:
-        query = {
-            "$or": [
-                {"scope": NotificationScope.GLOBAL_ADMIN},
-                {"recipient_user_id": user_id},
-                {"to_user_id": user_id},
-                {"target_role": {"$in": ["admin", "ADMIN"]}}
-            ],
-            "is_read": False
-        }
-    
+        target_role_filter = "ADMIN"
     elif user_role == "kontabilist_pro":
-        # KONTABILIST_PRO: Management-level notifications ONLY
-        query = {
-            "$and": [
-                {
-                    "$or": [
-                        {"recipient_user_id": user_id},
-                        {"to_user_id": user_id},
-                        {"scope": NotificationScope.ACCOUNTANT_PRO},
-                    ]
-                },
-                {"type": {"$in": KONTABILIST_PRO_NOTIFICATION_TYPES}},
-                {"scope": {"$nin": [NotificationScope.GLOBAL_ADMIN]}}
-            ],
-            "is_read": False
-        }
-    
+        target_role_filter = "ACCOUNTANT_PRO"
     elif user_role == "accountant":
-        # ACCOUNTANT: Operational notifications for managed businesses
-        or_conditions = [
-            {"recipient_user_id": user_id},
-            {"to_user_id": user_id},
-            {
-                "$and": [
-                    {"scope": NotificationScope.ACCOUNTANT},
-                    {"accountant_id": user_id}
-                ]
-            }
-        ]
-        if linked_business_ids:
-            or_conditions.append({
-                "$and": [
-                    {"scope": NotificationScope.BUSINESS},
-                    {"business_id": {"$in": linked_business_ids}}
-                ]
-            })
-            or_conditions.append({
-                "$and": [
-                    {"scope": {"$exists": False}},
-                    {"business_id": {"$in": linked_business_ids}},
-                    {"target_role": {"$nin": ["admin", "ADMIN"]}}
-                ]
-            })
-        
-        query = {
-            "$and": [
-                {"$or": or_conditions},
-                {"type": {"$in": ACCOUNTANT_NOTIFICATION_TYPES}},
-                {"scope": {"$nin": [NotificationScope.GLOBAL_ADMIN, NotificationScope.ACCOUNTANT_PRO]}}
-            ],
-            "is_read": False
-        }
-    
+        target_role_filter = "ACCOUNTANT"
     else:
-        # BUSINESS user - STRICTEST FILTERING
-        or_conditions = [
-            {"recipient_user_id": user_id},
-            {"to_user_id": user_id}
-        ]
-        if user_business_id:
-            or_conditions.append({
-                "$and": [
-                    {"scope": NotificationScope.BUSINESS},
-                    {"business_id": user_business_id}
-                ]
-            })
-            or_conditions.append({
+        target_role_filter = "BUSINESS"
+    
+    # Build query - STRICT filtering by target_role
+    or_conditions = [
+        {"recipient_user_id": user_id},
+        {"to_user_id": user_id}
+    ]
+    
+    # Add role-specific context
+    if target_role_filter == "BUSINESS" and user_business_id:
+        or_conditions.append({"business_id": user_business_id})
+    elif target_role_filter == "ACCOUNTANT":
+        or_conditions.append({"accountant_id": user_id})
+        if linked_business_ids:
+            or_conditions.append({"business_id": {"$in": linked_business_ids}})
+    elif target_role_filter == "ACCOUNTANT_PRO":
+        firm_id = user.get("firm_id")
+        if firm_id:
+            or_conditions.append({"firm_id": firm_id})
+    
+    query = {
+        "$and": [
+            {"target_role": target_role_filter},
+            {"$or": or_conditions}
+        ],
+        "is_read": False
+    }
+    
+    count = await db.notifications.count_documents(query)
+    
+    return {"unread_count": count}
                 "$and": [
                     {"scope": {"$exists": False}},
                     {"business_id": user_business_id},
