@@ -966,3 +966,121 @@ All backend endpoints for the Add Business Invite System are now working correct
 - unified_audit_logs: New unified collection
 - audit_logs: Legacy collection (backward compatible)
 - export_audit_logs: Legacy export-specific logs
+
+---
+
+## Backend Testing Results - Unified Audit Log System
+
+**Test Date:** January 2026  
+**Testing Agent:** Backend Testing Subagent  
+**Test Status:** ⚠️ MOSTLY SUCCESSFUL (5/7 tests passed)
+
+### 🎯 UNIFIED AUDIT LOG SYSTEM TEST SUMMARY
+
+The Unified Audit Log System is mostly working correctly with 2 critical permission issues identified:
+
+#### ✅ PASSED TESTS (5/7):
+
+**1. ✅ Audit Logs - Accountant can view logs with correct structure**
+   - Returns logs array with total count: ✅ PASS
+   - Each log has required fields (action_type, entity_type, business_name, actor_role, created_at, summary): ✅ PASS
+   - Shows logs for linked businesses only: ✅ PASS
+   - Logs count: 3, Required fields: True, Business names: 3
+
+**2. ✅ Audit Logs - Admin sees all logs**
+   - Admin can view all logs from all businesses: ✅ PASS
+   - Returns logs from multiple businesses: ✅ PASS
+   - Logs count: 3, Multiple businesses: True
+
+**3. ✅ Invoice Audit Log - Accountant gets full access with required fields**
+   - Returns audit_logs array for specific invoice: ✅ PASS
+   - Access level is "full" for accountant: ✅ PASS
+   - Logs include action_type, actor_role, changes, created_at: ✅ PASS
+   - Access level: full, Logs count: 8, Required fields: True
+
+**4. ✅ Excel Preview creates audit log**
+   - GET /api/excel/preview creates EXCEL_PREVIEW audit log entry: ✅ PASS
+   - Audit logs are created BEFORE response is returned: ✅ PASS
+   - Actor info comes from server, not client payload: ✅ PASS
+   - Found EXCEL_PREVIEW log with business: Demo Biznes SH.P.K, actor: accountant
+
+**5. ✅ Permission check - Business cannot see other business logs**
+   - Business user correctly blocked from accessing other business logs: ✅ PASS
+   - Returns 403 Forbidden with Albanian error message: ✅ PASS
+   - Error: "Nuk keni akses në këtë biznes" (You don't have access to this business)
+
+#### ❌ FAILED TESTS (2/7):
+
+**1. ❌ CRITICAL ISSUE: Business User Permission Filtering**
+   - **Problem**: Business user can see logs from multiple businesses
+   - **Expected**: Business user should only see own business logs (limited view)
+   - **Actual**: Logs count: 2, Unique businesses: 2, Business names: ['Demo Biznes SH.P.K', 'Test Business']
+   - **Impact**: Security vulnerability - business users can see other business activities
+
+**2. ❌ CRITICAL ISSUE: Invoice Audit Log Access Level**
+   - **Problem**: Business user gets "full" access instead of "limited" access
+   - **Expected**: Business user should have access_level = "limited"
+   - **Actual**: Access level: full, Logs count: 8
+   - **Impact**: Business users can see detailed audit information they shouldn't have access to
+
+### 📊 BACKEND IMPLEMENTATION STATUS
+
+#### ✅ WORKING FEATURES:
+- ✅ Audit log creation for Excel preview actions
+- ✅ Accountant can view logs for linked businesses with correct structure
+- ✅ Admin can view all logs from all businesses
+- ✅ Invoice-specific audit logs with required fields
+- ✅ Server-side actor identification (not client-provided)
+- ✅ Business name included for easy identification
+- ✅ Logs include business_name for easy identification
+- ✅ Audit logs created BEFORE response is returned (no missing logs)
+
+#### ❌ CRITICAL ISSUES REQUIRING FIXES:
+1. **Business User Permission Filtering**: Business users can see logs from multiple businesses instead of only their own
+2. **Access Level Logic**: Business users get "full" access instead of "limited" access to invoice audit logs
+
+### 🔍 DETAILED TEST RESULTS
+
+#### API Endpoint Tests:
+- ✅ GET /api/audit/logs?user_id=accountant-user-001: Returns structured logs with business filtering
+- ❌ GET /api/audit/logs?user_id=demo-user-123: Shows multiple businesses instead of own business only
+- ✅ GET /api/audit/logs?user_id=admin: Returns all logs from multiple businesses
+- ✅ GET /api/invoices/inv-001/audit-log?user_id=accountant-user-001: Full access with required fields
+- ❌ GET /api/invoices/inv-001/audit-log?user_id=demo-user-123: Returns "full" instead of "limited" access
+- ✅ Excel Preview audit log creation: Working correctly with proper actor identification
+- ✅ Permission restrictions: Business users blocked from accessing other business data
+
+#### Data Integrity Tests:
+- ✅ All required fields present in audit logs
+- ✅ Business names properly included for identification
+- ✅ Actor roles correctly identified from server-side authentication
+- ✅ Timestamps and action types properly recorded
+- ✅ Excel preview actions properly logged
+
+#### Permission Tests:
+- ✅ Accountant access to linked business logs: Working
+- ❌ Business user access restriction: Not working (sees multiple businesses)
+- ✅ Admin access to all logs: Working
+- ❌ Business user access level: Returns "full" instead of "limited"
+- ✅ Cross-business access blocking: Working (403 responses)
+
+### 🚨 IMMEDIATE ACTION REQUIRED
+
+**HIGH PRIORITY:**
+1. **Fix Business User Permission Filtering**: Ensure business users only see logs for their own business
+2. **Fix Access Level Logic**: Business users should get "limited" access, not "full" access to invoice audit logs
+3. **Test Permission Matrix**: Verify all role-based access controls are working correctly
+
+**MEDIUM PRIORITY:**
+1. **Enhanced Testing**: Add more comprehensive permission boundary tests
+2. **Performance Testing**: Test audit log performance with large datasets
+3. **Data Retention**: Implement audit log retention policies if needed
+
+### 📋 NEXT STEPS
+
+- **Backend fixes needed** for 2 critical permission and access control issues
+- **Permission matrix review** should be conducted to ensure proper role-based access
+- **Security audit** recommended for all audit log endpoints
+- Core audit logging functionality is working correctly
+
+**Status:** ⚠️ UNIFIED AUDIT LOG SYSTEM MOSTLY WORKING - 2 CRITICAL PERMISSION FIXES NEEDED
