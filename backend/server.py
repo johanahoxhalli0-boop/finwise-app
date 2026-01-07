@@ -2142,6 +2142,137 @@ async def create_export_audit_log(
 
 
 # ============================================
+# Unified Audit Log System
+# ============================================
+
+async def create_unified_audit_log(
+    actor_user_id: str,
+    actor_role: str,
+    action_type: str,
+    entity_type: str = "INVOICE",
+    entity_id: str = None,
+    business_id: str = None,
+    changes: list = None,
+    period: str = None,
+    source: str = "api",
+    metadata: dict = None,
+    ip_address: str = None,
+    success: bool = True,
+    error_message: str = None
+) -> dict:
+    """
+    Create a UNIFIED audit log entry for all sensitive actions.
+    
+    This is the single source of truth for audit logging.
+    Logs are IMMUTABLE - they cannot be edited or deleted.
+    
+    Args:
+        actor_user_id: The user performing the action (from server-side auth)
+        actor_role: The role of the actor (business/accountant/admin)
+        action_type: Type of action (INVOICE_CREATE, EXCEL_DOWNLOAD, etc.)
+        entity_type: Type of entity (INVOICE, EXCEL_EXPORT)
+        entity_id: ID of the entity (invoice_id, export_job_id)
+        business_id: ID of the business involved
+        changes: List of field changes [{field, from, to}]
+        period: Period in YYYY-MM format
+        source: Source of the action (invoice_modal, dashboard, api)
+        metadata: Additional metadata
+        ip_address: Client IP address
+        success: Whether the action succeeded
+        error_message: Error message if failed
+    
+    Returns:
+        The created audit log entry
+    """
+    
+    # Get actor email from database
+    actor = await db.users.find_one({"id": actor_user_id}, {"_id": 0, "email": 1, "name": 1})
+    actor_email = actor.get("email") if actor else None
+    actor_name = actor.get("name") if actor else None
+    
+    # Get business name if business_id provided
+    business_name = None
+    if business_id:
+        business = await db.businesses.find_one({"id": business_id}, {"_id": 0, "name": 1})
+        business_name = business.get("name") if business else None
+    
+    now = datetime.now(timezone.utc)
+    
+    audit_entry = {
+        "id": str(uuid.uuid4()),
+        # Entity info
+        "entity_type": entity_type,
+        "entity_id": entity_id,
+        "business_id": business_id,
+        "business_name": business_name,
+        # Actor info (server-side, NOT from client)
+        "actor_user_id": actor_user_id,
+        "actor_role": actor_role,
+        "actor_email": actor_email,
+        "actor_name": actor_name,
+        # Action info
+        "action_type": action_type,
+        "changes": changes or [],
+        # Context
+        "period": period,
+        "source": source,
+        # Metadata
+        "metadata": metadata or {},
+        "ip_address": ip_address,
+        "success": success,
+        "error_message": error_message,
+        # Timestamp (immutable)
+        "created_at": now.isoformat(),
+    }
+    
+    # Insert into unified audit_logs collection
+    await db.unified_audit_logs.insert_one(audit_entry)
+    
+    # Log action
+    action_emoji = {
+        "INVOICE_CREATE": "📝",
+        "INVOICE_UPDATE": "✏️",
+        "INVOICE_APPROVE": "✅",
+        "INVOICE_FLAG_PROBLEM": "⚠️",
+        "INVOICE_STATUS_CHANGE": "🔄",
+        "EXCEL_PREVIEW": "👁️",
+        "EXCEL_DOWNLOAD": "📥",
+        "EXCEL_SEND": "📤",
+    }.get(action_type, "📋")
+    
+    logger.info(f"{action_emoji} Audit: {action_type} on {entity_type}:{entity_id or 'N/A'} by {actor_user_id} ({actor_role})")
+    
+    return audit_entry
+
+
+def compute_invoice_diff(old_invoice: dict, new_invoice: dict) -> list:
+    """
+    Compute the diff between old and new invoice values.
+    Returns list of {field, from, to} for changed fields only.
+    """
+    # Fields to track for audit
+    tracked_fields = [
+        "furnitori", "pershkrimi", "amount", "tvsh", "status",
+        "issue_hint", "date", "category", "notes"
+    ]
+    
+    changes = []
+    for field in tracked_fields:
+        old_val = old_invoice.get(field)
+        new_val = new_invoice.get(field)
+        
+        # Only log if value actually changed
+        if old_val != new_val:
+            changes.append({
+                "field": field,
+                "from": old_val,
+                "to": new_val
+            })
+    
+    return changes
+
+
+# ============================================
 # Permission System Functions
 # ============================================
 
