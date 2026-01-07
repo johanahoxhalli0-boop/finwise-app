@@ -300,6 +300,8 @@ ACCOUNTANT_PRO_ONLY_TYPES = [
     NotificationType.STAFF_TASK_COMPLETED.value,
     NotificationType.STAFF_TASK_FAILED.value,
     NotificationType.AUDIT_SUMMARY.value,
+    # WorkItem notifications (NEW)
+    NotificationType.STAFF_WORK_SUBMITTED.value,
     # Legacy compatibility
     NotificationType.PRO_SUBSCRIPTION_WARNING.value,
     NotificationType.PRO_SUBSCRIPTION_EXPIRED.value,
@@ -309,6 +311,12 @@ ACCOUNTANT_PRO_ONLY_TYPES = [
     NotificationType.STAFF_DECLARATION_FAILED.value,
     NotificationType.OFFICE_SUBSCRIPTION_WARNING.value,
     NotificationType.OFFICE_SUBSCRIPTION_EXPIRED.value,
+]
+
+# Types for STAFF (accountants working in a firm) - response to their submissions
+STAFF_NOTIFICATION_TYPES = [
+    NotificationType.WORK_APPROVED.value,
+    NotificationType.WORK_REJECTED.value,
 ]
 
 # Keep old names for backward compatibility
