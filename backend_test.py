@@ -2931,7 +2931,7 @@ def test_add_business_invite_system():
         duplicate_data = {
             "business_name": "Duplicate Test Biz",
             "country": "ALBANIA",
-            "business_identifier": "A11223344A"  # Same as above
+            "business_identifier": f"A{unique_id}A"  # Same as above
         }
         
         response = requests.post(
