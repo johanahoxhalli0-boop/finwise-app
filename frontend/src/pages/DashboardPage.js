@@ -309,7 +309,9 @@ const DashboardPage = () => {
     setCurrentBusinessInfo({
       id: business.id,
       name: business.name,
-      identifier: business.nipt
+      identifier: business.nipt,
+      country: business.country,
+      country_label: business.country_label
     });
     // Refresh invoices and excel preview for this business
     fetchInvoices();
