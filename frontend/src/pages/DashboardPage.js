@@ -1207,136 +1207,194 @@ const DashboardPage = () => {
       
       {/* Download Excel Preview Modal */}
       <Dialog open={showDownloadModal} onOpenChange={setShowDownloadModal}>
-        <DialogContent className="sm:max-w-[700px]" data-testid="download-excel-modal">
-          <DialogHeader>
-            <div className="mx-auto w-14 h-14 rounded-full bg-gradient-to-br from-blue-100 to-blue-200 flex items-center justify-center mb-3">
-              <Download className="w-7 h-7 text-blue-600" />
-            </div>
-            <DialogTitle className="text-center text-xl">
-              {isAccountant && currentBusinessInfo?.name 
-                ? `Shkarko Excel – ${currentBusinessInfo.name}`
-                : 'Shkarko Excel'
-              }
-            </DialogTitle>
-            <DialogDescription className="text-center">
-              Po shkarkoni Excel-in e muajit aktual
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="py-4 space-y-4">
-            {/* Business Info for Accountants */}
-            {isAccountant && (
-              <div className="bg-violet-50 border border-violet-100 rounded-lg p-4 space-y-3">
-                <div className="flex items-center gap-2 text-violet-700 font-medium">
-                  <Building2 className="w-4 h-4" />
-                  Informacioni i Biznesit
+        <DialogContent 
+          className={isAccountant ? "sm:max-w-[580px]" : "sm:max-w-[600px]"} 
+          data-testid="download-excel-modal"
+        >
+          {/* Compact Header for Accountant */}
+          {isAccountant ? (
+            <DialogHeader className="pb-2">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-violet-500 to-violet-600 flex items-center justify-center flex-shrink-0">
+                  <Download className="w-5 h-5 text-white" />
                 </div>
-                
-                {/* Business Selector */}
-                {availableBusinesses.length > 1 && (
-                  <div className="space-y-1">
-                    <label className="text-xs text-violet-600">Zgjidhni Biznesin:</label>
-                    <select 
-                      className="w-full p-2 rounded border border-violet-200 bg-white text-sm"
-                      value={selectedBusinessId || ''}
-                      onChange={(e) => handleBusinessChange(e.target.value)}
-                      data-testid="business-selector"
-                    >
-                      {availableBusinesses.map((biz) => (
-                        <option key={biz.id} value={biz.id}>
-                          {biz.name} {biz.nipt ? `(${biz.nipt})` : ''}
-                        </option>
-                      ))}
-                    </select>
+                <div className="flex-1 min-w-0">
+                  <DialogTitle className="text-lg text-left truncate">
+                    Shkarko Excel – {currentBusinessInfo?.name || 'Biznes'}
+                  </DialogTitle>
+                  <div className="flex items-center gap-2 mt-0.5">
+                    <span className="text-xs text-muted-foreground">NIPT:</span>
+                    <code className="text-xs font-mono bg-violet-100 text-violet-700 px-1.5 py-0.5 rounded">
+                      {currentBusinessInfo?.identifier || 'N/A'}
+                    </code>
+                    <span className="text-xs text-muted-foreground">•</span>
+                    <span className="text-xs text-violet-600 font-medium">
+                      {excelPreview?.period?.display || 'Janar 2026'}
+                    </span>
                   </div>
-                )}
-                
-                <div className="grid grid-cols-2 gap-4 text-sm">
-                  <div>
-                    <span className="text-violet-600">Biznesi:</span>
-                    <p className="font-medium text-violet-900">{currentBusinessInfo?.name || 'N/A'}</p>
-                  </div>
-                  <div>
-                    <span className="text-violet-600">NIPT/ID:</span>
-                    <p className="font-mono text-violet-900">{currentBusinessInfo?.identifier || 'N/A'}</p>
-                  </div>
+                </div>
+              </div>
+            </DialogHeader>
+          ) : (
+            <DialogHeader>
+              <div className="mx-auto w-12 h-12 rounded-full bg-gradient-to-br from-blue-100 to-blue-200 flex items-center justify-center mb-2">
+                <Download className="w-6 h-6 text-blue-600" />
+              </div>
+              <DialogTitle className="text-center text-lg">Shkarko Excel</DialogTitle>
+              <DialogDescription className="text-center text-sm">
+                Po shkarkoni Excel-in e muajit aktual
+              </DialogDescription>
+            </DialogHeader>
+          )}
+
+          <div className={isAccountant ? "py-2 space-y-3" : "py-3 space-y-3"}>
+            {/* Business Selector - Only for Accountants with multiple businesses */}
+            {isAccountant && availableBusinesses.length > 1 && (
+              <div className="bg-violet-50/70 border border-violet-100 rounded-lg p-2.5">
+                <div className="flex items-center gap-2">
+                  <Building2 className="w-4 h-4 text-violet-600 flex-shrink-0" />
+                  <select 
+                    className="flex-1 p-1.5 rounded border border-violet-200 bg-white text-sm focus:ring-2 focus:ring-violet-300 focus:border-violet-400"
+                    value={selectedBusinessId || ''}
+                    onChange={(e) => handleBusinessChange(e.target.value)}
+                    data-testid="business-selector"
+                  >
+                    {availableBusinesses.map((biz) => (
+                      <option key={biz.id} value={biz.id}>
+                        {biz.name} {biz.nipt ? `(${biz.nipt})` : ''}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
             )}
 
-            {/* Period Info */}
-            <div className="bg-blue-50 border border-blue-100 rounded-lg p-4">
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-blue-700">Periudha:</span>
-                <span className="font-medium text-blue-900">
-                  {excelPreview?.period?.display || new Date().toLocaleDateString('sq-AL', { month: 'long', year: 'numeric' })}
-                </span>
+            {/* Period & Total Info - Compact inline for Accountant */}
+            {isAccountant ? (
+              <div className="flex items-center justify-between bg-slate-50 border border-slate-100 rounded-lg px-3 py-2">
+                <div className="flex items-center gap-4">
+                  <div>
+                    <span className="text-xs text-slate-500">Periudha</span>
+                    <p className="text-sm font-medium text-slate-800">
+                      {excelPreview?.period?.display || 'Janar 2026'}
+                    </p>
+                  </div>
+                  <div className="w-px h-8 bg-slate-200" />
+                  <div>
+                    <span className="text-xs text-slate-500">Totali</span>
+                    <p className="text-sm font-bold text-slate-800">
+                      {formatAmount(excelPreview?.stats?.total_amount || 0)}
+                    </p>
+                  </div>
+                </div>
+                <div className="text-right">
+                  <span className="text-xs text-slate-500">TVSH</span>
+                  <p className="text-sm font-medium text-slate-600">
+                    {formatAmount(excelPreview?.stats?.total_tvsh || 0)}
+                  </p>
+                </div>
               </div>
-              <div className="flex items-center justify-between mt-2">
-                <span className="text-sm text-blue-700">Totali:</span>
-                <span className="font-medium text-blue-900">
-                  {formatAmount(excelPreview?.stats?.total_amount || 0)}
-                </span>
+            ) : (
+              <div className="bg-blue-50 border border-blue-100 rounded-lg p-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-blue-700">Periudha:</span>
+                  <span className="font-medium text-blue-900">
+                    {excelPreview?.period?.display || new Date().toLocaleDateString('sq-AL', { month: 'long', year: 'numeric' })}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between mt-1.5">
+                  <span className="text-sm text-blue-700">Totali:</span>
+                  <span className="font-medium text-blue-900">
+                    {formatAmount(excelPreview?.stats?.total_amount || 0)}
+                  </span>
+                </div>
               </div>
-            </div>
+            )}
 
-            {/* Summary - Status counters */}
-            <div className="grid grid-cols-4 gap-2">
-              <div className="text-center p-2 bg-muted/50 rounded-lg">
-                <p className="text-xl font-bold">{excelPreview?.stats?.total || invoiceStats.total}</p>
-                <p className="text-xs text-muted-foreground">Fatura</p>
+            {/* Summary Stats - Compact inline for Accountant */}
+            {isAccountant ? (
+              <div className="flex items-center justify-between gap-1">
+                <div className="flex-1 text-center py-1.5 px-2 bg-slate-100 rounded">
+                  <span className="text-base font-bold text-slate-700">{excelPreview?.stats?.total || invoiceStats.total}</span>
+                  <span className="text-xs text-slate-500 ml-1">Fatura</span>
+                </div>
+                <div className="flex-1 text-center py-1.5 px-2 bg-emerald-50 rounded">
+                  <span className="text-base font-bold text-emerald-600">{excelPreview?.stats?.approved || invoiceStats.approved}</span>
+                  <span className="text-xs text-emerald-600 ml-1">OK</span>
+                </div>
+                <div className="flex-1 text-center py-1.5 px-2 bg-amber-50 rounded">
+                  <span className="text-base font-bold text-amber-600">{excelPreview?.stats?.pending || invoiceStats.pending}</span>
+                  <span className="text-xs text-amber-600 ml-1">Pritje</span>
+                </div>
+                <div className="flex-1 text-center py-1.5 px-2 bg-red-50 rounded">
+                  <span className="text-base font-bold text-red-600">{excelPreview?.stats?.problems || invoiceStats.problems}</span>
+                  <span className="text-xs text-red-600 ml-1">⚠️</span>
+                </div>
               </div>
-              <div className="text-center p-2 bg-emerald-50 rounded-lg">
-                <p className="text-xl font-bold text-emerald-600">{excelPreview?.stats?.approved || invoiceStats.approved}</p>
-                <p className="text-xs text-emerald-600">Aprovuara</p>
+            ) : (
+              <div className="grid grid-cols-4 gap-2">
+                <div className="text-center p-2 bg-muted/50 rounded-lg">
+                  <p className="text-lg font-bold">{excelPreview?.stats?.total || invoiceStats.total}</p>
+                  <p className="text-xs text-muted-foreground">Fatura</p>
+                </div>
+                <div className="text-center p-2 bg-emerald-50 rounded-lg">
+                  <p className="text-lg font-bold text-emerald-600">{excelPreview?.stats?.approved || invoiceStats.approved}</p>
+                  <p className="text-xs text-emerald-600">Aprovuara</p>
+                </div>
+                <div className="text-center p-2 bg-amber-50 rounded-lg">
+                  <p className="text-lg font-bold text-amber-600">{excelPreview?.stats?.pending || invoiceStats.pending}</p>
+                  <p className="text-xs text-amber-600">Në Pritje</p>
+                </div>
+                <div className="text-center p-2 bg-red-50 rounded-lg">
+                  <p className="text-lg font-bold text-red-600">{excelPreview?.stats?.problems || invoiceStats.problems}</p>
+                  <p className="text-xs text-red-600">Me Probleme</p>
+                </div>
               </div>
-              <div className="text-center p-2 bg-amber-50 rounded-lg">
-                <p className="text-xl font-bold text-amber-600">{excelPreview?.stats?.pending || invoiceStats.pending}</p>
-                <p className="text-xs text-amber-600">Në Pritje</p>
-              </div>
-              <div className="text-center p-2 bg-red-50 rounded-lg">
-                <p className="text-xl font-bold text-red-600">{excelPreview?.stats?.problems || invoiceStats.problems}</p>
-                <p className="text-xs text-red-600">Me Probleme</p>
-              </div>
-            </div>
+            )}
 
             {/* Invoice Preview - Compact Table */}
             <div className="border rounded-lg overflow-hidden">
-              <div className="bg-muted/50 px-3 py-2 text-xs font-medium text-muted-foreground border-b flex justify-between">
+              <div className="bg-muted/50 px-2.5 py-1.5 text-xs font-medium text-muted-foreground border-b flex justify-between">
                 <span>Faturat që do të përfshihen:</span>
-                <span>({excelPreview?.invoices?.length || invoices.length} fatura)</span>
+                <span className="font-semibold">({excelPreview?.invoices?.length || invoices.length})</span>
               </div>
-              <div className="max-h-[180px] overflow-y-auto">
+              <div className={isAccountant ? "max-h-[140px] overflow-y-auto" : "max-h-[160px] overflow-y-auto"}>
                 {/* Compact table header */}
-                <div className="grid grid-cols-12 gap-1 px-3 py-1.5 bg-muted/30 text-xs font-medium text-muted-foreground border-b">
+                <div className="grid grid-cols-12 gap-1 px-2.5 py-1 bg-muted/30 text-xs font-medium text-muted-foreground border-b">
                   <div className="col-span-2">Data</div>
                   <div className="col-span-3">Furnitori</div>
                   <div className="col-span-2 text-right">Shuma</div>
                   <div className="col-span-2 text-right">TVSH</div>
                   <div className="col-span-3 text-center">Status</div>
                 </div>
-                {(excelPreview?.invoices || invoices).map((inv) => (
-                  <div key={inv.id} className={`grid grid-cols-12 gap-1 px-3 py-1.5 border-b last:border-0 text-xs ${inv.status === 'Me Probleme' ? 'bg-red-50/50' : ''}`}>
+                {(excelPreview?.invoices || invoices).slice(0, isAccountant ? 10 : 15).map((inv) => (
+                  <div key={inv.id} className={`grid grid-cols-12 gap-1 px-2.5 py-1 border-b last:border-0 text-xs ${inv.status === 'Me Probleme' ? 'bg-red-50/50' : ''}`}>
                     <div className="col-span-2 text-muted-foreground">{inv.date}</div>
-                    <div className="col-span-3 truncate" title={inv.furnitori}>{inv.furnitori?.slice(0,15)}{inv.furnitori?.length > 15 ? '...' : ''}</div>
+                    <div className="col-span-3 truncate" title={inv.furnitori}>{inv.furnitori?.slice(0,12)}{inv.furnitori?.length > 12 ? '…' : ''}</div>
                     <div className="col-span-2 text-right font-medium">{formatAmount(inv.amount)}</div>
                     <div className="col-span-2 text-right text-muted-foreground">{formatAmount(inv.tvsh)}</div>
                     <div className="col-span-3 flex justify-center">
-                      <Badge className={`text-xs ${getStatusColor(inv.status)}`}>{inv.status}</Badge>
+                      <Badge className={`text-xs py-0 ${getStatusColor(inv.status)}`}>
+                        {inv.status === 'Me Probleme' ? '⚠️' : inv.status === 'Aprovuar' ? '✓' : '○'}
+                      </Badge>
                     </div>
                   </div>
                 ))}
               </div>
             </div>
 
-            <p className="text-xs text-muted-foreground text-center">
-              Ky Excel ruhet në pajisjen tuaj. Nuk dërgohet te kontabilisti.
-            </p>
+            {/* Footer message - ONLY for Business users, NOT for Accountant */}
+            {!isAccountant && (
+              <p className="text-xs text-muted-foreground text-center">
+                Ky Excel ruhet në pajisjen tuaj. Nuk dërgohet te kontabilisti.
+              </p>
+            )}
           </div>
 
-          <DialogFooter className="flex gap-3">
+          <DialogFooter className={isAccountant ? "flex gap-2 pt-2" : "flex gap-3"}>
             <Button 
               variant="outline"
+              size={isAccountant ? "sm" : "default"}
               onClick={() => setShowDownloadModal(false)}
               className="flex-1"
             >
@@ -1345,14 +1403,18 @@ const DashboardPage = () => {
             <Button 
               onClick={handleConfirmDownload}
               disabled={downloadLoading}
-              className="flex-1 bg-blue-600 hover:bg-blue-700"
+              size={isAccountant ? "sm" : "default"}
+              className={isAccountant 
+                ? "flex-1 bg-violet-600 hover:bg-violet-700" 
+                : "flex-1 bg-blue-600 hover:bg-blue-700"
+              }
             >
               {downloadLoading ? (
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />
               ) : (
-                <Download className="w-4 h-4 mr-2" />
+                <Download className="w-4 h-4 mr-1.5" />
               )}
-              Shkarko
+              Shkarko Excel
             </Button>
           </DialogFooter>
         </DialogContent>
