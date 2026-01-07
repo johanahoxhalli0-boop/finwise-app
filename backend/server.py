@@ -1719,13 +1719,6 @@ async def compute_accountant_eligibility(accountant_id: str) -> dict:
         "effective_plan_status": effective_plan_status,
         "details": details
     }
-            effective_plan_status = "PAID_REQUIRED"
-    
-    return {
-        "active_business_count": active_count,
-        "free_eligible": free_eligible,
-        "effective_plan_status": effective_plan_status
-    }
 
 
 async def get_user_with_role(user_id: str) -> dict:
