@@ -2076,17 +2076,18 @@ async def check_biznes_access(user_id: str):
     if not subscription:
         raise HTTPException(status_code=403, detail="Nuk keni subscription aktiv")
     
-    plan_id = subscription.get("plan_id", "free")
+    plan_id = subscription.get("plan_id", "free").lower()
     status = subscription.get("status", "expired")
     
-    allowed_plans = ["biznes", "kontabilist"]
+    # Accept both Albanian and English plan names
+    allowed_plans = ["biznes", "business", "kontabilist", "accountant", "enterprise"]
     if plan_id not in allowed_plans:
         raise HTTPException(
             status_code=403, 
             detail=f"Kjo veçori kërkon planin Biznes ose Kontabilist PRO. Plani juaj: {plan_id}"
         )
     
-    active_statuses = ["active", "trialing", "past_due"]
+    active_statuses = ["active", "trialing", "past_due", "trial"]
     if status not in active_statuses:
         raise HTTPException(
             status_code=403, 
