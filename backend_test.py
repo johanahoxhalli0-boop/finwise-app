@@ -3043,6 +3043,7 @@ def test_add_business_invite_system():
             
             response = requests.post(
                 f"{BACKEND_URL}/admin/verify-business",
+                params={"user_id": admin_user},  # Add user_id as query parameter
                 json=verify_data,
                 timeout=30
             )
