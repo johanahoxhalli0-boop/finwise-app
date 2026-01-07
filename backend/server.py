@@ -1959,7 +1959,143 @@ async def get_pending_verifications(user_id: str):
 
 
 # ============================================
-# Audit Log Functions
+# Audit Log Functions (Export Actions - WRITE-ONLY)
+# ============================================
+
+async def create_export_audit_log(
+    user_id: str,
+    user_role: str,
+    action_type: AuditActionType,
+    business_id: str = None,
+    business_name: str = None,
+    metadata: dict = None,
+    success: bool = True,
+    error_message: str = None,
+    ip_address: str = None
+):
+    """Create an audit log entry for export-related actions (WRITE-ONLY)
+    
+    These logs cannot be edited or deleted - they are permanent records.
+    """
+    # Get user email if available
+    user = await db.users.find_one({"id": user_id}, {"_id": 0, "email": 1})
+    user_email = user.get("email") if user else None
+    
+    audit_entry = {
+        "id": str(uuid.uuid4()),
+        "user_id": user_id,
+        "user_role": user_role,
+        "user_email": user_email,
+        "business_id": business_id,
+        "business_name": business_name,
+        "action_type": action_type.value if isinstance(action_type, AuditActionType) else action_type,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "metadata": metadata or {},
+        "ip_address": ip_address,
+        "success": success,
+        "error_message": error_message,
+    }
+    
+    await db.export_audit_logs.insert_one(audit_entry)
+    logger.info(f"📝 Export Audit: {action_type} by {user_id} ({user_role}) for business {business_id}")
+    return audit_entry
+
+
+# ============================================
+# Permission System Functions
+# ============================================
+
+def get_user_effective_role(user: dict) -> str:
+    """Get the effective role for a user based on their user record and admin flag"""
+    if user.get("is_admin", False):
+        return "admin"
+    
+    # Check subscription plan for enterprise
+    plan = user.get("plan", "").upper()
+    if plan == "ENTERPRISE":
+        return "enterprise"
+    
+    role = user.get("role", "business")
+    if isinstance(role, UserRole):
+        role = role.value
+    
+    return role.lower()
+
+
+def has_permission(user_role: str, permission: Permission) -> bool:
+    """Check if a role has a specific permission"""
+    role_perms = ROLE_PERMISSIONS.get(user_role, set())
+    
+    # Admin with FULL_ACCESS has all permissions
+    if Permission.FULL_ACCESS in role_perms:
+        return True
+    
+    return permission in role_perms
+
+
+async def check_permission(user_id: str, permission: Permission) -> tuple[bool, str, str]:
+    """Check if a user has a specific permission
+    
+    Returns: (has_permission, user_role, error_message)
+    """
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        return False, "unknown", "Përdoruesi nuk u gjet"
+    
+    user_role = get_user_effective_role(user)
+    
+    if has_permission(user_role, permission):
+        return True, user_role, ""
+    
+    return False, user_role, f"Roli juaj ({user_role}) nuk ka akses te kjo veçori"
+
+
+async def check_business_access(user_id: str, business_id: str) -> tuple[bool, str]:
+    """Check if a user has access to a specific business
+    
+    Returns: (has_access, error_message)
+    """
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        return False, "Përdoruesi nuk u gjet"
+    
+    user_role = get_user_effective_role(user)
+    
+    # Admin has access to all businesses
+    if user_role == "admin":
+        return True, ""
+    
+    # Enterprise can access all linked businesses
+    if user_role == "enterprise":
+        linked = user.get("linked_business_ids", [])
+        owned = user.get("business_id")
+        if business_id in linked or business_id == owned:
+            return True, ""
+        return False, "Nuk keni akses te ky biznes"
+    
+    # Accountant can access assigned businesses
+    if user_role == "accountant":
+        linked = user.get("linked_business_ids", [])
+        if business_id in linked:
+            return True, ""
+        return False, "Ky biznes nuk është i lidhur me llogarinë tuaj"
+    
+    # Business user can only access their own business
+    if user_role == "business":
+        owned = user.get("business_id")
+        if business_id == owned:
+            return True, ""
+        # Check if they own this business
+        business = await db.businesses.find_one({"id": business_id, "owner_user_id": user_id}, {"_id": 0})
+        if business:
+            return True, ""
+        return False, "Nuk mund të aksesoni biznese të tjera"
+    
+    return False, "Rol i panjohur"
+
+
+# ============================================
+# Legacy Audit Log Functions (for invoices)
 # ============================================
 
 async def create_audit_log(invoice_id: str, user_id: str, user_role: str, 
