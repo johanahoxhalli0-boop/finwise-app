@@ -2481,6 +2481,7 @@ async def send_excel_to_accountant(request: SendExcelRequest):
     user_id = request.user_id
     await check_biznes_access(user_id)
     user = await get_user_with_role(user_id)
+    user_role = user.get("role", UserRole.BUSINESS)
     
     # Ensure demo data exists
     await ensure_demo_data()
@@ -2504,6 +2505,9 @@ async def send_excel_to_accountant(request: SendExcelRequest):
     if not business.get("accountant_id"):
         raise HTTPException(status_code=400, detail="Nuk keni kontabilist të lidhur")
     
+    business_name = business.get("name", "Biznes")
+    business_identifier = business.get("nipt", "")
+    
     now = datetime.now(timezone.utc)
     month_names = ['Janar', 'Shkurt', 'Mars', 'Prill', 'Maj', 'Qershor',
                    'Korrik', 'Gusht', 'Shtator', 'Tetor', 'Nëntor', 'Dhjetor']
@@ -2512,11 +2516,21 @@ async def send_excel_to_accountant(request: SendExcelRequest):
     
     # Get invoices from MongoDB
     invoices = await get_invoices_from_db(business["id"])
-    wb = await generate_excel_file(invoices, month_name, year)
     
-    # Create export job
+    # Generate Excel with metadata
+    wb = await generate_excel_file(
+        invoices, 
+        month_name, 
+        year,
+        business_name=business_name,
+        business_identifier=business_identifier,
+        exported_by_role=user_role
+    )
+    
+    # Create export job with sanitized filename
     export_job_id = str(uuid.uuid4())
-    file_name = f"export_{export_job_id}.xlsx"
+    sanitized_name = sanitize_filename(business_name)
+    file_name = f"{sanitized_name}_{month_name}_{year}_FinWise_{export_job_id[:8]}.xlsx"
     file_path = EXPORTS_DIR / file_name
     wb.save(file_path)
     
@@ -2524,10 +2538,13 @@ async def send_excel_to_accountant(request: SendExcelRequest):
     export_record = {
         "id": export_job_id,
         "business_id": business["id"],
+        "business_name": business_name,
+        "business_identifier": business_identifier,
         "requested_by_user_id": user_id,
         "status": "DONE",
         "invoice_count": len(invoices),
         "file_path": str(file_path),
+        "file_name": file_name,
         "month": month_name,
         "year": year,
         "sent_to_accountant": True,
@@ -2536,28 +2553,36 @@ async def send_excel_to_accountant(request: SendExcelRequest):
     }
     await db.export_jobs.insert_one(export_record)
     
-    # Create notification for accountant
+    # Create notification for accountant with business metadata
     notification = {
         "id": str(uuid.uuid4()),
         "to_user_id": business["accountant_id"],
         "business_id": business["id"],
-        "business_name": business["name"],
+        "business_name": business_name,
         "type": "EXPORT_READY",
-        "title": f"Excel i {month_name} {year}",
-        "message": f"Biznesi {business['name']} ka dërguar Excel-in e muajit {month_name} {year}. Kliko për ta shkarkuar.",
+        "title": f"Excel i {month_name} {year} - {business_name}",
+        "message": f"Biznesi {business_name} ka dërguar Excel-in e muajit {month_name} {year}. Kliko për ta shkarkuar.",
         "export_job_id": export_job_id,
+        "metadata": {
+            "businessId": business["id"],
+            "businessName": business_name,
+            "businessIdentifier": business_identifier,
+            "period": f"{month_name} {year}",
+            "fileName": file_name,
+        },
         "is_read": False,
         "created_at": now.isoformat(),
     }
     await db.notifications.insert_one(notification)
     
-    logger.info(f"📤 Excel sent to accountant {business['accountant_id']} by {user_id}")
+    logger.info(f"📤 Excel sent to accountant {business['accountant_id']} by {user_id} for {business_name}")
     
     return {
         "status": "success",
         "message": f"Excel-i i {month_name} {year} u dërgua te kontabilisti",
         "export_job_id": export_job_id,
         "invoice_count": len(invoices),
+        "business_name": business_name,
     }
 
 
