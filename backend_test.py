@@ -1617,6 +1617,284 @@ def test_nipt_verification_system():
     return results.summary()
 
 
+def test_business_identity_excel_exports():
+    """Test Business Identity in Excel Exports feature"""
+    print("\n📊 Testing Business Identity in Excel Exports...")
+    
+    results = TestResults()
+    
+    # Test data
+    accountant_user = "accountant-user-001"
+    business_id = "demo-business-001"
+    
+    # Test 1: GET /api/excel/preview?user_id=accountant-user-001
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/excel/preview",
+            params={"user_id": accountant_user},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            business = data.get("business", {})
+            available_businesses = data.get("available_businesses", [])
+            period = data.get("period", {})
+            
+            # Check business object has required fields
+            has_business_id = business.get("id") is not None
+            has_business_name = business.get("name") is not None
+            has_business_identifier = business.get("identifier") is not None
+            
+            # Check period object
+            has_period_month = period.get("month") is not None
+            has_period_year = period.get("year") is not None
+            
+            # Check available_businesses array exists
+            has_available_businesses = isinstance(available_businesses, list)
+            
+            results.add_result(
+                "Excel Preview - Returns business object with id, name, identifier", 
+                has_business_id and has_business_name and has_business_identifier, 
+                f"Business: {business}, Period: {period}, Available businesses: {len(available_businesses)}"
+            )
+            
+            results.add_result(
+                "Excel Preview - Returns period object with month/year", 
+                has_period_month and has_period_year, 
+                f"Period: {period}"
+            )
+            
+            results.add_result(
+                "Excel Preview - Returns available_businesses array", 
+                has_available_businesses, 
+                f"Available businesses count: {len(available_businesses)}"
+            )
+        else:
+            results.add_result(
+                "Excel Preview - Returns business object with id, name, identifier", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Excel Preview - Returns business object with id, name, identifier", False, f"Exception: {str(e)}")
+    
+    # Test 2: GET /api/excel/download?user_id=accountant-user-001 (check filename format)
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/excel/download",
+            params={"user_id": accountant_user},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            content_disposition = response.headers.get('content-disposition', '')
+            
+            # Expected format: {BUSINESS_NAME}_{PERIOD}_FinWise.xlsx
+            # Should be something like: DEMO_BIZNES_SHPK_Janar_2026_FinWise.xlsx
+            expected_patterns = ["DEMO_BIZNES", "_FinWise.xlsx", "2024", "2025", "2026"]  # Allow current year variations
+            has_business_name = any("DEMO" in content_disposition.upper() or "BIZNES" in content_disposition.upper() for pattern in ["DEMO", "BIZNES"])
+            has_finwise = "_FinWise.xlsx" in content_disposition
+            has_period = any(month in content_disposition for month in ["Janar", "Shkurt", "Mars", "Prill", "Maj", "Qershor", "Korrik", "Gusht", "Shtator", "Tetor", "Nëntor", "Dhjetor"])
+            
+            results.add_result(
+                "Excel Download - Content-Disposition header has correct filename format", 
+                has_business_name and has_finwise and has_period, 
+                f"Content-Disposition: {content_disposition}"
+            )
+        else:
+            results.add_result(
+                "Excel Download - Content-Disposition header has correct filename format", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Excel Download - Content-Disposition header has correct filename format", False, f"Exception: {str(e)}")
+    
+    # Test 3: GET /api/excel/download?user_id=accountant-user-001&business_id=demo-business-001
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/excel/download",
+            params={"user_id": accountant_user, "business_id": business_id},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            content_type = response.headers.get('content-type', '')
+            file_size = len(response.content)
+            
+            is_excel = (
+                'spreadsheet' in content_type or 
+                'excel' in content_type or 
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' in content_type
+            )
+            
+            results.add_result(
+                "Excel Download - Works with explicit business_id parameter", 
+                is_excel and file_size > 0, 
+                f"File size: {file_size} bytes, Content-Type: {content_type}"
+            )
+        else:
+            results.add_result(
+                "Excel Download - Works with explicit business_id parameter", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Excel Download - Works with explicit business_id parameter", False, f"Exception: {str(e)}")
+    
+    # Test 4: Excel File Content Check - Download and verify first 5 rows
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/excel/download",
+            params={"user_id": accountant_user},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            # Save the Excel file temporarily
+            import tempfile
+            import openpyxl
+            
+            with tempfile.NamedTemporaryFile(suffix='.xlsx', delete=False) as tmp_file:
+                tmp_file.write(response.content)
+                tmp_file_path = tmp_file.name
+            
+            try:
+                # Read the Excel file
+                wb = openpyxl.load_workbook(tmp_file_path)
+                ws = wb.active
+                
+                # Check first 5 rows for business metadata
+                row1_value = str(ws.cell(row=1, column=2).value or "")
+                row2_value = str(ws.cell(row=2, column=2).value or "")
+                row3_value = str(ws.cell(row=3, column=2).value or "")
+                row4_value = str(ws.cell(row=4, column=2).value or "")
+                row5_value = str(ws.cell(row=5, column=2).value or "")
+                
+                # Check row labels
+                row1_label = str(ws.cell(row=1, column=1).value or "")
+                row2_label = str(ws.cell(row=2, column=1).value or "")
+                row3_label = str(ws.cell(row=3, column=1).value or "")
+                row4_label = str(ws.cell(row=4, column=1).value or "")
+                row5_label = str(ws.cell(row=5, column=1).value or "")
+                
+                # Expected content checks
+                has_business_label = "Biznesi:" in row1_label
+                has_nipt_label = "NIPT/ID:" in row2_label
+                has_period_label = "Periudha:" in row3_label
+                has_exported_by_label = "Eksportuar nga:" in row4_label
+                has_exported_with_label = "Eksportuar me:" in row5_label
+                
+                has_business_name = "Demo Biznes" in row1_value or "DEMO" in row1_value.upper()
+                has_nipt_value = len(row2_value) > 0  # Should have some NIPT value
+                has_period_value = any(month in row3_value for month in ["Janar", "Shkurt", "Mars", "Prill", "Maj", "Qershor", "Korrik", "Gusht", "Shtator", "Tetor", "Nëntor", "Dhjetor"])
+                has_exported_by_value = "Kontabilist" in row4_value or "Biznes" in row4_value
+                has_finwise_value = "FinWise" in row5_value
+                
+                metadata_correct = (has_business_label and has_nipt_label and has_period_label and 
+                                  has_exported_by_label and has_exported_with_label and
+                                  has_business_name and has_period_value and has_finwise_value)
+                
+                results.add_result(
+                    "Excel Content - First 5 rows contain business metadata", 
+                    metadata_correct, 
+                    f"Row1: {row1_label} {row1_value}, Row2: {row2_label} {row2_value}, Row3: {row3_label} {row3_value}, Row4: {row4_label} {row4_value}, Row5: {row5_label} {row5_value}"
+                )
+                
+                wb.close()
+                
+            except Exception as excel_error:
+                results.add_result("Excel Content - First 5 rows contain business metadata", False, f"Excel parsing error: {str(excel_error)}")
+            
+            # Clean up temp file
+            import os
+            try:
+                os.unlink(tmp_file_path)
+            except:
+                pass
+                
+        else:
+            results.add_result(
+                "Excel Content - First 5 rows contain business metadata", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Excel Content - First 5 rows contain business metadata", False, f"Exception: {str(e)}")
+    
+    # Test 5: GET /api/notifications?user_id=accountant-user-001 (check EXPORT_READY notifications)
+    try:
+        # First, create an export notification by sending Excel
+        send_response = requests.post(
+            f"{BACKEND_URL}/excel/send",
+            json={"user_id": "demo-user-123"},  # Business user sends to accountant
+            timeout=30
+        )
+        
+        # Wait a moment for notification to be created
+        time.sleep(1)
+        
+        # Now check notifications
+        response = requests.get(
+            f"{BACKEND_URL}/notifications",
+            params={"user_id": accountant_user},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            notifications = response.json()
+            
+            # Look for EXPORT_READY notification
+            export_ready_notification = None
+            for notif in notifications:
+                if notif.get("type") == "EXPORT_READY":
+                    export_ready_notification = notif
+                    break
+            
+            if export_ready_notification:
+                metadata = export_ready_notification.get("metadata", {})
+                
+                # Check metadata fields
+                has_business_id = metadata.get("businessId") is not None
+                has_business_name = metadata.get("businessName") is not None
+                has_business_identifier = metadata.get("businessIdentifier") is not None
+                has_period = metadata.get("period") is not None
+                has_filename = metadata.get("fileName") is not None
+                
+                results.add_result(
+                    "Notifications - EXPORT_READY has metadata with business info", 
+                    has_business_id and has_business_name and has_period and has_filename, 
+                    f"Metadata: {metadata}"
+                )
+            else:
+                results.add_result(
+                    "Notifications - EXPORT_READY has metadata with business info", 
+                    False, 
+                    f"No EXPORT_READY notification found. Found {len(notifications)} notifications total."
+                )
+        else:
+            results.add_result(
+                "Notifications - EXPORT_READY has metadata with business info", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Notifications - EXPORT_READY has metadata with business info", False, f"Exception: {str(e)}")
+    
+    return results.summary()
+
+
 def test_admin_notification_system():
     """Test Admin Notification System for NIPT Verification Requests"""
     print("\n🔔 Testing Admin Notification System...")
