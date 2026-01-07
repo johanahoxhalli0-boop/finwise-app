@@ -1,4 +1,75 @@
-# Test Results: Strict Role-Based Notification Segregation
+# Test Results: Work Handoff Flow for Kontabilist PRO
+
+## Current Test Objective
+Test the complete "Firm & Work Handoff" workflow for Kontabilist PRO users.
+
+## Test Scenarios
+
+### 1. Backend API Tests
+
+#### 1.1 Work Item Creation (STAFF)
+- **Endpoint**: POST /api/work-items?user_id=staff-user-001
+- **Expected**: Creates work item in DRAFT status
+- **Test Data**: business_id, period, type, summary
+
+#### 1.2 Work Item Submit (STAFF)
+- **Endpoint**: POST /api/work-items/{id}/submit?user_id=staff-user-001
+- **Expected**: Changes status to SUBMITTED, creates notification for PRO users
+
+#### 1.3 Pending Review List (PRO)
+- **Endpoint**: GET /api/work-items/pending-review?user_id=kontabilist-pro-001
+- **Expected**: Returns list of SUBMITTED work items for the firm
+
+#### 1.4 Work Item Approve (PRO)
+- **Endpoint**: POST /api/work-items/{id}/review?user_id=kontabilist-pro-001
+- **Body**: {"approved": true, "comment": "optional"}
+- **Expected**: Changes status to APPROVED, creates notification for STAFF
+
+#### 1.5 Work Item Reject (PRO)
+- **Endpoint**: POST /api/work-items/{id}/review?user_id=kontabilist-pro-001
+- **Body**: {"approved": false, "comment": "required reason"}
+- **Expected**: Changes status to REJECTED, creates notification with rejection reason
+
+### 2. Frontend UI Tests
+
+#### 2.1 STAFF Dashboard - "Punët e Mia" Panel
+- **URL**: /dashboard?user=staff
+- **Expected**: Shows work items grouped by status (DRAFT, SUBMITTED, COMPLETED)
+- **Features**: "Dorëzo" button for DRAFT items, status badges
+
+#### 2.2 PRO Dashboard - "Puna për Kontroll" Panel  
+- **URL**: /dashboard?user=kontabilist_pro
+- **Expected**: Shows SUBMITTED work items with "Kontrollo" button
+- **Features**: Badge showing pending count, review modal
+
+#### 2.3 Review Modal Functionality
+- **Expected**: Shows work item details, summary, approve/reject buttons
+- **Rejection requires comment
+
+### 3. Notification Tests
+
+#### 3.1 STAFF_WORK_SUBMITTED Notification
+- **Target**: PRO users in the firm
+- **Trigger**: When STAFF submits work item
+
+#### 3.2 WORK_APPROVED/WORK_REJECTED Notification
+- **Target**: STAFF who created the work item
+- **Trigger**: When PRO approves/rejects
+
+## Test Credentials
+- STAFF: /dashboard?user=staff (staff-user-001)
+- PRO: /dashboard?user=kontabilist_pro (kontabilist-pro-001)
+- Business: /dashboard?user=business (demo-user-123)
+- Accountant: /dashboard?user=accountant (accountant-user-001)
+
+## Incorporate User Feedback
+- Test role isolation between STAFF and PRO
+- Verify notifications go to correct recipients
+- Confirm audit logs are created for all actions
+
+---
+
+# Previous Test Results: Strict Role-Based Notification Segregation
 
 ## Test Objective ✅ COMPLETED
 Verify COMPLETE segregation of notifications between roles. Each role should see COMPLETELY DIFFERENT notifications with NO OVERLAP.
@@ -31,37 +102,6 @@ Shows ONLY:
 - AUDIT_SUMMARY
 
 **Test Result**: ✅ PASSED - All 3 notifications have target_role=ACCOUNTANT_PRO, types: ['FIRM_SUBSCRIPTION_ENDING', 'STAFF_TASK_COMPLETED', 'STAFF_TASK_FAILED']
-
-## Test Cases Results
-
-### 1. Business User Isolation ✅ PASSED
-**User**: demo-user-123 (role: business)
-**Expected**: Only BUSINESS target_role notifications ✅
-**Must NOT see**: EXPORT_READY, STAFF_TASK_*, FIRM_* ✅
-**Result**: 3 notifications, all with target_role=BUSINESS, no forbidden types found
-
-### 2. Accountant User Isolation ✅ PASSED
-**User**: accountant-user-001 (role: accountant)
-**Expected**: Only ACCOUNTANT target_role notifications ✅
-**EXPORT_READY must have**: cta.export_job_id, cta.business_id, meta.period ✅
-**Must NOT see**: TRIAL_ENDING, STAFF_TASK_*, FIRM_* ✅
-**Result**: 3 notifications, all with target_role=ACCOUNTANT, EXPORT_READY has valid CTA
-
-### 3. Accountant PRO User Isolation ✅ PASSED
-**User**: kontabilist-pro-001 (role: kontabilist_pro)
-**Expected**: Only ACCOUNTANT_PRO target_role notifications ✅
-**Must NOT see**: EXPORT_READY, TRIAL_ENDING, NIPT_* ✅
-**Result**: 3 notifications, all with target_role=ACCOUNTANT_PRO, no forbidden types found
-
-### 4. Cross-Role Isolation ✅ PASSED
-- No notification should appear in multiple role queries ✅
-- Each notification has exactly one target_role ✅
-**Result**: ZERO overlap between roles - Business: 3 unique IDs, Accountant: 3 unique IDs, PRO: 3 unique IDs
-
-### 5. Unread Count Consistency ✅ PASSED
-- BUSINESS: API count: 3, Actual unread: 3 ✅
-- ACCOUNTANT: API count: 3, Actual unread: 3 ✅
-- ACCOUNTANT_PRO: API count: 3, Actual unread: 3 ✅
 
 ## Final Test Status
 **Status**: ✅ ALL TESTS PASSED (15/15)
