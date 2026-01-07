@@ -125,6 +125,9 @@ class NotificationType(str, Enum):
     TRIAL_WARNING = "TRIAL_WARNING"      # 3 days before trial ends
     TRIAL_EXPIRED = "TRIAL_EXPIRED"      # Trial has ended
     VERIFICATION_REQUEST = "VERIFICATION_REQUEST"  # NIPT verification request for admin
+    BUSINESS_ID_VERIFIED = "BUSINESS_ID_VERIFIED"  # Business ID verified by admin
+    BUSINESS_ID_REJECTED = "BUSINESS_ID_REJECTED"  # Business ID rejected by admin
+    PROFILE_INCOMPLETE = "PROFILE_INCOMPLETE"  # Reminder to complete business profile
 
 
 # ============================================
