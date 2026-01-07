@@ -378,15 +378,21 @@ class Notification(BaseModel):
     model_config = ConfigDict(extra="ignore")
     
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    to_user_id: str
-    business_id: str
-    business_name: str
+    # NEW: Scope-based targeting (P0 Security)
+    scope: str = NotificationScope.USER  # USER | BUSINESS | ACCOUNTANT | GLOBAL_ADMIN
+    recipient_user_id: Optional[str] = None  # For USER scope
+    recipient_role: Optional[str] = None  # For role-based filtering
+    business_id: Optional[str] = None  # For BUSINESS scope
+    accountant_id: Optional[str] = None  # For ACCOUNTANT scope
+    # Legacy field (keep for backward compatibility)
+    to_user_id: Optional[str] = None  # Deprecated: use recipient_user_id
+    business_name: Optional[str] = None
     type: NotificationType = NotificationType.EXPORT_READY
     title: str
     message: str
     export_job_id: Optional[str] = None  # For EXPORT_READY notifications
     invoice_id: Optional[str] = None  # For INVOICE_FLAG notifications
-    target_role: Optional[str] = None  # For role-targeted notifications (e.g., "ADMIN")
+    target_role: Optional[str] = None  # For role-targeted notifications (e.g., "ADMIN") - DEPRECATED
     metadata: Optional[dict] = None  # Additional metadata for specific notification types
     is_read: bool = False
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
