@@ -5094,6 +5094,214 @@ async def get_accountant_eligibility(user_id: str):
     }
 
 
+# ============================================
+# Accountant Multi-Business Management
+# ============================================
+
+@api_router.get("/accountant/businesses")
+async def get_accountant_businesses(user_id: str, search: Optional[str] = None):
+    """
+    Get all businesses linked to an accountant with search functionality.
+    
+    Returns list of businesses with:
+    - id, name, nipt, country
+    - invoice_count, total_amount (for current month)
+    - nipt_verified status
+    """
+    
+    # Verify user is an accountant
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    user_role = user.get("role", "")
+    if user_role not in ["accountant", UserRole.ACCOUNTANT, "admin"]:
+        raise HTTPException(
+            status_code=403, 
+            detail="Ky endpoint është vetëm për kontabilistët"
+        )
+    
+    linked_ids = user.get("linked_business_ids", [])
+    
+    if not linked_ids:
+        return {
+            "businesses": [],
+            "total_count": 0,
+            "message": "Nuk keni biznese të lidhura"
+        }
+    
+    # Build query
+    query = {"id": {"$in": linked_ids}}
+    
+    # Add search filter if provided
+    if search and search.strip():
+        search_regex = {"$regex": search.strip(), "$options": "i"}
+        query["$or"] = [
+            {"name": search_regex},
+            {"nipt": search_regex},
+            {"business_identifier": search_regex}
+        ]
+    
+    # Fetch businesses
+    businesses = await db.businesses.find(query, {"_id": 0}).to_list(100)
+    
+    # Get current month for invoice stats
+    now = datetime.now(timezone.utc)
+    current_month = now.month
+    current_year = now.year
+    month_prefix = f"{current_year}-{current_month:02d}"
+    
+    # Enrich with invoice stats
+    result_businesses = []
+    for biz in businesses:
+        biz_id = biz.get("id")
+        
+        # Get invoice count and total for current month
+        pipeline = [
+            {"$match": {
+                "business_id": biz_id,
+                "date": {"$regex": f"^{month_prefix}"}
+            }},
+            {"$group": {
+                "_id": None,
+                "count": {"$sum": 1},
+                "total_amount": {"$sum": "$amount"},
+                "total_tvsh": {"$sum": "$tvsh"}
+            }}
+        ]
+        
+        stats_result = await db.invoices.aggregate(pipeline).to_list(1)
+        stats = stats_result[0] if stats_result else {"count": 0, "total_amount": 0, "total_tvsh": 0}
+        
+        # Get country label
+        country = biz.get("country", "")
+        country_labels = {
+            "KOSOVO": "Kosovë",
+            "ALBANIA": "Shqipëri",
+            "NORTH_MACEDONIA": "Maqedoni e Veriut",
+            "MONTENEGRO": "Mali i Zi"
+        }
+        
+        result_businesses.append({
+            "id": biz_id,
+            "name": biz.get("name", ""),
+            "nipt": biz.get("nipt") or biz.get("business_identifier", ""),
+            "country": country,
+            "country_label": country_labels.get(country, country),
+            "nipt_verified": biz.get("nipt_verified", False) or biz.get("business_identifier_status") == "VERIFIED",
+            "invoice_count": stats.get("count", 0),
+            "total_amount": stats.get("total_amount", 0),
+            "total_tvsh": stats.get("total_tvsh", 0),
+            "owner_user_id": biz.get("owner_user_id", "")
+        })
+    
+    # Sort by name
+    result_businesses.sort(key=lambda x: x.get("name", "").lower())
+    
+    return {
+        "businesses": result_businesses,
+        "total_count": len(result_businesses),
+        "current_period": {
+            "month": current_month,
+            "year": current_year,
+            "display": f"{['Janar', 'Shkurt', 'Mars', 'Prill', 'Maj', 'Qershor', 'Korrik', 'Gusht', 'Shtator', 'Tetor', 'Nëntor', 'Dhjetor'][current_month-1]} {current_year}"
+        }
+    }
+
+
+@api_router.get("/accountant/business/{business_id}")
+async def get_accountant_business_detail(business_id: str, user_id: str):
+    """
+    Get detailed information for a specific business that accountant manages.
+    Used when selecting a business for Excel export.
+    """
+    
+    # Verify user is an accountant
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    user_role = user.get("role", "")
+    if user_role not in ["accountant", UserRole.ACCOUNTANT, "admin"]:
+        raise HTTPException(status_code=403, detail="Akses i ndaluar")
+    
+    # Check if business is linked to this accountant
+    linked_ids = user.get("linked_business_ids", [])
+    if business_id not in linked_ids and user_role != "admin":
+        raise HTTPException(status_code=403, detail="Ky biznes nuk është i lidhur me llogarinë tuaj")
+    
+    # Get business details
+    business = await db.businesses.find_one({"id": business_id}, {"_id": 0})
+    if not business:
+        raise HTTPException(status_code=404, detail="Biznesi nuk u gjet")
+    
+    # Get invoice stats
+    now = datetime.now(timezone.utc)
+    current_month = now.month
+    current_year = now.year
+    month_prefix = f"{current_year}-{current_month:02d}"
+    
+    # Aggregate invoice stats
+    pipeline = [
+        {"$match": {"business_id": business_id, "date": {"$regex": f"^{month_prefix}"}}},
+        {"$group": {
+            "_id": "$status",
+            "count": {"$sum": 1},
+            "total": {"$sum": "$amount"},
+            "tvsh": {"$sum": "$tvsh"}
+        }}
+    ]
+    
+    stats_by_status = await db.invoices.aggregate(pipeline).to_list(10)
+    
+    # Process stats
+    stats = {
+        "total": 0,
+        "approved": 0,
+        "pending": 0,
+        "problems": 0,
+        "total_amount": 0,
+        "total_tvsh": 0
+    }
+    
+    for s in stats_by_status:
+        status = s.get("_id", "")
+        count = s.get("count", 0)
+        stats["total"] += count
+        stats["total_amount"] += s.get("total", 0)
+        stats["total_tvsh"] += s.get("tvsh", 0)
+        
+        if status == "Aprovuar":
+            stats["approved"] = count
+        elif status == "Në Pritje":
+            stats["pending"] = count
+        elif status == "Me Probleme":
+            stats["problems"] = count
+    
+    country = business.get("country", "")
+    country_labels = {
+        "KOSOVO": "Kosovë",
+        "ALBANIA": "Shqipëri", 
+        "NORTH_MACEDONIA": "Maqedoni e Veriut",
+        "MONTENEGRO": "Mali i Zi"
+    }
+    
+    return {
+        "id": business_id,
+        "name": business.get("name", ""),
+        "nipt": business.get("nipt") or business.get("business_identifier", ""),
+        "country": country,
+        "country_label": country_labels.get(country, country),
+        "nipt_verified": business.get("nipt_verified", False) or business.get("business_identifier_status") == "VERIFIED",
+        "stats": stats,
+        "period": {
+            "month": current_month,
+            "year": current_year,
+            "display": f"{['Janar', 'Shkurt', 'Mars', 'Prill', 'Maj', 'Qershor', 'Korrik', 'Gusht', 'Shtator', 'Tetor', 'Nëntor', 'Dhjetor'][current_month-1]} {current_year}"
+        }
+    }
+
+
 # Include the router in the main app
 app.include_router(api_router)
 
