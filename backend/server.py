@@ -3668,7 +3668,7 @@ async def get_accountant_eligibility(user_id: str):
         "is_free_eligible": eligibility["free_eligible"],
         "effective_plan_status": eligibility["effective_plan_status"],
         "businesses": eligibility.get("details", []),
-        "message": f"{'FALAS - Keni mjaftueshëm biznese të kualifikuara' if eligibility['free_eligible'] else f'Keni {eligibility[\"qualifying_business_count\"]}/{ACCOUNTANT_FREE_THRESHOLD} biznese të kualifikuara'}"
+        "message": "FALAS - Keni mjaftueshëm biznese të kualifikuara" if eligibility["free_eligible"] else f"Keni {eligibility['qualifying_business_count']}/{ACCOUNTANT_FREE_THRESHOLD} biznese të kualifikuara"
     }
 
 
