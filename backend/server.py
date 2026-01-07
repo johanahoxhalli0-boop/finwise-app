@@ -638,39 +638,41 @@ class ExportJobResponse(BaseModel):
 
 class NotificationResponse(BaseModel):
     """
-    Standard notification schema with type safety and audit linking.
+    Standard notification schema with strict role targeting.
+    Each notification MUST have a target_role that determines visibility.
     """
     id: str
-    # Type and targeting (required)
+    # CRITICAL: Target role for strict filtering
+    target_role: str  # BUSINESS, ACCOUNTANT, ACCOUNTANT_PRO, ADMIN
     type: str  # NotificationType value
-    recipient_role: Optional[str] = None  # business, accountant, kontabilist_pro, admin
+    # Recipient info
     recipient_user_id: Optional[str] = None
-    # Scope for filtering
-    scope: Optional[str] = None  # NotificationScope value
-    # Business context
-    business_id: Optional[str] = None
-    business_name: Optional[str] = None
-    accountant_id: Optional[str] = None
+    recipient_role: Optional[str] = None  # Legacy, use target_role
+    # Context IDs for filtering
+    business_id: Optional[str] = None  # For BUSINESS/ACCOUNTANT notifications
+    accountant_id: Optional[str] = None  # For ACCOUNTANT notifications
+    firm_id: Optional[str] = None  # For ACCOUNTANT_PRO notifications
+    # Scope
+    scope: Optional[str] = None
     # Content
     title: str
     message: str
-    # CTA (Call-to-Action)
-    cta: Optional[dict] = None  # {label, action, url?, export_job_id?, invoice_id?, business_id?}
+    business_name: Optional[str] = None
+    # CTA (Call-to-Action) - REQUIRED for EXPORT_READY
+    cta: Optional[dict] = None  # {label, action, export_job_id?, business_id?}
     # Metadata
-    meta: Optional[dict] = None  # {period?, amount?, country?, business_identifier?, days_remaining?}
+    meta: Optional[dict] = None  # {period?, invoice_count?, days_remaining?}
     # Audit linking
-    audit_event_id: Optional[str] = None  # Links to unified_audit_logs.id
-    # Legacy fields (backward compatible)
+    audit_event_id: Optional[str] = None
+    # Legacy fields
     to_user_id: Optional[str] = None
     export_job_id: Optional[str] = None
     invoice_id: Optional[str] = None
-    target_role: Optional[str] = None
-    metadata: Optional[dict] = None  # Legacy metadata field
+    metadata: Optional[dict] = None
     # Timestamps
     is_read: bool = False
-    created_at: Optional[str] = None
-    read_at: Optional[str] = None
     created_at: str
+    read_at: Optional[str] = None
 
 
 # Define Models
