@@ -335,17 +335,26 @@ class Business(BaseModel):
     
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     name: str
-    owner_user_id: str
-    accountant_id: Optional[str] = None
+    owner_user_id: Optional[str] = None  # The business user (can be None if invited but not yet registered)
+    accountant_id: Optional[str] = None  # Linked accountant
+    enterprise_id: Optional[str] = None  # Linked enterprise (for multi-company)
+    created_by_accountant_id: Optional[str] = None  # Who created the invite
     
     # Business Registration Fields (Onboarding)
     country: Optional[str] = None  # KOSOVO, ALBANIA, NORTH_MACEDONIA, MONTENEGRO
-    business_identifier: Optional[str] = None  # NUI/NIPT/EDB/PIB (generic field)
+    business_identifier: Optional[str] = None  # NUI/NIPT/EDB/PIB (generic field, IMMUTABLE once set)
     business_identifier_status: str = "NOT_SET"  # NOT_SET, PENDING_VERIFICATION, VERIFIED, REJECTED
     business_identifier_set_at: Optional[str] = None
     business_identifier_verified_at: Optional[str] = None
     business_identifier_verified_by: Optional[str] = None
     business_identifier_verification_note: Optional[str] = None
+    
+    # Invite System Fields
+    invited_email: Optional[str] = None  # Email to send invite to
+    invite_token_hash: Optional[str] = None  # Hashed token for security
+    invite_expires_at: Optional[str] = None  # Token expiry
+    invite_accepted: bool = False
+    invite_accepted_at: Optional[str] = None
     
     # Profile Completion
     profile_completed: bool = False
@@ -361,6 +370,30 @@ class Business(BaseModel):
     nipt_verification_requested_by: Optional[str] = None
     
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+# Business Invite Request Model
+class BusinessInviteRequest(BaseModel):
+    business_name: str
+    country: str  # KOSOVO, ALBANIA, NORTH_MACEDONIA, MONTENEGRO
+    business_identifier: str
+    email: Optional[str] = None  # Optional email for invite
+
+
+# Admin Verify Business Request
+class AdminVerifyBusinessRequest(BaseModel):
+    business_id: str
+    approved: bool
+    reason: Optional[str] = None
+
+
+# Progress Tier Model
+class ProgressTier(BaseModel):
+    label: str
+    current: int
+    target: Optional[int] = None
+    is_free_eligible: bool = False
+
 
 # Request/Response models for exports and notifications
 class CreateExportRequest(BaseModel):
