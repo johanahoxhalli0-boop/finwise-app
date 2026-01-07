@@ -854,6 +854,86 @@ const DashboardPage = () => {
               </CardContent>
             </Card>
 
+            {/* NIPT Management Card - for Accountants */}
+            {isAccountant && (
+              <Card className={eligibilityData?.is_free_eligible ? 'border-emerald-200 bg-emerald-50/30' : 'border-violet-200 bg-violet-50/30'}>
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <Shield className="w-5 h-5 text-violet-600" />
+                    Verifikimi NIPT
+                  </CardTitle>
+                  <CardDescription>Bizneset e lidhura dhe plani falas</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {/* Eligibility Counter */}
+                  {eligibilityData && (
+                    <div className={`p-3 rounded-lg ${eligibilityData.is_free_eligible ? 'bg-emerald-100' : 'bg-amber-100'}`}>
+                      <div className="flex items-center justify-between mb-1">
+                        <span className={`text-sm font-medium ${eligibilityData.is_free_eligible ? 'text-emerald-700' : 'text-amber-700'}`}>
+                          Biznese të Kualifikuara
+                        </span>
+                        <span className={`text-xl font-bold ${eligibilityData.is_free_eligible ? 'text-emerald-600' : 'text-amber-600'}`}>
+                          {eligibilityData.qualifying_business_count}/{eligibilityData.required_for_free}
+                        </span>
+                      </div>
+                      <div className="w-full bg-white/50 rounded-full h-2 overflow-hidden">
+                        <div 
+                          className={`h-full rounded-full transition-all ${eligibilityData.is_free_eligible ? 'bg-emerald-500' : 'bg-amber-500'}`}
+                          style={{ width: `${Math.min(100, (eligibilityData.qualifying_business_count / eligibilityData.required_for_free) * 100)}%` }}
+                        />
+                      </div>
+                      <p className={`text-xs mt-2 ${eligibilityData.is_free_eligible ? 'text-emerald-600' : 'text-amber-600'}`}>
+                        {eligibilityData.is_free_eligible 
+                          ? '✅ Plani Kontabilist është FALAS!'
+                          : `⚠️ ${eligibilityData.required_for_free - eligibilityData.qualifying_business_count} biznese të tjera për planin falas`
+                        }
+                      </p>
+                    </div>
+                  )}
+                  
+                  <Button
+                    variant="outline"
+                    className="w-full justify-start border-violet-200 hover:bg-violet-50"
+                    onClick={() => setShowNIPTModal(true)}
+                    data-testid="btn-nipt-management"
+                  >
+                    <Building2 className="w-4 h-4 mr-2 text-violet-600" />
+                    Menaxho Bizneset & NIPT
+                  </Button>
+                  <p className="text-xs text-muted-foreground px-1">
+                    Shiko dhe verifiko NIPT-in e bizneseve të lidhura.
+                  </p>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* NIPT Card for Business users */}
+            {!isAccountant && (
+              <Card className="border-blue-200 bg-blue-50/30">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <Shield className="w-5 h-5 text-blue-600" />
+                    NIPT i Biznesit
+                  </CardTitle>
+                  <CardDescription>Statusi i regjistrimit tuaj</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <Button
+                    variant="outline"
+                    className="w-full justify-start border-blue-200 hover:bg-blue-50"
+                    onClick={() => setShowNIPTModal(true)}
+                    data-testid="btn-nipt-business"
+                  >
+                    <FileSpreadsheet className="w-4 h-4 mr-2 text-blue-600" />
+                    Vendos / Shiko NIPT
+                  </Button>
+                  <p className="text-xs text-muted-foreground px-1 mt-2">
+                    NIPT-i i verifikuar siguron lidhjen e sigurt me kontabilistin.
+                  </p>
+                </CardContent>
+              </Card>
+            )}
+
             {/* Advanced Features */}
             <Card>
               <CardHeader>
