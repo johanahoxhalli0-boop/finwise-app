@@ -1453,27 +1453,56 @@ def test_nipt_verification_system():
         results.add_result("NIPT - Request verification", False, f"Exception: {str(e)}")
     
     # Test 7: POST /api/businesses/{id}/verify-nipt - Linked accountant should FAIL
+    # First, let's create a business that's clearly linked to the accountant
+    test_business_linked = "test-business-linked-001"
+    test_nipt_linked = "K22222222D"
+    
     try:
+        # Set NIPT for the test business
         response = requests.post(
-            f"{BACKEND_URL}/businesses/{business_id}/verify-nipt",
-            json={"verified_by": accountant_user},
+            f"{BACKEND_URL}/businesses/{test_business_linked}/set-nipt",
+            json={"nipt": test_nipt_linked},
+            params={"user_id": "test-user-linked-001"},
             timeout=30
         )
         
-        if response.status_code == 403:
-            response_text = response.text
-            anti_abuse_error = "nuk mund" in response_text.lower() or "administrator" in response_text.lower()
-            
-            results.add_result(
-                "NIPT - Linked accountant verification blocked", 
-                anti_abuse_error, 
-                f"Correctly blocked linked accountant: {response_text}"
+        if response.status_code == 200:
+            # Now try to verify with the accountant (should fail if properly linked)
+            response2 = requests.post(
+                f"{BACKEND_URL}/businesses/{test_business_linked}/verify-nipt",
+                json={"verified_by": accountant_user},
+                timeout=30
             )
+            
+            # Check if the business is actually linked to the accountant
+            # For now, let's test with the existing demo business which we know is linked
+            response3 = requests.post(
+                f"{BACKEND_URL}/businesses/{business_id}/verify-nipt",
+                json={"verified_by": accountant_user},
+                timeout=30
+            )
+            
+            if response3.status_code == 403:
+                response_text = response3.text
+                anti_abuse_error = "nuk mund" in response_text.lower() or "administrator" in response_text.lower()
+                
+                results.add_result(
+                    "NIPT - Linked accountant verification blocked", 
+                    anti_abuse_error, 
+                    f"Correctly blocked linked accountant: {response_text}"
+                )
+            else:
+                results.add_result(
+                    "NIPT - Linked accountant verification blocked", 
+                    False, 
+                    f"Expected 403, got {response3.status_code}: {response3.text} (Business may not be properly linked)",
+                    response3.text
+                )
         else:
             results.add_result(
                 "NIPT - Linked accountant verification blocked", 
                 False, 
-                f"Expected 403, got {response.status_code}: {response.text}",
+                f"Failed to set up test business: {response.status_code}: {response.text}",
                 response.text
             )
             
@@ -1481,28 +1510,49 @@ def test_nipt_verification_system():
         results.add_result("NIPT - Linked accountant verification blocked", False, f"Exception: {str(e)}")
     
     # Test 8: POST /api/businesses/{id}/verify-nipt - Admin should SUCCEED
+    # Use a fresh business for admin verification test
+    test_business_admin = "test-business-admin-001"
+    test_nipt_admin = "K33333333E"
+    
     try:
+        # Set NIPT for admin test business
         response = requests.post(
-            f"{BACKEND_URL}/businesses/{business_id}/verify-nipt",
-            json={"verified_by": admin_user},
+            f"{BACKEND_URL}/businesses/{test_business_admin}/set-nipt",
+            json={"nipt": test_nipt_admin},
+            params={"user_id": "test-user-admin-001"},
             timeout=30
         )
         
         if response.status_code == 200:
-            data = response.json()
-            nipt_verified = data.get("nipt_verified")
-            verified_by = data.get("verified_by")
-            
-            results.add_result(
-                "NIPT - Admin verification success", 
-                nipt_verified == True and verified_by == admin_user, 
-                f"Verified: {nipt_verified}, By: {verified_by}"
+            # Now verify with admin
+            response2 = requests.post(
+                f"{BACKEND_URL}/businesses/{test_business_admin}/verify-nipt",
+                json={"verified_by": admin_user},
+                timeout=30
             )
+            
+            if response2.status_code == 200:
+                data = response2.json()
+                nipt_verified = data.get("nipt_verified")
+                verified_by = data.get("verified_by")
+                
+                results.add_result(
+                    "NIPT - Admin verification success", 
+                    nipt_verified == True and verified_by == admin_user, 
+                    f"Verified: {nipt_verified}, By: {verified_by}"
+                )
+            else:
+                results.add_result(
+                    "NIPT - Admin verification success", 
+                    False, 
+                    f"Expected 200, got {response2.status_code}: {response2.text}",
+                    response2.text
+                )
         else:
             results.add_result(
                 "NIPT - Admin verification success", 
                 False, 
-                f"Expected 200, got {response.status_code}: {response.text}",
+                f"Failed to set up admin test business: {response.status_code}: {response.text}",
                 response.text
             )
             
