@@ -1617,43 +1617,295 @@ def test_nipt_verification_system():
     return results.summary()
 
 
+def test_admin_notification_system():
+    """Test Admin Notification System for NIPT Verification Requests"""
+    print("\n🔔 Testing Admin Notification System...")
+    
+    results = TestResults()
+    
+    # Test data from review request
+    admin_user = "admin-user-001"
+    test_business_id = "test-biz-0dc5a528"
+    test_nipt = "M87654321Z"
+    business_owner = "test-user-business-001"
+    non_admin_user = "demo-user-123"
+    
+    # Setup: Create test business with NIPT
+    try:
+        setup_response = requests.post(
+            f"{BACKEND_URL}/businesses/{test_business_id}/set-nipt",
+            json={"nipt": test_nipt},
+            params={"user_id": business_owner},
+            timeout=30
+        )
+        print(f"Setup business NIPT: {setup_response.status_code}")
+    except Exception as e:
+        print(f"Setup failed: {e}")
+    
+    # Test 1: POST /api/businesses/{id}/request-verification
+    try:
+        response = requests.post(
+            f"{BACKEND_URL}/businesses/{test_business_id}/request-verification",
+            params={"user_id": business_owner},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            status = data.get("status")
+            admins_notified = data.get("admins_notified", 0)
+            message = data.get("message", "")
+            
+            # Should create notification and return admins_notified count
+            is_pending = status == "pending_verification"
+            has_admin_count = admins_notified > 0
+            
+            results.add_result(
+                "Admin Notification - Request verification creates notification", 
+                is_pending and has_admin_count, 
+                f"Status: {status}, Admins notified: {admins_notified}, Message: {message}"
+            )
+        else:
+            results.add_result(
+                "Admin Notification - Request verification creates notification", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Admin Notification - Request verification creates notification", False, f"Exception: {str(e)}")
+    
+    # Test 2: GET /api/notifications?user_id=admin-user-001
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/notifications",
+            params={"user_id": admin_user},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            notifications = response.json()
+            
+            # Look for VERIFICATION_REQUEST notification
+            verification_notification = None
+            for notif in notifications:
+                if (notif.get("type") == "VERIFICATION_REQUEST" and 
+                    notif.get("business_id") == test_business_id):
+                    verification_notification = notif
+                    break
+            
+            if verification_notification:
+                # Check NIPT masking (should show only last 4 chars)
+                message = verification_notification.get("message", "")
+                has_masked_nipt = "****321Z" in message  # Last 4 chars of M87654321Z
+                
+                # Check metadata
+                metadata = verification_notification.get("metadata", {})
+                has_business_id = metadata.get("businessId") == test_business_id
+                has_country = metadata.get("country") == "AL"
+                has_type = metadata.get("type") == "NIPT"
+                
+                results.add_result(
+                    "Admin Notification - VERIFICATION_REQUEST notification received", 
+                    has_masked_nipt and has_business_id and has_country and has_type, 
+                    f"NIPT masked: {has_masked_nipt}, BusinessId: {has_business_id}, Country: {has_country}, Type: {has_type}, Message: {message}"
+                )
+            else:
+                results.add_result(
+                    "Admin Notification - VERIFICATION_REQUEST notification received", 
+                    False, 
+                    f"No VERIFICATION_REQUEST notification found for business {test_business_id}. Found {len(notifications)} notifications total."
+                )
+        else:
+            results.add_result(
+                "Admin Notification - VERIFICATION_REQUEST notification received", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Admin Notification - VERIFICATION_REQUEST notification received", False, f"Exception: {str(e)}")
+    
+    # Test 3: GET /api/admin/pending-verifications?user_id=admin-user-001 (Admin access)
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/admin/pending-verifications",
+            params={"user_id": admin_user},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            count = data.get("count", 0)
+            pending_verifications = data.get("pending_verifications", [])
+            
+            # Look for our test business
+            test_business_found = False
+            for verification in pending_verifications:
+                if verification.get("business_id") == test_business_id:
+                    test_business_found = True
+                    break
+            
+            results.add_result(
+                "Admin Notification - Admin can access pending verifications", 
+                count > 0 and test_business_found, 
+                f"Count: {count}, Test business found: {test_business_found}"
+            )
+        else:
+            results.add_result(
+                "Admin Notification - Admin can access pending verifications", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Admin Notification - Admin can access pending verifications", False, f"Exception: {str(e)}")
+    
+    # Test 4: GET /api/admin/pending-verifications?user_id=non-admin (Should get 403)
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/admin/pending-verifications",
+            params={"user_id": non_admin_user},
+            timeout=30
+        )
+        
+        if response.status_code == 403:
+            response_text = response.text
+            admin_only_error = "administrator" in response_text.lower() or "admin" in response_text.lower()
+            
+            results.add_result(
+                "Admin Notification - Non-admin blocked from pending verifications", 
+                admin_only_error, 
+                f"Correctly blocked with 403: {response_text}"
+            )
+        else:
+            results.add_result(
+                "Admin Notification - Non-admin blocked from pending verifications", 
+                False, 
+                f"Expected 403, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Admin Notification - Non-admin blocked from pending verifications", False, f"Exception: {str(e)}")
+    
+    # Test 5: Verify NIPT masking in notification message
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/notifications",
+            params={"user_id": admin_user},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            notifications = response.json()
+            
+            # Look for our specific notification and check NIPT masking
+            nipt_properly_masked = False
+            for notif in notifications:
+                if (notif.get("type") == "VERIFICATION_REQUEST" and 
+                    notif.get("business_id") == test_business_id):
+                    message = notif.get("message", "")
+                    # Should show ****321Z (last 4 chars of M87654321Z)
+                    if "****321Z" in message and "M87654321Z" not in message:
+                        nipt_properly_masked = True
+                    break
+            
+            results.add_result(
+                "Admin Notification - NIPT properly masked in notification", 
+                nipt_properly_masked, 
+                f"NIPT masking correct: {nipt_properly_masked} (should show ****321Z, not full NIPT)"
+            )
+        else:
+            results.add_result(
+                "Admin Notification - NIPT properly masked in notification", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Admin Notification - NIPT properly masked in notification", False, f"Exception: {str(e)}")
+    
+    # Test 6: Verify metadata contains businessId for navigation
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/notifications",
+            params={"user_id": admin_user},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            notifications = response.json()
+            
+            # Check metadata structure
+            metadata_correct = False
+            for notif in notifications:
+                if (notif.get("type") == "VERIFICATION_REQUEST" and 
+                    notif.get("business_id") == test_business_id):
+                    metadata = notif.get("metadata", {})
+                    if (metadata.get("businessId") == test_business_id and
+                        metadata.get("country") == "AL" and
+                        metadata.get("type") == "NIPT"):
+                        metadata_correct = True
+                    break
+            
+            results.add_result(
+                "Admin Notification - Metadata contains businessId for navigation", 
+                metadata_correct, 
+                f"Metadata structure correct: {metadata_correct}"
+            )
+        else:
+            results.add_result(
+                "Admin Notification - Metadata contains businessId for navigation", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Admin Notification - Metadata contains businessId for navigation", False, f"Exception: {str(e)}")
+    
+    return results.summary()
+
+
 def main():
-    """Run all backend tests including NIPT Verification System"""
-    print("🚀 Starting FinWise Backend Tests - NIPT Verification System")
+    """Run all backend tests including Admin Notification System"""
+    print("🚀 Starting FinWise Backend Tests - Admin Notification System")
     print(f"Backend URL: {BACKEND_URL}")
     print(f"Business User: {BIZNES_USER_ID}")
     print(f"Accountant User: {ACCOUNTANT_USER_ID}")
     print(f"Enterprise User: {ENTERPRISE_USER_ID}")
-    print("\nTesting NIPT Verification System:")
-    print("1. Accountant Linked Businesses - NIPT status and eligibility")
-    print("2. Accountant Eligibility - qualifying business count")
-    print("3. NIPT Format Validation - Albanian format enforcement")
-    print("4. NIPT Uniqueness - duplicate rejection")
-    print("5. NIPT Verification Request - pending status")
-    print("6. Anti-Abuse Protection - linked accountant blocked")
-    print("7. Admin Verification - only admin can verify")
-    print("8. NIPT Status Endpoint - verification details")
+    print("\nTesting Admin Notification System for NIPT Verification:")
+    print("1. POST /api/businesses/{id}/request-verification - Creates admin notifications")
+    print("2. GET /api/notifications?user_id=admin-user-001 - Returns VERIFICATION_REQUEST notifications")
+    print("3. GET /api/admin/pending-verifications - Admin-only access to pending requests")
+    print("4. NIPT masking in notifications (show only last 4 chars)")
+    print("5. Metadata contains businessId for navigation")
+    print("6. Non-admin users get 403 on admin endpoints")
     
     all_passed = True
     
-    # Run NIPT tests
+    # Run Admin Notification System tests
     test_results = [
-        test_nipt_verification_system(),
+        test_admin_notification_system(),
     ]
     
     all_passed = all(test_results)
     
     print(f"\n{'='*60}")
     if all_passed:
-        print("🎉 ALL NIPT VERIFICATION TESTS PASSED!")
-        print("✅ NIPT format validation working")
-        print("✅ NIPT uniqueness enforced")
-        print("✅ Anti-abuse protection active")
-        print("✅ Admin-only verification working")
-        print("✅ Eligibility calculation correct")
-        print("✅ Qualifying business logic functional")
+        print("🎉 ALL ADMIN NOTIFICATION SYSTEM TESTS PASSED!")
+        print("✅ Request verification creates admin notifications")
+        print("✅ NIPT is properly masked in notifications")
+        print("✅ Metadata contains businessId for navigation")
+        print("✅ Admin endpoint returns pending requests")
+        print("✅ Non-admin users blocked from admin endpoints")
     else:
-        print("❌ SOME NIPT VERIFICATION TESTS FAILED!")
+        print("❌ SOME ADMIN NOTIFICATION SYSTEM TESTS FAILED!")
         print("Check the detailed results above for specific failures.")
     print(f"{'='*60}")
     
