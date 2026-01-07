@@ -678,3 +678,64 @@ Quick validation test for NIPT UI Cleanup feature - all role-based access contro
 
 **Status:** ✅ NIPT UI CLEANUP VALIDATION TESTS COMPLETED SUCCESSFULLY
 
+
+---
+
+## Accountant Add Business + Progress Tier Implementation
+
+**Feature:** Add Business Invite System + Progress Tier Counters
+
+### Backend Changes:
+1. **New Models:**
+   - BusinessInviteRequest: business_name, country, business_identifier, email
+   - AdminVerifyBusinessRequest: business_id, approved, reason
+   - ProgressTier: label, current, target, is_free_eligible
+
+2. **New Endpoints:**
+   - POST /api/accountant/business-invites - Create business invite
+   - POST /api/admin/verify-business - Admin verify/reject business
+   - GET /api/accountant/business-stats - Get detailed stats with progress tier
+   - GET /api/admin/pending-business-invites - List pending verifications
+   - POST /api/invite/accept - Accept business invite
+
+3. **Updated Endpoints:**
+   - GET /api/accountant/businesses - Now includes:
+     - verified_count, pending_count, rejected_count
+     - progress_tier object
+     - status and status_label per business
+
+4. **Anti-Fake Protection:**
+   - MAX_PENDING_INVITES_PER_ACCOUNTANT = 20
+   - Global unique businessIdentifier check
+   - Admin-only verification required
+
+5. **Progress Tier System:**
+   - Tier 1: 0-9 → "Plani Falas" (target: 10)
+   - Tier 2: 10-49 → "Rritje" (target: 50)
+   - Tier 3: 50-99 → "Shkallë" (target: 100)
+   - Tier 4: 100+ → "100+" (no target)
+
+### Frontend Changes:
+1. **"Bizneset e mia" Card:**
+   - "Shto Biznes" button (violet)
+   - Progress tier counter with progress bar
+   - Status badges (✓ verifikuar, ⏳ në pritje)
+   - Status labels per business (Verifikuar, Në pritje, Refuzuar)
+
+2. **"Shto Biznes të Ri" Modal:**
+   - Business name input
+   - Country dropdown (KOSOVO, ALBANIA, N.MACEDONIA, MONTENEGRO)
+   - Dynamic identifier label (NUI/NIPT/EDB/PIB based on country)
+   - Optional email for invite
+   - Submit creates business with PENDING status
+
+### Test URLs:
+- Accountant: http://localhost:3000/dashboard?user=accountant
+- Add Business API: POST /api/accountant/business-invites?user_id=accountant-user-001
+
+### Verified:
+- ✅ Progress tier shows "Rritje 10/50" after 10 verified businesses
+- ✅ "🎉 Plani Falas aktivizuar!" message when >=10 verified
+- ✅ Add Business modal opens and submits successfully
+- ✅ New business appears with "⏳ Në pritje" status
+- ✅ Counter updates: "⏳ 2 në pritje" after adding new business
