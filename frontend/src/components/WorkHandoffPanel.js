@@ -338,7 +338,7 @@ const WorkHandoffPanel = ({ userId, userRole, firmId }) => {
   
   // Fetch pending review items (for PRO users)
   const fetchPendingReview = useCallback(async () => {
-    if (!userId || isStaff) return;
+    if (!userId) return;
     
     try {
       const response = await axios.get(`${API}/work-items/pending-review`, {
@@ -346,19 +346,22 @@ const WorkHandoffPanel = ({ userId, userRole, firmId }) => {
       });
       setPendingReviewItems(response.data.work_items || []);
     } catch (err) {
-      console.error('Error fetching pending review items:', err);
+      // Expected 403 for STAFF users - don't log as error
+      if (err.response?.status !== 403) {
+        console.error('Error fetching pending review items:', err);
+      }
     }
-  }, [userId, isStaff]);
+  }, [userId]);
   
   useEffect(() => {
     fetchWorkItems();
   }, [fetchWorkItems]);
   
   useEffect(() => {
-    if (roleInFirm && !isStaff) {
+    if (roleInFirm && roleInFirm !== 'STAFF') {
       fetchPendingReview();
     }
-  }, [roleInFirm, isStaff, fetchPendingReview]);
+  }, [roleInFirm, fetchPendingReview]);
   
   // Submit work item for review
   const handleSubmit = async (item) => {
