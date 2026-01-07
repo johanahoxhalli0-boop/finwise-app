@@ -199,6 +199,20 @@ const DashboardPage = () => {
     }
   }, [CURRENT_USER_ID]);
 
+  // Fetch eligibility data for accountants
+  const fetchEligibility = useCallback(async () => {
+    if (userRole !== 'accountant') return;
+    
+    try {
+      const response = await axios.get(`${API}/accountant/eligibility`, {
+        params: { user_id: CURRENT_USER_ID }
+      });
+      setEligibilityData(response.data);
+    } catch (err) {
+      console.error('Error fetching eligibility:', err);
+    }
+  }, [CURRENT_USER_ID, userRole]);
+
   // Initial data fetch
   useEffect(() => {
     fetchUserInfo();
@@ -206,6 +220,13 @@ const DashboardPage = () => {
     fetchExcelPreview();
     fetchSubscription();
   }, [fetchUserInfo, fetchInvoices, fetchExcelPreview, fetchSubscription]);
+
+  // Fetch eligibility when role changes to accountant
+  useEffect(() => {
+    if (userRole === 'accountant') {
+      fetchEligibility();
+    }
+  }, [userRole, fetchEligibility]);
 
   // Re-fetch when filter changes
   useEffect(() => {
