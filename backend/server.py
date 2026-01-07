@@ -145,10 +145,22 @@ class NotificationType(str, Enum):
 
 
 # ============================================
-# Audit Log System (WRITE-ONLY)
+# Audit Log System (WRITE-ONLY, IMMUTABLE)
 # ============================================
 
 class AuditActionType(str, Enum):
+    # Invoice Actions
+    INVOICE_CREATE = "INVOICE_CREATE"
+    INVOICE_UPDATE = "INVOICE_UPDATE"
+    INVOICE_APPROVE = "INVOICE_APPROVE"
+    INVOICE_FLAG_PROBLEM = "INVOICE_FLAG_PROBLEM"
+    INVOICE_STATUS_CHANGE = "INVOICE_STATUS_CHANGE"
+    INVOICE_DELETE = "INVOICE_DELETE"
+    # Excel Export Actions
+    EXCEL_PREVIEW = "EXCEL_PREVIEW"
+    EXCEL_DOWNLOAD = "EXCEL_DOWNLOAD"
+    EXCEL_SEND = "EXCEL_SEND"
+    # Legacy actions (keep for backward compatibility)
     DOWNLOAD_EXCEL = "DOWNLOAD_EXCEL"
     SEND_TO_ACCOUNTANT = "SEND_TO_ACCOUNTANT"
     EXPORT_GENERATED = "EXPORT_GENERATED"
@@ -157,22 +169,47 @@ class AuditActionType(str, Enum):
     PERMISSION_DENIED = "PERMISSION_DENIED"
 
 
+class AuditEntityType(str, Enum):
+    INVOICE = "INVOICE"
+    EXCEL_EXPORT = "EXCEL_EXPORT"
+    BUSINESS = "BUSINESS"
+    USER = "USER"
+
+
+class AuditSource(str, Enum):
+    INVOICE_MODAL = "invoice_modal"
+    DASHBOARD = "dashboard"
+    NOTIFICATIONS = "notifications"
+    API = "api"
+    SYSTEM = "system"
+
+
 class AuditLog(BaseModel):
     """Audit log entry - WRITE-ONLY, cannot be edited or deleted"""
     model_config = ConfigDict(extra="ignore")
     
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    user_id: str
-    user_role: str  # business / accountant / enterprise / admin
-    user_email: Optional[str] = None
+    # Entity info
+    entity_type: str = "INVOICE"  # INVOICE, EXCEL_EXPORT
+    entity_id: Optional[str] = None  # invoice_id or export_job_id
     business_id: Optional[str] = None
-    business_name: Optional[str] = None
-    action_type: AuditActionType
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-    metadata: Optional[dict] = None  # month, year, total_amount, etc.
+    # Actor info (from server-side auth, NOT client)
+    actor_user_id: str
+    actor_role: str  # business / accountant / enterprise / admin
+    actor_email: Optional[str] = None
+    # Action info
+    action_type: str  # AuditActionType value
+    changes: List[dict] = []  # [{field: str, from: any, to: any}]
+    # Context
+    period: Optional[str] = None  # YYYY-MM
+    source: str = "api"  # invoice_modal, dashboard, notifications, api
+    # Metadata
+    metadata: Optional[dict] = None
     ip_address: Optional[str] = None
     success: bool = True
     error_message: Optional[str] = None
+    # Timestamp (server-generated, immutable)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 # ============================================
