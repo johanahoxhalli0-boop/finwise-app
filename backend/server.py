@@ -3216,6 +3216,10 @@ async def get_notifications(user_id: str):
             notif["export_job_id"] = None
         if "invoice_id" not in notif or notif["invoice_id"] is None:
             notif["invoice_id"] = None
+        if "target_role" not in notif:
+            notif["target_role"] = None
+        if "metadata" not in notif:
+            notif["metadata"] = None
         # Ensure export_job_id and invoice_id are strings if they have values
         if notif["export_job_id"] and not isinstance(notif["export_job_id"], str):
             notif["export_job_id"] = str(notif["export_job_id"])
