@@ -2794,7 +2794,7 @@ def test_add_business_invite_system():
     # Test data
     accountant_user = "accountant-user-001"
     business_user = "demo-user-123"
-    admin_user = "admin"
+    admin_user = "admin-user-001"  # Fixed admin user ID
     
     # Store business_id for later tests
     created_business_id = None
