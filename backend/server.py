@@ -6406,12 +6406,16 @@ async def admin_verify_business(request: AdminVerifyBusinessRequest, user_id: st
     )
     
     # Notify the accountant who created the invite
+    # P0 SECURITY: Use ACCOUNTANT scope
     accountant_id = business.get("created_by_accountant_id") or business.get("accountant_id")
     if accountant_id:
         notification_type = "BUSINESS_ID_VERIFIED" if request.approved else "BUSINESS_ID_REJECTED"
         notification = {
             "id": str(uuid.uuid4()),
-            "to_user_id": accountant_id,
+            "scope": NotificationScope.ACCOUNTANT,
+            "recipient_user_id": accountant_id,
+            "accountant_id": accountant_id,
+            "to_user_id": accountant_id,  # Legacy compatibility
             "business_id": request.business_id,
             "business_name": business.get("name", ""),
             "type": notification_type,
