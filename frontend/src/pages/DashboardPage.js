@@ -136,6 +136,13 @@ const DashboardPage = () => {
   const [availableBusinesses, setAvailableBusinesses] = useState([]);
   const [currentBusinessInfo, setCurrentBusinessInfo] = useState(null);
 
+  // User permissions state
+  const [userPermissions, setUserPermissions] = useState(null);
+  
+  // Enterprise cross-company report state
+  const [crossCompanyReport, setCrossCompanyReport] = useState(null);
+  const [showCrossCompanyModal, setShowCrossCompanyModal] = useState(false);
+
   // Fetch current user info
   const fetchUserInfo = useCallback(async () => {
     try {
@@ -148,6 +155,32 @@ const DashboardPage = () => {
       console.error('Error fetching user:', err);
     }
   }, [CURRENT_USER_ID]);
+
+  // Fetch user permissions
+  const fetchPermissions = useCallback(async () => {
+    try {
+      const response = await axios.get(`${API}/user/permissions`, {
+        params: { user_id: CURRENT_USER_ID }
+      });
+      setUserPermissions(response.data);
+    } catch (err) {
+      console.error('Error fetching permissions:', err);
+    }
+  }, [CURRENT_USER_ID]);
+
+  // Fetch cross-company report for enterprise users
+  const fetchCrossCompanyReport = useCallback(async () => {
+    if (!userPermissions?.feature_flags?.can_view_cross_company_reports) return;
+    
+    try {
+      const response = await axios.get(`${API}/enterprise/cross-company-report`, {
+        params: { user_id: CURRENT_USER_ID }
+      });
+      setCrossCompanyReport(response.data);
+    } catch (err) {
+      console.error('Error fetching cross-company report:', err);
+    }
+  }, [CURRENT_USER_ID, userPermissions]);
 
   // Fetch subscription status to check trial expiration
   const fetchSubscription = useCallback(async () => {
