@@ -375,13 +375,21 @@ const PricingCard = ({ plan, isYearly, onLockedFeatureClick, onStartTrial, onDem
               key={idx} 
               className={`flex items-start gap-3 ${
                 feature.locked ? 'opacity-60 cursor-pointer hover:opacity-80 transition-opacity' : ''
-              }`}
+              } ${feature.highlight ? 'font-medium' : ''}`}
               onClick={() => feature.locked && onLockedFeatureClick(feature.name, plan.id)}
               data-testid={feature.locked ? `locked-feature-${plan.id}-${idx}` : undefined}
             >
               {feature.included ? (
-                <div className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center flex-shrink-0 mt-0.5">
-                  <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                <div className={`w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5 ${
+                  feature.highlight 
+                    ? 'bg-violet-100 dark:bg-violet-900/30' 
+                    : 'bg-emerald-100 dark:bg-emerald-900/30'
+                }`}>
+                  <Check className={`w-3 h-3 ${
+                    feature.highlight 
+                      ? 'text-violet-600 dark:text-violet-400' 
+                      : 'text-emerald-600 dark:text-emerald-400'
+                  }`} />
                 </div>
               ) : feature.locked ? (
                 <div className="w-5 h-5 rounded-full bg-muted flex items-center justify-center flex-shrink-0 mt-0.5">
@@ -392,7 +400,7 @@ const PricingCard = ({ plan, isYearly, onLockedFeatureClick, onStartTrial, onDem
                   <X className="w-3 h-3 text-muted-foreground" />
                 </div>
               )}
-              <span className={`text-sm ${feature.included ? '' : 'text-muted-foreground'}`}>
+              <span className={`text-sm ${feature.included ? '' : 'text-muted-foreground'} ${feature.highlight ? 'text-violet-700 dark:text-violet-300' : ''}`}>
                 {feature.name}
                 {feature.locked && (
                   <span className="ml-1 text-xs text-violet-500">(Përmirëso)</span>
@@ -401,6 +409,24 @@ const PricingCard = ({ plan, isYearly, onLockedFeatureClick, onStartTrial, onDem
             </div>
           ))}
         </div>
+        
+        {/* Clarifications for office-level plans */}
+        {plan.clarifications && (
+          <div className="mt-4 pt-4 border-t border-dashed border-violet-200 dark:border-violet-800">
+            <p className="text-xs font-semibold text-violet-600 dark:text-violet-400 mb-2 flex items-center gap-1">
+              <AlertCircle className="w-3 h-3" />
+              E RËNDËSISHME:
+            </p>
+            <div className="space-y-1.5">
+              {plan.clarifications.map((clarification, idx) => (
+                <p key={idx} className="text-xs text-muted-foreground flex items-start gap-2">
+                  <span className="text-violet-500 mt-0.5">ℹ</span>
+                  {clarification.text}
+                </p>
+              ))}
+            </div>
+          </div>
+        )}
       </CardContent>
       
       <CardFooter className="flex flex-col gap-3 pt-6">
