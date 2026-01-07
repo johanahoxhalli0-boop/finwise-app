@@ -338,6 +338,16 @@ class AuditActionType(str, Enum):
     BUSINESS_INVITE_SENT = "BUSINESS_INVITE_SENT"
     BUSINESS_VERIFIED = "BUSINESS_VERIFIED"
     BUSINESS_REJECTED = "BUSINESS_REJECTED"
+    # WorkItem Actions (NEW - for Firm workflow)
+    WORK_CREATED = "WORK_CREATED"
+    WORK_UPDATED = "WORK_UPDATED"
+    WORK_SUBMITTED = "WORK_SUBMITTED"
+    WORK_APPROVED = "WORK_APPROVED"
+    WORK_REJECTED = "WORK_REJECTED"
+    # Firm Actions (NEW)
+    FIRM_CREATED = "FIRM_CREATED"
+    FIRM_MEMBER_ADDED = "FIRM_MEMBER_ADDED"
+    FIRM_MEMBER_REMOVED = "FIRM_MEMBER_REMOVED"
     # Legacy actions (keep for backward compatibility)
     DOWNLOAD_EXCEL = "DOWNLOAD_EXCEL"
     SEND_TO_ACCOUNTANT = "SEND_TO_ACCOUNTANT"
@@ -348,6 +358,47 @@ class AuditActionType(str, Enum):
 
 class AuditEntityType(str, Enum):
     INVOICE = "INVOICE"
+    EXPORT = "EXPORT"
+    BUSINESS = "BUSINESS"
+    NOTIFICATION = "NOTIFICATION"
+    WORK_ITEM = "WORK_ITEM"  # NEW
+    FIRM = "FIRM"  # NEW
+    FIRM_MEMBER = "FIRM_MEMBER"  # NEW
+
+
+# ============================================
+# Firm & WorkItem Enums (NEW)
+# ============================================
+
+class FirmRoleType(str, Enum):
+    """Role within a firm (accounting office)"""
+    OWNER = "OWNER"      # Owns the firm, full control
+    ADMIN = "ADMIN"      # Administrative access
+    PARTNER = "PARTNER"  # Partner with review access
+    STAFF = "STAFF"      # Regular accountant/worker
+
+
+class FirmMemberStatus(str, Enum):
+    """Status of a firm member"""
+    ACTIVE = "ACTIVE"
+    INVITED = "INVITED"
+    SUSPENDED = "SUSPENDED"
+
+
+class WorkItemType(str, Enum):
+    """Type of work item"""
+    MONTHLY_EXPORT = "MONTHLY_EXPORT"
+    VAT_REPORT = "VAT_REPORT"
+    ANNUAL_DECLARATION = "ANNUAL_DECLARATION"
+    OTHER = "OTHER"
+
+
+class WorkItemStatus(str, Enum):
+    """Status of a work item"""
+    DRAFT = "DRAFT"
+    SUBMITTED = "SUBMITTED"
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"
     EXCEL_EXPORT = "EXCEL_EXPORT"
     BUSINESS = "BUSINESS"
     USER = "USER"
