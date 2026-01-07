@@ -2064,6 +2064,129 @@ const DashboardPage = () => {
           }}
         />
       )}
+
+      {/* Add Business Modal - For Accountants/Enterprise */}
+      <Dialog open={showAddBusinessModal} onOpenChange={setShowAddBusinessModal}>
+        <DialogContent className="sm:max-w-[480px]" data-testid="add-business-modal">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-violet-500 to-violet-600 flex items-center justify-center">
+                <Plus className="w-5 h-5 text-white" />
+              </div>
+              Shto Biznes të Ri
+            </DialogTitle>
+            <DialogDescription>
+              Shtoni një biznes të ri për ta menaxhuar. Pasi të verifikohet nga administratori, biznesi do të llogaritet drejt planit falas.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-4">
+            {/* Business Name */}
+            <div className="space-y-2">
+              <Label htmlFor="add-biz-name">
+                Emri i Biznesit <span className="text-red-500">*</span>
+              </Label>
+              <Input
+                id="add-biz-name"
+                placeholder="p.sh. ABC Trading SH.P.K"
+                value={addBusinessForm.businessName}
+                onChange={(e) => setAddBusinessForm({...addBusinessForm, businessName: e.target.value})}
+                data-testid="add-biz-name-input"
+              />
+            </div>
+
+            {/* Country */}
+            <div className="space-y-2">
+              <Label htmlFor="add-biz-country">
+                Vendi <span className="text-red-500">*</span>
+              </Label>
+              <Select 
+                value={addBusinessForm.country} 
+                onValueChange={(val) => setAddBusinessForm({...addBusinessForm, country: val})}
+              >
+                <SelectTrigger id="add-biz-country" data-testid="add-biz-country-select">
+                  <SelectValue placeholder="Zgjidhni vendin" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="KOSOVO">Kosovë (NUI)</SelectItem>
+                  <SelectItem value="ALBANIA">Shqipëri (NIPT)</SelectItem>
+                  <SelectItem value="NORTH_MACEDONIA">Maqedoni e Veriut (EDB)</SelectItem>
+                  <SelectItem value="MONTENEGRO">Mali i Zi (PIB)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Business Identifier */}
+            <div className="space-y-2">
+              <Label htmlFor="add-biz-id">
+                {addBusinessForm.country === 'KOSOVO' ? 'NUI' : 
+                 addBusinessForm.country === 'ALBANIA' ? 'NIPT' :
+                 addBusinessForm.country === 'NORTH_MACEDONIA' ? 'EDB' :
+                 addBusinessForm.country === 'MONTENEGRO' ? 'PIB' : 'Identifikuesi'} <span className="text-red-500">*</span>
+              </Label>
+              <Input
+                id="add-biz-id"
+                placeholder={
+                  addBusinessForm.country === 'KOSOVO' ? 'p.sh. 810123456' :
+                  addBusinessForm.country === 'ALBANIA' ? 'p.sh. K12345678A' :
+                  addBusinessForm.country === 'NORTH_MACEDONIA' ? 'p.sh. MK1234567890123' :
+                  addBusinessForm.country === 'MONTENEGRO' ? 'p.sh. 12345678' : 'Vendosni identifikuesin'
+                }
+                value={addBusinessForm.businessIdentifier}
+                onChange={(e) => setAddBusinessForm({...addBusinessForm, businessIdentifier: e.target.value.toUpperCase()})}
+                className="font-mono"
+                data-testid="add-biz-id-input"
+              />
+              <p className="text-xs text-muted-foreground">
+                Ky identifikues nuk mund të ndryshohet pas verifikimit.
+              </p>
+            </div>
+
+            {/* Email (Optional) */}
+            <div className="space-y-2">
+              <Label htmlFor="add-biz-email">
+                Email i Biznesit (opsional)
+              </Label>
+              <Input
+                id="add-biz-email"
+                type="email"
+                placeholder="p.sh. info@biznesi.com"
+                value={addBusinessForm.email}
+                onChange={(e) => setAddBusinessForm({...addBusinessForm, email: e.target.value})}
+                data-testid="add-biz-email-input"
+              />
+              <p className="text-xs text-muted-foreground">
+                Biznesi do të marrë një ftesë për tu regjistruar në FinWise.
+              </p>
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setShowAddBusinessModal(false);
+                setAddBusinessForm({ businessName: '', country: '', businessIdentifier: '', email: '' });
+              }}
+            >
+              Anulo
+            </Button>
+            <Button
+              onClick={handleAddBusiness}
+              disabled={addBusinessLoading || !addBusinessForm.businessName || !addBusinessForm.country || !addBusinessForm.businessIdentifier}
+              className="bg-violet-600 hover:bg-violet-700"
+              data-testid="btn-submit-add-business"
+            >
+              {addBusinessLoading ? (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              ) : (
+                <Plus className="w-4 h-4 mr-2" />
+              )}
+              Shto Biznes
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       
       {/* Toast notifications */}
       <Toaster />
