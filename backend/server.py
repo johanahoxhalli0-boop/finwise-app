@@ -2296,22 +2296,40 @@ async def generate_excel_file(invoices: list, month_name: str, year: int,
 
 
 @api_router.get("/excel/download")
-async def download_excel(user_id: str):
-    """Download Excel for personal use - no notification to accountant"""
+async def download_excel(user_id: str, business_id: str = None):
+    """Download Excel for personal use - no notification to accountant
+    
+    Args:
+        user_id: User requesting the download
+        business_id: Optional - specific business to export (for accountants with multiple businesses)
+    """
     from fastapi.responses import FileResponse
     
     await check_biznes_access(user_id)
     user = await get_user_with_role(user_id)
+    user_role = user.get("role", UserRole.BUSINESS)
     
     # Ensure demo data exists
     await ensure_demo_data()
     
     # Get business for user
-    business_id = user.get("business_id") or "demo-business-001"
-    if user.get("role") == UserRole.ACCOUNTANT:
-        # Accountant uses first linked business
+    target_business_id = business_id or user.get("business_id") or "demo-business-001"
+    
+    if user_role == UserRole.ACCOUNTANT:
+        # Accountant: use specified business_id or first linked business
         linked = user.get("linked_business_ids", [])
-        business_id = linked[0] if linked else "demo-business-001"
+        if business_id:
+            # Verify accountant has access to this business
+            if business_id not in linked and business_id != "demo-business-001":
+                raise HTTPException(status_code=403, detail="Nuk keni akses te ky biznes")
+            target_business_id = business_id
+        else:
+            target_business_id = linked[0] if linked else "demo-business-001"
+    
+    # Get business details for metadata
+    business = await db.businesses.find_one({"id": target_business_id}, {"_id": 0})
+    business_name = business.get("name", "Biznes") if business else "Biznes"
+    business_identifier = business.get("nipt", "") if business else ""
     
     # Get current month info
     now = datetime.now(timezone.utc)
@@ -2321,15 +2339,25 @@ async def download_excel(user_id: str):
     year = now.year
     
     # Get invoices from MongoDB
-    invoices = await get_invoices_from_db(business_id)
-    wb = await generate_excel_file(invoices, month_name, year)
+    invoices = await get_invoices_from_db(target_business_id)
     
-    # Save to temp file
-    file_name = f"faturat_{month_name.lower()}_{year}.xlsx"
+    # Generate Excel with metadata
+    wb = await generate_excel_file(
+        invoices, 
+        month_name, 
+        year,
+        business_name=business_name,
+        business_identifier=business_identifier,
+        exported_by_role=user_role
+    )
+    
+    # Create sanitized filename: {BUSINESS_NAME}_{PERIOD}_FinWise.xlsx
+    sanitized_name = sanitize_filename(business_name)
+    file_name = f"{sanitized_name}_{month_name}_{year}_FinWise.xlsx"
     file_path = EXPORTS_DIR / file_name
     wb.save(file_path)
     
-    logger.info(f"📥 Excel downloaded by user {user_id}")
+    logger.info(f"📥 Excel downloaded by user {user_id} for business {target_business_id} ({business_name})")
     
     return FileResponse(
         path=file_path,
