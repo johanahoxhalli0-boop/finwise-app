@@ -1348,40 +1348,57 @@ def test_nipt_verification_system():
     except Exception as e:
         results.add_result("NIPT - Invalid format validation", False, f"Exception: {str(e)}")
     
-    # Test 4: POST /api/businesses/{id}/set-nipt - Duplicate NIPT
+    # Test 4: POST /api/businesses/{id}/set-nipt - Set up NIPT for duplicate test
     try:
         response = requests.post(
-            f"{BACKEND_URL}/businesses/{business_id}/set-nipt",
+            f"{BACKEND_URL}/businesses/{test_business_id}/set-nipt",
             json={"nipt": test_nipt_duplicate},
-            params={"user_id": "demo-user-123"},
+            params={"user_id": "test-user-nipt-001"},
             timeout=30
         )
         
-        if response.status_code == 400:
-            response_text = response.text
-            duplicate_error = "regjistruar" in response_text.lower() or "duplicate" in response_text.lower()
-            
-            results.add_result(
-                "NIPT - Duplicate NIPT rejection", 
-                duplicate_error, 
-                f"Correctly rejected duplicate NIPT: {response_text}"
+        if response.status_code == 200:
+            # Now test duplicate with the same NIPT on a different business
+            response2 = requests.post(
+                f"{BACKEND_URL}/businesses/{business_id}/set-nipt",
+                json={"nipt": test_nipt_duplicate},
+                params={"user_id": "demo-user-123"},
+                timeout=30
             )
+            
+            if response2.status_code == 400:
+                response_text = response2.text
+                duplicate_error = "regjistruar" in response_text.lower() or "duplicate" in response_text.lower()
+                
+                results.add_result(
+                    "NIPT - Duplicate NIPT rejection", 
+                    duplicate_error, 
+                    f"Correctly rejected duplicate NIPT: {response_text}"
+                )
+            else:
+                results.add_result(
+                    "NIPT - Duplicate NIPT rejection", 
+                    False, 
+                    f"Expected 400, got {response2.status_code}: {response2.text}",
+                    response2.text
+                )
         else:
             results.add_result(
                 "NIPT - Duplicate NIPT rejection", 
                 False, 
-                f"Expected 400, got {response.status_code}: {response.text}",
+                f"Failed to set up test NIPT: {response.status_code}: {response.text}",
                 response.text
             )
             
     except Exception as e:
         results.add_result("NIPT - Duplicate NIPT rejection", False, f"Exception: {str(e)}")
     
-    # Test 5: POST /api/businesses/{id}/set-nipt - Valid NIPT
+    # Test 5: POST /api/businesses/{id}/set-nipt - Valid NIPT (use different NIPT)
+    test_nipt_valid_unique = "K11111111C"
     try:
         response = requests.post(
             f"{BACKEND_URL}/businesses/{business_id}/set-nipt",
-            json={"nipt": test_nipt_valid},
+            json={"nipt": test_nipt_valid_unique},
             params={"user_id": "demo-user-123"},
             timeout=30
         )
@@ -1393,7 +1410,7 @@ def test_nipt_verification_system():
             
             results.add_result(
                 "NIPT - Valid NIPT acceptance", 
-                nipt == test_nipt_valid and nipt_verified == False, 
+                nipt == test_nipt_valid_unique and nipt_verified == False, 
                 f"NIPT set: {nipt}, Verified: {nipt_verified}"
             )
         else:
