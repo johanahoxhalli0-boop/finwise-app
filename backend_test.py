@@ -2151,39 +2151,38 @@ def test_admin_notification_system():
 
 
 def main():
-    """Run all backend tests including Admin Notification System"""
-    print("🚀 Starting FinWise Backend Tests - Admin Notification System")
+    """Run Business Identity in Excel Exports tests"""
+    print("🚀 Starting FinWise Backend Tests - Business Identity in Excel Exports")
     print(f"Backend URL: {BACKEND_URL}")
     print(f"Business User: {BIZNES_USER_ID}")
     print(f"Accountant User: {ACCOUNTANT_USER_ID}")
     print(f"Enterprise User: {ENTERPRISE_USER_ID}")
-    print("\nTesting Admin Notification System for NIPT Verification:")
-    print("1. POST /api/businesses/{id}/request-verification - Creates admin notifications")
-    print("2. GET /api/notifications?user_id=admin-user-001 - Returns VERIFICATION_REQUEST notifications")
-    print("3. GET /api/admin/pending-verifications - Admin-only access to pending requests")
-    print("4. NIPT masking in notifications (show only last 4 chars)")
-    print("5. Metadata contains businessId for navigation")
-    print("6. Non-admin users get 403 on admin endpoints")
+    print("\nTesting Business Identity in Excel Exports Feature:")
+    print("1. GET /api/excel/preview?user_id=accountant-user-001 - Returns business object")
+    print("2. GET /api/excel/download - Check Content-Disposition header filename format")
+    print("3. GET /api/excel/download with business_id parameter")
+    print("4. Excel file content check - First 5 rows contain business metadata")
+    print("5. GET /api/notifications - EXPORT_READY notifications have metadata")
     
     all_passed = True
     
-    # Run Admin Notification System tests
+    # Run Business Identity Excel Export tests
     test_results = [
-        test_admin_notification_system(),
+        test_business_identity_excel_exports(),
     ]
     
     all_passed = all(test_results)
     
     print(f"\n{'='*60}")
     if all_passed:
-        print("🎉 ALL ADMIN NOTIFICATION SYSTEM TESTS PASSED!")
-        print("✅ Request verification creates admin notifications")
-        print("✅ NIPT is properly masked in notifications")
-        print("✅ Metadata contains businessId for navigation")
-        print("✅ Admin endpoint returns pending requests")
-        print("✅ Non-admin users blocked from admin endpoints")
+        print("🎉 ALL BUSINESS IDENTITY EXCEL EXPORT TESTS PASSED!")
+        print("✅ Excel preview returns business object with id, name, identifier")
+        print("✅ Excel download filename includes business name and period")
+        print("✅ Excel download works with explicit business_id parameter")
+        print("✅ Excel file contains business metadata in first 5 rows")
+        print("✅ EXPORT_READY notifications include business metadata")
     else:
-        print("❌ SOME ADMIN NOTIFICATION SYSTEM TESTS FAILED!")
+        print("❌ SOME BUSINESS IDENTITY EXCEL EXPORT TESTS FAILED!")
         print("Check the detailed results above for specific failures.")
     print(f"{'='*60}")
     
