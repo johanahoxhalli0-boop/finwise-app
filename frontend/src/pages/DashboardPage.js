@@ -1083,7 +1083,7 @@ const DashboardPage = () => {
                           </div>
                         </TooltipTrigger>
                         <TooltipContent side="top" className="max-w-xs">
-                          <p>⚠️ Zgjidhni një biznes nga lista "Bizneset e mia" për të shkarkuar Excel</p>
+                          <p>⚠️ Zgjidhni një biznes nga lista &ldquo;Bizneset e mia&rdquo; për të shkarkuar Excel</p>
                         </TooltipContent>
                       </Tooltip>
                     </TooltipProvider>
