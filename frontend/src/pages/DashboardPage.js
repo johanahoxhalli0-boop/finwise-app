@@ -824,10 +824,16 @@ const DashboardPage = () => {
               {/* Role Badge */}
               <Badge 
                 variant="outline" 
-                className={isAccountant ? 'bg-violet-50 text-violet-700 border-violet-200' : 'bg-blue-50 text-blue-700 border-blue-200'}
+                className={
+                  isKontabilistPro 
+                    ? 'bg-purple-50 text-purple-700 border-purple-200' 
+                    : isAccountant 
+                      ? 'bg-violet-50 text-violet-700 border-violet-200' 
+                      : 'bg-blue-50 text-blue-700 border-blue-200'
+                }
               >
                 <User className="w-3 h-3 mr-1" />
-                {isAccountant ? 'Kontabilist' : 'Biznes'}
+                {isKontabilistPro ? 'Kontabilist PRO' : isAccountant ? 'Kontabilist' : 'Biznes'}
               </Badge>
             </div>
           </div>
@@ -840,7 +846,12 @@ const DashboardPage = () => {
           <div>
             <h1 className="text-3xl font-bold">Dashboard</h1>
             <p className="text-muted-foreground mt-1">
-              {isAccountant ? 'Rishikoni dhe aprovoni faturat' : 'Menaxhoni faturat tuaja'}
+              {isKontabilistPro 
+                ? 'Menaxhoni të gjithë bizneset dhe stafin tuaj'
+                : isAccountant 
+                  ? 'Rishikoni dhe aprovoni faturat' 
+                  : 'Menaxhoni faturat tuaja'
+              }
             </p>
           </div>
           <div className="flex items-center gap-3">
