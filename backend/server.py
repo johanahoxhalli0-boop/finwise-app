@@ -97,6 +97,95 @@ class NotificationType(str, Enum):
     TRIAL_EXPIRED = "TRIAL_EXPIRED"      # Trial has ended
     VERIFICATION_REQUEST = "VERIFICATION_REQUEST"  # NIPT verification request for admin
 
+
+# ============================================
+# Audit Log System (WRITE-ONLY)
+# ============================================
+
+class AuditActionType(str, Enum):
+    DOWNLOAD_EXCEL = "DOWNLOAD_EXCEL"
+    SEND_TO_ACCOUNTANT = "SEND_TO_ACCOUNTANT"
+    EXPORT_GENERATED = "EXPORT_GENERATED"
+    VIEW_AUDIT_LOGS = "VIEW_AUDIT_LOGS"
+    VERIFY_NIPT = "VERIFY_NIPT"
+    PERMISSION_DENIED = "PERMISSION_DENIED"
+
+
+class AuditLog(BaseModel):
+    """Audit log entry - WRITE-ONLY, cannot be edited or deleted"""
+    model_config = ConfigDict(extra="ignore")
+    
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_id: str
+    user_role: str  # business / accountant / enterprise / admin
+    user_email: Optional[str] = None
+    business_id: Optional[str] = None
+    business_name: Optional[str] = None
+    action_type: AuditActionType
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    metadata: Optional[dict] = None  # month, year, total_amount, etc.
+    ip_address: Optional[str] = None
+    success: bool = True
+    error_message: Optional[str] = None
+
+
+# ============================================
+# Permission System
+# ============================================
+
+class Permission(str, Enum):
+    VIEW_OWN_INVOICES = "VIEW_OWN_INVOICES"
+    VIEW_ASSIGNED_BUSINESSES = "VIEW_ASSIGNED_BUSINESSES"
+    VIEW_ALL_BUSINESSES = "VIEW_ALL_BUSINESSES"
+    DOWNLOAD_OWN_EXCEL = "DOWNLOAD_OWN_EXCEL"
+    DOWNLOAD_BUSINESS_EXCEL = "DOWNLOAD_BUSINESS_EXCEL"
+    SEND_EXCEL_TO_ACCOUNTANT = "SEND_EXCEL_TO_ACCOUNTANT"
+    VERIFY_NIPT = "VERIFY_NIPT"
+    VIEW_AUDIT_LOGS = "VIEW_AUDIT_LOGS"
+    VIEW_CROSS_COMPANY_REPORTS = "VIEW_CROSS_COMPANY_REPORTS"
+    MANAGE_USERS = "MANAGE_USERS"
+    FULL_ACCESS = "FULL_ACCESS"
+
+
+# Role-Permission Matrix
+ROLE_PERMISSIONS = {
+    "business": {
+        Permission.VIEW_OWN_INVOICES,
+        Permission.DOWNLOAD_OWN_EXCEL,
+    },
+    "accountant": {
+        Permission.VIEW_OWN_INVOICES,
+        Permission.VIEW_ASSIGNED_BUSINESSES,
+        Permission.DOWNLOAD_OWN_EXCEL,
+        Permission.DOWNLOAD_BUSINESS_EXCEL,
+        Permission.SEND_EXCEL_TO_ACCOUNTANT,
+    },
+    "enterprise": {
+        Permission.VIEW_OWN_INVOICES,
+        Permission.VIEW_ASSIGNED_BUSINESSES,
+        Permission.VIEW_ALL_BUSINESSES,
+        Permission.DOWNLOAD_OWN_EXCEL,
+        Permission.DOWNLOAD_BUSINESS_EXCEL,
+        Permission.SEND_EXCEL_TO_ACCOUNTANT,
+        Permission.VIEW_AUDIT_LOGS,
+        Permission.VIEW_CROSS_COMPANY_REPORTS,
+    },
+    "admin": {
+        Permission.FULL_ACCESS,  # Admin has all permissions
+        Permission.VIEW_OWN_INVOICES,
+        Permission.VIEW_ASSIGNED_BUSINESSES,
+        Permission.VIEW_ALL_BUSINESSES,
+        Permission.DOWNLOAD_OWN_EXCEL,
+        Permission.DOWNLOAD_BUSINESS_EXCEL,
+        Permission.SEND_EXCEL_TO_ACCOUNTANT,
+        Permission.VERIFY_NIPT,
+        Permission.VIEW_AUDIT_LOGS,
+        Permission.VIEW_CROSS_COMPANY_REPORTS,
+        Permission.MANAGE_USERS,
+    },
+}
+
+
 # ============================================
 # User Role System
 # ============================================
