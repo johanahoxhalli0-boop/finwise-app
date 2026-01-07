@@ -149,6 +149,8 @@ const NotificationBell = () => {
       handleOpenInvoice(notification);
     } else if (notification.type === 'TRIAL_WARNING' || notification.type === 'TRIAL_EXPIRED') {
       handleTrialNotification(notification);
+    } else if (notification.type === 'VERIFICATION_REQUEST') {
+      handleVerificationRequest(notification);
     }
     // For EXPORT_READY, we don't auto-download on row click
   };
