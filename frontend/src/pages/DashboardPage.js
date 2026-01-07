@@ -299,6 +299,15 @@ const DashboardPage = () => {
       const response = await axios.get(`${API}/accountant/businesses`, { params });
       setMyBusinesses(response.data.businesses || []);
       
+      // Store business stats for progress tier
+      setBusinessStats({
+        verifiedCount: response.data.verified_count || 0,
+        pendingCount: response.data.pending_count || 0,
+        rejectedCount: response.data.rejected_count || 0,
+        totalCount: response.data.total_count || 0,
+        progressTier: response.data.progress_tier || null
+      });
+      
       // Auto-select first business if none selected
       if (!selectedBusinessId && response.data.businesses?.length > 0) {
         const firstBiz = response.data.businesses[0];
@@ -336,6 +345,52 @@ const DashboardPage = () => {
       description: `Tani po punoni me: ${business.name}`,
     });
   }, [fetchInvoices, fetchExcelPreview, toast]);
+
+  // Handle Add Business Submit
+  const handleAddBusiness = useCallback(async () => {
+    if (!addBusinessForm.businessName.trim() || !addBusinessForm.country || !addBusinessForm.businessIdentifier.trim()) {
+      toast({
+        title: "Gabim",
+        description: "Plotësoni të gjitha fushat e detyrueshme",
+        variant: "destructive"
+      });
+      return;
+    }
+    
+    setAddBusinessLoading(true);
+    try {
+      const response = await axios.post(`${API}/accountant/business-invites`, {
+        business_name: addBusinessForm.businessName.trim(),
+        country: addBusinessForm.country,
+        business_identifier: addBusinessForm.businessIdentifier.trim().toUpperCase(),
+        email: addBusinessForm.email.trim() || null
+      }, {
+        params: { user_id: CURRENT_USER_ID }
+      });
+      
+      toast({
+        title: "Sukses!",
+        description: response.data.message || "Biznesi u shtua me sukses",
+      });
+      
+      // Reset form and close modal
+      setAddBusinessForm({ businessName: '', country: '', businessIdentifier: '', email: '' });
+      setShowAddBusinessModal(false);
+      
+      // Refresh businesses list
+      fetchMyBusinesses();
+      
+    } catch (err) {
+      console.error('Error adding business:', err);
+      toast({
+        title: "Gabim",
+        description: err.response?.data?.detail || "Nuk u shtua biznesi",
+        variant: "destructive"
+      });
+    } finally {
+      setAddBusinessLoading(false);
+    }
+  }, [addBusinessForm, CURRENT_USER_ID, fetchMyBusinesses, toast]);
 
   // Initial data fetch
   useEffect(() => {
