@@ -914,3 +914,55 @@ All backend endpoints for the Add Business Invite System are now working correct
 - ✅ Add Business Invite System is production-ready
 
 **Status:** ✅ ADD BUSINESS INVITE SYSTEM QUICK RE-TEST COMPLETED SUCCESSFULLY
+
+---
+
+## Unified Audit Log System Implementation
+
+**Feature:** Complete audit logging for all sensitive actions
+
+### Backend Changes:
+
+1. **New Data Model (AuditLog):**
+   - entity_type: INVOICE | EXCEL_EXPORT
+   - entity_id: invoice_id or export_job_id
+   - business_id, business_name
+   - actor_user_id, actor_role, actor_email, actor_name
+   - action_type: INVOICE_CREATE/UPDATE/APPROVE/FLAG_PROBLEM | EXCEL_PREVIEW/DOWNLOAD/SEND
+   - changes: [{field, from, to}]
+   - period: YYYY-MM
+   - source: invoice_modal | dashboard | api
+   - created_at (immutable server timestamp)
+
+2. **New Function: create_unified_audit_log()**
+   - Single source of truth for all audit logging
+   - Logs are IMMUTABLE (cannot be edited/deleted)
+   - Actor identity comes from server-side auth
+
+3. **Updated create_audit_log():**
+   - Now creates entries in BOTH legacy and unified collections
+   - Updates invoice last_modified fields
+
+4. **New Endpoints:**
+   - GET /api/audit/logs - List audit logs with filters (businessId, entityType, actionType, period)
+   - GET /api/invoices/{id}/audit-log - Get invoice-specific audit log
+
+5. **Audit Logging Added To:**
+   - GET /api/excel/preview → EXCEL_PREVIEW
+   - GET /api/excel/download → EXCEL_DOWNLOAD
+   - POST /api/excel/send → EXCEL_SEND
+   - POST /api/invoices/action → INVOICE_APPROVE/FLAG_PROBLEM
+
+### Permissions:
+- BUSINESS: Own business logs only (limited view)
+- ACCOUNTANT: Linked businesses (full view)
+- ADMIN: All logs
+
+### Test URLs:
+- Audit logs: GET /api/audit/logs?user_id=accountant-user-001
+- Invoice audit: GET /api/invoices/{id}/audit-log?user_id=accountant-user-001
+
+### Collections:
+- unified_audit_logs: New unified collection
+- audit_logs: Legacy collection (backward compatible)
+- export_audit_logs: Legacy export-specific logs
