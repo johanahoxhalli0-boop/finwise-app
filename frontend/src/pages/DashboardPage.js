@@ -215,7 +215,7 @@ const DashboardPage = () => {
       }
       const response = await axios.get(`${API}/invoices`, { params });
       setInvoices(response.data.invoices || []);
-      setUserRole(response.data.user_role || 'business');
+      // Note: userRole is set from /api/users/me (source of truth), not from this endpoint
       if (response.data.stats) {
         setInvoiceStats(response.data.stats);
       }
