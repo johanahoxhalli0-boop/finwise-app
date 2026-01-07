@@ -1,103 +1,79 @@
-# Test Plan: Kontabilist PRO Pricing Page Updates
+# Test Plan: Role-Based Notification Filtering
 
 ## Test Objective
-Verify the new pricing page UI clearly explains the Kontabilist PRO model as an "Accounting Office" level upgrade, not an individual plan.
+Verify strict role-based notification filtering at MongoDB query level (backend-side, NOT frontend-side).
+
+## Role-Specific Notification Rules
+
+### BUSINESS Role
+- ✅ Trial ending/ended
+- ✅ Subscription ending/ended  
+- ✅ Accountant invite/request
+- ✅ NIPT verification status
+- ❌ NEVER notifications from other businesses
+- ❌ NEVER ACCOUNTANT scope notifications
+- ❌ NEVER PRO scope notifications
+
+### ACCOUNTANT Role
+- ✅ Business verified (for managed businesses)
+- ✅ Trial/Subscription warnings for managed businesses
+- ✅ Monthly Excel uploaded by business
+- ❌ NOT staff-related (PRO) notifications
+
+### KONTABILIST_PRO Role (Management-level ONLY)
+- ✅ Office subscription ending/ended
+- ✅ Staff declaration success/failure
+- ✅ Staff task pending/failed
+- ❌ NOT business Excel uploads
+- ❌ NOT trial notifications
+
+### ADMIN Role
+- ✅ GLOBAL_ADMIN scope notifications
+- ✅ All notifications with ?all=true
 
 ## Test Cases
 
-### 1. Pricing Page - Plan Cards Display
-**URL**: `/pricing`
-**Expected**:
-- ✅ Biznes card shows "Për pronarë biznesi" subtitle
-- ✅ Kontabilist card shows "Për kontabilistë individualë" subtitle  
-- ✅ Kontabilist PRO card shows "Për zyra kontabiliteti" subtitle
-- ✅ Kontabilist PRO shows highlighted features in violet color
-- ✅ Kontabilist PRO shows "E RËNDËSISHME" clarifications section
+### 1. Business User Filtering
+**User**: demo-user-123 (role: business, business_id: demo-business-001)
+**Expected notifications**: TRIAL_WARNING, BUSINESS_ID_VERIFIED, INVOICE_FLAG (own business only)
+**Must NOT see**: ACCOUNTANT scope, ACCOUNTANT_PRO scope, other businesses
 
-### 2. Pricing Page - Plan Comparison Section
-**Expected**:
-- ✅ "Cili plan është për mua?" section is visible
-- ✅ Three explanation cards for Biznes, Kontabilist, Kontabilist PRO
-- ✅ Kontabilist PRO card explains it's for "zyra kontabiliteti me staf"
-- ✅ Clarification text: "Kontabilistët e zyrës vazhdojnë të punojnë normalisht"
+### 2. Accountant User Filtering
+**User**: accountant-user-001 (role: accountant, linked: 10 businesses)
+**Expected notifications**: EXPORT_READY, BUSINESS_ID_VERIFIED, TRIAL_WARNING (linked businesses)
+**Must NOT see**: ACCOUNTANT_PRO scope (staff notifications)
 
-### 3. Pricing Page - FAQ Section
-**Expected**:
-- ✅ FAQ "Cila është diferenca mes Kontabilist dhe Kontabilist PRO?" is present
-- ✅ FAQ explains PRO is for offices with multiple workers
-- ✅ FAQ shows note: "PRO paguhet nga zyra, kontabilistët punojnë brenda kësaj zyre"
-- ✅ FAQ "Si funksionon plani FALAS për kontabilistët?" is present
+### 3. Kontabilist PRO User Filtering  
+**User**: kontabilist-pro-001 (role: kontabilist_pro)
+**Expected notifications**: OFFICE_SUBSCRIPTION_WARNING, STAFF_DECLARATION_SUCCESS, STAFF_TASK_PENDING, STAFF_TASK_FAILED
+**Must NOT see**: EXPORT_READY, business trial notifications
 
-### 4. Dashboard Functionality (Regression)
-**Expected**:
-- ✅ Accountant dashboard loads correctly at `/dashboard?user=accountant`
-- ✅ Business dashboard loads correctly at `/dashboard?user=business`
-- ✅ No breaking changes to existing functionality
+### 4. Admin User Filtering
+**User**: admin-user-001 (role: admin)
+**Expected notifications**: VERIFICATION_REQUEST (GLOBAL_ADMIN scope)
+
+### 5. Cross-Role Isolation
+- Business must NOT see PRO notifications
+- Business must NOT see ACCOUNTANT scope
+- PRO must NOT see EXPORT_READY
+
+## Test Execution
+
+### Backend API Tests (curl)
+```bash
+# Business user
+curl "$API_URL/api/notifications?user_id=demo-user-123"
+
+# Accountant user  
+curl "$API_URL/api/notifications?user_id=accountant-user-001"
+
+# PRO user
+curl "$API_URL/api/notifications?user_id=kontabilist-pro-001"
+
+# Admin user
+curl "$API_URL/api/notifications?user_id=admin-user-001"
+```
 
 ## Test Status
-**Status**: ✅ COMPLETED SUCCESSFULLY
-**Last Updated**: 2025-01-07
-**Tested By**: Testing Agent
-
-## Test Execution Results
-
-### Test Execution Summary
-**Date**: 2025-01-07  
-**Test URL**: https://multibiz-manager-2.preview.emergentagent.com/pricing  
-**Browser**: Chromium (Playwright)  
-**Viewport**: 1920x1080 (Desktop)  
-**Duration**: ~5 minutes  
-
-### Detailed Results
-
-#### 1. Plan Cards Display - ✅ PASSED
-- ✅ **Biznes card subtitle**: "Për pronarë biznesi" verified
-- ✅ **Kontabilist card subtitle**: "Për kontabilistë individualë" verified  
-- ✅ **Kontabilist PRO card subtitle**: "Për zyra kontabiliteti" verified
-- ✅ **Highlighted features**: 5 features in violet color verified
-- ✅ **Clarifications section**: "E RËNDËSISHME:" section present
-
-#### 2. Plan Comparison Section - ✅ PASSED
-- ✅ **Section visibility**: "Cili plan është për mua?" found
-- ✅ **Color-coded cards**: Blue (Biznes), Green (Kontabilist), Violet (PRO)
-- ✅ **PRO content**: Staff-related content verified
-- ✅ **Clarification text**: Normal work continuation message verified
-
-#### 3. FAQ Section - ✅ PASSED
-- ✅ **PRO FAQ**: "Cila është diferenca mes Kontabilist dhe Kontabilist PRO?" present
-- ✅ **Crown icon**: Verified in PRO FAQ
-- ✅ **Content verification**: Staff management, audit, productivity reports mentioned
-- ✅ **Payment note**: "PRO paguhet nga zyra" verified
-- ✅ **Free plan FAQ**: Present and accessible
-
-#### 4. Dashboard Regression - ✅ PASSED
-- ✅ **Accountant dashboard**: Loads with "Kontabilist" badge
-- ✅ **Business dashboard**: Loads with "Biznes" badge
-- ✅ **No breaking changes**: All functionality working
-
-### Screenshots Captured
-- `pricing_page_initial.png` - Initial page load
-- `plan_comparison_detailed.png` - Plan comparison section
-- `faq_section_detailed.png` - FAQ section
-- `accountant_dashboard_detailed.png` - Accountant dashboard
-- `business_dashboard_detailed.png` - Business dashboard
-
-### Technical Assessment
-- **Page loading**: Fast, no errors
-- **UI elements**: All properly displayed and functional
-- **Content accuracy**: Albanian text correct, pricing accurate
-- **Visual hierarchy**: Clear differentiation between plans
-- **Responsive design**: Proper layout on desktop viewport
-
-## Final Assessment
-**Overall Status**: ✅ ALL TESTS PASSED
-
-The Kontabilist PRO pricing page clarity improvements have been successfully implemented. The page effectively communicates that Kontabilist PRO is an "Accounting Office" level upgrade through:
-
-1. Clear subtitles distinguishing target audiences
-2. Color-coded visual hierarchy (violet for PRO)
-3. Comprehensive FAQ explaining differences
-4. Clarification notes about office-level functionality
-5. No regression in existing dashboard functionality
-
-**Recommendation**: ✅ Ready for production deployment
+**Status**: READY FOR TESTING
+**Last Updated**: 2026-01-07
