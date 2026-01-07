@@ -123,3 +123,60 @@ All backend endpoints for the Business Identity in Excel Exports feature are wor
 - Ready for frontend integration testing if needed
 
 **Status:** ✅ BACKEND TESTS COMPLETED SUCCESSFULLY
+
+## Frontend Testing Results - Business Identity in Excel Exports
+
+**Test Date:** January 2026  
+**Testing Agent:** Frontend Testing Subagent  
+**Test Status:** ✅ MOSTLY PASSED (3/4 test scenarios)
+
+#### Test Summary
+Frontend Business Identity UI features are working correctly for accountants, with one issue for business users:
+
+### ✅ PASSED TESTS (3/4):
+
+1. **✅ Download Button with Business Name (Accountant)**
+   - Button correctly displays: "Shkarko Excel – Demo Biznes SH.P.K"
+   - Description text includes business name: "Shkarko Excel-in për Demo Biznes SH.P.K"
+   - Format matches expected specification
+
+2. **✅ Download Modal with Business Info (Accountant)**
+   - Modal title shows: "Shkarko Excel – Demo Biznes SH.P.K"
+   - "Informacioni i Biznesit" section present and visible
+   - Business selector dropdown found (for multiple businesses)
+   - Business name displayed: "Demo Biznes SH.P.K"
+   - NIPT/ID displayed: "K11111111C"
+   - Period and Total sections present
+   - Invoice preview table working correctly
+
+3. **✅ Notification with Business Name (Accountant)**
+   - Business name prominently displayed: "📁 Demo Biznes SH.P.K"
+   - "Shkarko Excel" button present in notifications
+   - Notification format matches specification
+
+### ❌ FAILED TEST (1/4):
+
+4. **❌ Business User Download Button Issue**
+   - Button text correctly shows only "Shkarko Excel" (without business name) ✅
+   - **CRITICAL ISSUE**: Download button is disabled for business users
+   - Cannot test modal behavior due to disabled button
+   - **Root Cause**: Feature access restrictions or missing business context
+
+#### Frontend Implementation Status
+- ✅ Accountant UI correctly shows business identity in all components
+- ✅ Business selector working for accountants with multiple businesses
+- ✅ Modal displays complete business information (name, NIPT/ID)
+- ✅ Notifications prominently display business name
+- ❌ Business user download functionality blocked (button disabled)
+
+#### Issues Found
+1. **Business User Access Issue**: Download button disabled for business users, preventing Excel download functionality
+2. **Potential Cause**: Feature gate restrictions or trial limitations affecting business users
+
+#### Next Steps
+- **HIGH PRIORITY**: Investigate why business user download button is disabled
+- Check feature access permissions for business users
+- Verify trial/subscription status for business users
+- Test business user modal behavior once button access is resolved
+
+**Status:** ⚠️ FRONTEND TESTS MOSTLY SUCCESSFUL - 1 CRITICAL ISSUE FOR BUSINESS USERS
