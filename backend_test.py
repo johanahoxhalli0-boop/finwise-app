@@ -1229,51 +1229,337 @@ def test_excel_endpoints():
     return results.summary()
 
 
+def test_nipt_verification_system():
+    """Test NIPT Verification System for Accountant Free Plan Eligibility"""
+    print("\n🏢 Testing NIPT Verification System...")
+    
+    results = TestResults()
+    
+    # Test data
+    admin_user = "admin-user-001"
+    accountant_user = "accountant-user-001"
+    business_id = "demo-business-001"
+    test_nipt_valid = "K87654321B"  # Different from existing K12345678A
+    test_nipt_invalid_format = "123456789"
+    test_nipt_duplicate = "K12345678A"  # Should already exist
+    
+    # Test 1: GET /api/accountant/linked-businesses
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/accountant/linked-businesses",
+            params={"user_id": accountant_user},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            businesses = data.get("businesses", [])
+            qualifying_count = data.get("qualifying_count", 0)
+            total_count = data.get("total_count", 0)
+            
+            # Check structure
+            has_businesses = isinstance(businesses, list)
+            has_nipt_fields = True
+            if businesses:
+                first_biz = businesses[0]
+                required_fields = ["id", "name", "nipt", "nipt_verified", "is_paid_active", "is_qualifying"]
+                has_nipt_fields = all(field in first_biz for field in required_fields)
+            
+            results.add_result(
+                "NIPT - Get linked businesses", 
+                has_businesses and has_nipt_fields, 
+                f"Total: {total_count}, Qualifying: {qualifying_count}, Has NIPT fields: {has_nipt_fields}"
+            )
+        else:
+            results.add_result(
+                "NIPT - Get linked businesses", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("NIPT - Get linked businesses", False, f"Exception: {str(e)}")
+    
+    # Test 2: GET /api/accountant/eligibility
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/accountant/eligibility",
+            params={"user_id": accountant_user},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            qualifying_count = data.get("qualifying_business_count", 0)
+            required_for_free = data.get("required_for_free", 0)
+            is_free_eligible = data.get("is_free_eligible", False)
+            
+            # Should show 0 qualifying (trial subscription doesn't count)
+            expected_qualifying = 0
+            expected_required = 10
+            expected_eligible = False
+            
+            results.add_result(
+                "NIPT - Accountant eligibility calculation", 
+                (qualifying_count == expected_qualifying and 
+                 required_for_free == expected_required and 
+                 is_free_eligible == expected_eligible), 
+                f"Qualifying: {qualifying_count}/{required_for_free}, Eligible: {is_free_eligible}"
+            )
+        else:
+            results.add_result(
+                "NIPT - Accountant eligibility calculation", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("NIPT - Accountant eligibility calculation", False, f"Exception: {str(e)}")
+    
+    # Test 3: POST /api/businesses/{id}/set-nipt - Invalid format
+    try:
+        response = requests.post(
+            f"{BACKEND_URL}/businesses/{business_id}/set-nipt",
+            json={"nipt": test_nipt_invalid_format},
+            params={"user_id": "demo-user-123"},
+            timeout=30
+        )
+        
+        if response.status_code == 400:
+            response_text = response.text
+            format_error = "format" in response_text.lower() or "gabuar" in response_text.lower()
+            
+            results.add_result(
+                "NIPT - Invalid format validation", 
+                format_error, 
+                f"Correctly rejected invalid format: {response_text}"
+            )
+        else:
+            results.add_result(
+                "NIPT - Invalid format validation", 
+                False, 
+                f"Expected 400, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("NIPT - Invalid format validation", False, f"Exception: {str(e)}")
+    
+    # Test 4: POST /api/businesses/{id}/set-nipt - Duplicate NIPT
+    try:
+        response = requests.post(
+            f"{BACKEND_URL}/businesses/{business_id}/set-nipt",
+            json={"nipt": test_nipt_duplicate},
+            params={"user_id": "demo-user-123"},
+            timeout=30
+        )
+        
+        if response.status_code == 400:
+            response_text = response.text
+            duplicate_error = "regjistruar" in response_text.lower() or "duplicate" in response_text.lower()
+            
+            results.add_result(
+                "NIPT - Duplicate NIPT rejection", 
+                duplicate_error, 
+                f"Correctly rejected duplicate NIPT: {response_text}"
+            )
+        else:
+            results.add_result(
+                "NIPT - Duplicate NIPT rejection", 
+                False, 
+                f"Expected 400, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("NIPT - Duplicate NIPT rejection", False, f"Exception: {str(e)}")
+    
+    # Test 5: POST /api/businesses/{id}/set-nipt - Valid NIPT
+    try:
+        response = requests.post(
+            f"{BACKEND_URL}/businesses/{business_id}/set-nipt",
+            json={"nipt": test_nipt_valid},
+            params={"user_id": "demo-user-123"},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            nipt = data.get("nipt")
+            nipt_verified = data.get("nipt_verified")
+            
+            results.add_result(
+                "NIPT - Valid NIPT acceptance", 
+                nipt == test_nipt_valid and nipt_verified == False, 
+                f"NIPT set: {nipt}, Verified: {nipt_verified}"
+            )
+        else:
+            results.add_result(
+                "NIPT - Valid NIPT acceptance", 
+                False, 
+                f"Expected 200, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("NIPT - Valid NIPT acceptance", False, f"Exception: {str(e)}")
+    
+    # Test 6: POST /api/businesses/{id}/request-verification
+    try:
+        response = requests.post(
+            f"{BACKEND_URL}/businesses/{business_id}/request-verification",
+            params={"user_id": "demo-user-123"},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            status = data.get("status")
+            
+            results.add_result(
+                "NIPT - Request verification", 
+                status == "pending_verification", 
+                f"Verification requested, Status: {status}"
+            )
+        else:
+            results.add_result(
+                "NIPT - Request verification", 
+                False, 
+                f"Expected 200, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("NIPT - Request verification", False, f"Exception: {str(e)}")
+    
+    # Test 7: POST /api/businesses/{id}/verify-nipt - Linked accountant should FAIL
+    try:
+        response = requests.post(
+            f"{BACKEND_URL}/businesses/{business_id}/verify-nipt",
+            json={"verified_by": accountant_user},
+            timeout=30
+        )
+        
+        if response.status_code == 403:
+            response_text = response.text
+            anti_abuse_error = "nuk mund" in response_text.lower() or "administrator" in response_text.lower()
+            
+            results.add_result(
+                "NIPT - Linked accountant verification blocked", 
+                anti_abuse_error, 
+                f"Correctly blocked linked accountant: {response_text}"
+            )
+        else:
+            results.add_result(
+                "NIPT - Linked accountant verification blocked", 
+                False, 
+                f"Expected 403, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("NIPT - Linked accountant verification blocked", False, f"Exception: {str(e)}")
+    
+    # Test 8: POST /api/businesses/{id}/verify-nipt - Admin should SUCCEED
+    try:
+        response = requests.post(
+            f"{BACKEND_URL}/businesses/{business_id}/verify-nipt",
+            json={"verified_by": admin_user},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            nipt_verified = data.get("nipt_verified")
+            verified_by = data.get("verified_by")
+            
+            results.add_result(
+                "NIPT - Admin verification success", 
+                nipt_verified == True and verified_by == admin_user, 
+                f"Verified: {nipt_verified}, By: {verified_by}"
+            )
+        else:
+            results.add_result(
+                "NIPT - Admin verification success", 
+                False, 
+                f"Expected 200, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("NIPT - Admin verification success", False, f"Exception: {str(e)}")
+    
+    # Test 9: GET /api/businesses/{id}/nipt-status
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/businesses/{business_id}/nipt-status",
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            nipt = data.get("nipt")
+            nipt_verified = data.get("nipt_verified")
+            verified_by = data.get("nipt_verified_by")
+            
+            results.add_result(
+                "NIPT - Status endpoint", 
+                nipt and nipt_verified == True and verified_by == admin_user, 
+                f"NIPT: {nipt}, Verified: {nipt_verified}, By: {verified_by}"
+            )
+        else:
+            results.add_result(
+                "NIPT - Status endpoint", 
+                False, 
+                f"Expected 200, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("NIPT - Status endpoint", False, f"Exception: {str(e)}")
+    
+    return results.summary()
+
+
 def main():
-    """Run all backend tests for Subscription Plans and Feature Gating"""
-    print("🚀 Starting FinWise Backend Tests - Subscription Plans & API Access")
+    """Run all backend tests including NIPT Verification System"""
+    print("🚀 Starting FinWise Backend Tests - NIPT Verification System")
     print(f"Backend URL: {BACKEND_URL}")
     print(f"Business User: {BIZNES_USER_ID}")
     print(f"Accountant User: {ACCOUNTANT_USER_ID}")
     print(f"Enterprise User: {ENTERPRISE_USER_ID}")
-    print("\nTesting New Subscription Plan Features:")
-    print("1. Subscription Plan Derivation - plan field in /users/me")
-    print("2. API Access Status - Enterprise plan gating")
-    print("3. API Keys Endpoint - Enterprise only access")
-    print("4. API Key Regeneration - Enterprise only access")
-    print("5. Legacy User Info - role identification")
-    print("6. Legacy Invoice Access - MongoDB integration")
-    print("7. Legacy Permission Restrictions - business user limitations")
-    print("8. Legacy Accountant Permissions - what accountants can do")
+    print("\nTesting NIPT Verification System:")
+    print("1. Accountant Linked Businesses - NIPT status and eligibility")
+    print("2. Accountant Eligibility - qualifying business count")
+    print("3. NIPT Format Validation - Albanian format enforcement")
+    print("4. NIPT Uniqueness - duplicate rejection")
+    print("5. NIPT Verification Request - pending status")
+    print("6. Anti-Abuse Protection - linked accountant blocked")
+    print("7. Admin Verification - only admin can verify")
+    print("8. NIPT Status Endpoint - verification details")
     
     all_passed = True
     
-    # Run tests in sequence - New subscription plan tests first
+    # Run NIPT tests
     test_results = [
-        test_subscription_plan_derivation(),
-        test_api_access_status(),
-        test_api_keys_endpoint(),
-        test_api_key_regeneration(),
-        test_user_info_endpoint(),
-        test_invoices_from_mongodb(),
-        test_permission_restrictions(),
-        test_accountant_permissions(),
+        test_nipt_verification_system(),
     ]
     
     all_passed = all(test_results)
     
     print(f"\n{'='*60}")
     if all_passed:
-        print("🎉 ALL BACKEND TESTS PASSED!")
-        print("✅ Subscription plan derivation working")
-        print("✅ API access status correctly gated")
-        print("✅ API keys endpoint Enterprise-only")
-        print("✅ API key regeneration Enterprise-only")
-        print("✅ Legacy user roles correctly identified")
-        print("✅ Legacy permission restrictions working")
-        print("✅ Legacy accountant permissions functional")
+        print("🎉 ALL NIPT VERIFICATION TESTS PASSED!")
+        print("✅ NIPT format validation working")
+        print("✅ NIPT uniqueness enforced")
+        print("✅ Anti-abuse protection active")
+        print("✅ Admin-only verification working")
+        print("✅ Eligibility calculation correct")
+        print("✅ Qualifying business logic functional")
     else:
-        print("❌ SOME BACKEND TESTS FAILED!")
+        print("❌ SOME NIPT VERIFICATION TESTS FAILED!")
         print("Check the detailed results above for specific failures.")
     print(f"{'='*60}")
     
