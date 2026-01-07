@@ -1892,5 +1892,481 @@ def main():
         print("❌ SOME UNIFIED AUDIT LOG SYSTEM TESTS FAILED!")
         return False
 
+
+def test_work_handoff_workflow():
+    """
+    Test the complete "Firm & Work Handoff" workflow for Kontabilist PRO feature.
+    This is the core workflow where STAFF accountants submit their work for PRO managers to review and approve/reject.
+    """
+    print("\n🏢 TESTING WORK HANDOFF WORKFLOW FOR KONTABILIST PRO")
+    print("=" * 80)
+    
+    results = TestResults()
+    
+    # Test credentials
+    STAFF_USER_ID = "staff-user-001"
+    PRO_USER_ID = "kontabilist-pro-001"
+    FIRM_ID = "demo-firm-001"
+    
+    # Store work item IDs for later tests
+    work_item_id_1 = None
+    work_item_id_2 = None
+    
+    # Test 1: Get Work Items for STAFF
+    print("\n1. Testing Get Work Items for STAFF")
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/work-items",
+            params={"user_id": STAFF_USER_ID},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            work_items = data.get("work_items", [])
+            role_in_firm = data.get("role_in_firm")
+            
+            results.add_result(
+                "Get Work Items - STAFF user can access work items", 
+                role_in_firm == "STAFF" and isinstance(work_items, list), 
+                f"Role in firm: {role_in_firm}, Work items count: {len(work_items)}"
+            )
+        else:
+            results.add_result(
+                "Get Work Items - STAFF user can access work items", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}"
+            )
+            
+    except Exception as e:
+        results.add_result("Get Work Items - STAFF user can access work items", False, f"Exception: {str(e)}")
+    
+    # Test 2: Create New Work Item (STAFF)
+    print("\n2. Testing Create New Work Item (STAFF)")
+    try:
+        work_item_data = {
+            "business_id": "demo-business-003",
+            "business_name": "Test Business for Review",
+            "period": "2026-03",
+            "type": "MONTHLY_EXPORT",
+            "description": "Test work item for approval flow",
+            "summary": {"total": 5000, "tvsh": 1000, "invoices_count": 10}
+        }
+        
+        response = requests.post(
+            f"{BACKEND_URL}/work-items",
+            params={"user_id": STAFF_USER_ID},
+            json=work_item_data,
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            ok_status = data.get("ok")
+            work_item_id_1 = data.get("work_item_id")
+            
+            results.add_result(
+                "Create Work Item - STAFF can create work item", 
+                ok_status == True and work_item_id_1 is not None, 
+                f"OK: {ok_status}, Work item ID: {work_item_id_1}"
+            )
+        else:
+            results.add_result(
+                "Create Work Item - STAFF can create work item", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}"
+            )
+            
+    except Exception as e:
+        results.add_result("Create Work Item - STAFF can create work item", False, f"Exception: {str(e)}")
+    
+    # Test 3: Submit Work Item for Review (STAFF)
+    if work_item_id_1:
+        print("\n3. Testing Submit Work Item for Review (STAFF)")
+        try:
+            response = requests.post(
+                f"{BACKEND_URL}/work-items/{work_item_id_1}/submit",
+                params={"user_id": STAFF_USER_ID},
+                timeout=30
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                ok_status = data.get("ok")
+                message = data.get("message")
+                
+                results.add_result(
+                    "Submit Work Item - STAFF can submit for review", 
+                    ok_status == True and "kontroll" in message.lower(), 
+                    f"OK: {ok_status}, Message: {message}"
+                )
+            else:
+                results.add_result(
+                    "Submit Work Item - STAFF can submit for review", 
+                    False, 
+                    f"HTTP {response.status_code}: {response.text}"
+                )
+                
+        except Exception as e:
+            results.add_result("Submit Work Item - STAFF can submit for review", False, f"Exception: {str(e)}")
+    else:
+        results.add_result("Submit Work Item - STAFF can submit for review", False, "No work item ID from previous test")
+    
+    # Test 4: Get Pending Review Items (PRO)
+    print("\n4. Testing Get Pending Review Items (PRO)")
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/work-items/pending-review",
+            params={"user_id": PRO_USER_ID},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            work_items = data.get("work_items", [])
+            count = data.get("count", 0)
+            
+            # Check if our submitted work item is in the list
+            found_submitted_item = False
+            if work_item_id_1:
+                for item in work_items:
+                    if item.get("id") == work_item_id_1 and item.get("status") == "SUBMITTED":
+                        found_submitted_item = True
+                        break
+            
+            results.add_result(
+                "Get Pending Review - PRO can see submitted work items", 
+                count > 0 and (found_submitted_item or len(work_items) > 0), 
+                f"Count: {count}, Work items: {len(work_items)}, Found submitted item: {found_submitted_item}"
+            )
+        else:
+            results.add_result(
+                "Get Pending Review - PRO can see submitted work items", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}"
+            )
+            
+    except Exception as e:
+        results.add_result("Get Pending Review - PRO can see submitted work items", False, f"Exception: {str(e)}")
+    
+    # Test 5: Approve Work Item (PRO)
+    if work_item_id_1:
+        print("\n5. Testing Approve Work Item (PRO)")
+        try:
+            review_data = {
+                "approved": True,
+                "comment": "Shume mire, puna e kompletuar!"
+            }
+            
+            response = requests.post(
+                f"{BACKEND_URL}/work-items/{work_item_id_1}/review",
+                params={"user_id": PRO_USER_ID},
+                json=review_data,
+                timeout=30
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                ok_status = data.get("ok")
+                status = data.get("status")
+                
+                results.add_result(
+                    "Approve Work Item - PRO can approve work item", 
+                    ok_status == True and status == "APPROVED", 
+                    f"OK: {ok_status}, Status: {status}"
+                )
+            else:
+                results.add_result(
+                    "Approve Work Item - PRO can approve work item", 
+                    False, 
+                    f"HTTP {response.status_code}: {response.text}"
+                )
+                
+        except Exception as e:
+            results.add_result("Approve Work Item - PRO can approve work item", False, f"Exception: {str(e)}")
+    else:
+        results.add_result("Approve Work Item - PRO can approve work item", False, "No work item ID from previous test")
+    
+    # Test 6: Create and Submit Another Work Item for Rejection Test
+    print("\n6. Testing Create and Submit Another Work Item for Rejection")
+    try:
+        work_item_data_2 = {
+            "business_id": "demo-business-004",
+            "business_name": "Test Business for Rejection",
+            "period": "2026-04",
+            "type": "VAT_REPORT",
+            "description": "Test work item for rejection flow",
+            "summary": {"total": 3000, "tvsh": 600, "invoices_count": 5}
+        }
+        
+        # Create work item
+        response = requests.post(
+            f"{BACKEND_URL}/work-items",
+            params={"user_id": STAFF_USER_ID},
+            json=work_item_data_2,
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            work_item_id_2 = data.get("work_item_id")
+            
+            if work_item_id_2:
+                # Submit for review
+                submit_response = requests.post(
+                    f"{BACKEND_URL}/work-items/{work_item_id_2}/submit",
+                    params={"user_id": STAFF_USER_ID},
+                    timeout=30
+                )
+                
+                results.add_result(
+                    "Create and Submit Second Work Item", 
+                    submit_response.status_code == 200, 
+                    f"Create: {response.status_code}, Submit: {submit_response.status_code}, Work item ID: {work_item_id_2}"
+                )
+            else:
+                results.add_result(
+                    "Create and Submit Second Work Item", 
+                    False, 
+                    "No work item ID returned from creation"
+                )
+        else:
+            results.add_result(
+                "Create and Submit Second Work Item", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}"
+            )
+            
+    except Exception as e:
+        results.add_result("Create and Submit Second Work Item", False, f"Exception: {str(e)}")
+    
+    # Test 7: Reject Work Item (PRO)
+    if work_item_id_2:
+        print("\n7. Testing Reject Work Item (PRO)")
+        try:
+            review_data = {
+                "approved": False,
+                "comment": "Mungojne disa fatura, rishiko!"
+            }
+            
+            response = requests.post(
+                f"{BACKEND_URL}/work-items/{work_item_id_2}/review",
+                params={"user_id": PRO_USER_ID},
+                json=review_data,
+                timeout=30
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                ok_status = data.get("ok")
+                status = data.get("status")
+                
+                results.add_result(
+                    "Reject Work Item - PRO can reject work item", 
+                    ok_status == True and status == "REJECTED", 
+                    f"OK: {ok_status}, Status: {status}"
+                )
+            else:
+                results.add_result(
+                    "Reject Work Item - PRO can reject work item", 
+                    False, 
+                    f"HTTP {response.status_code}: {response.text}"
+                )
+                
+        except Exception as e:
+            results.add_result("Reject Work Item - PRO can reject work item", False, f"Exception: {str(e)}")
+    else:
+        results.add_result("Reject Work Item - PRO can reject work item", False, "No work item ID from previous test")
+    
+    # Test 8: Verify Notifications for PRO (STAFF_WORK_SUBMITTED)
+    print("\n8. Testing Verify Notifications for PRO")
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/notifications",
+            params={"user_id": PRO_USER_ID, "role": "kontabilist_pro"},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            notifications = response.json()
+            
+            # Look for STAFF_WORK_SUBMITTED notifications
+            staff_work_notifications = [
+                notif for notif in notifications 
+                if isinstance(notif, dict) and notif.get("type") == "STAFF_WORK_SUBMITTED"
+            ]
+            
+            results.add_result(
+                "Verify Notifications - PRO receives STAFF_WORK_SUBMITTED", 
+                len(staff_work_notifications) > 0, 
+                f"Total notifications: {len(notifications)}, STAFF_WORK_SUBMITTED: {len(staff_work_notifications)}"
+            )
+        else:
+            results.add_result(
+                "Verify Notifications - PRO receives STAFF_WORK_SUBMITTED", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}"
+            )
+            
+    except Exception as e:
+        results.add_result("Verify Notifications - PRO receives STAFF_WORK_SUBMITTED", False, f"Exception: {str(e)}")
+    
+    # Test 9: Verify Notifications for STAFF (WORK_APPROVED and WORK_REJECTED)
+    print("\n9. Testing Verify Notifications for STAFF")
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/notifications",
+            params={"user_id": STAFF_USER_ID, "role": "accountant"},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            notifications = response.json()
+            
+            # Look for WORK_APPROVED and WORK_REJECTED notifications
+            work_approved_notifications = [
+                notif for notif in notifications 
+                if isinstance(notif, dict) and notif.get("type") == "WORK_APPROVED"
+            ]
+            work_rejected_notifications = [
+                notif for notif in notifications 
+                if isinstance(notif, dict) and notif.get("type") == "WORK_REJECTED"
+            ]
+            
+            results.add_result(
+                "Verify Notifications - STAFF receives WORK_APPROVED/REJECTED", 
+                len(work_approved_notifications) > 0 or len(work_rejected_notifications) > 0, 
+                f"Total: {len(notifications)}, APPROVED: {len(work_approved_notifications)}, REJECTED: {len(work_rejected_notifications)}"
+            )
+        else:
+            results.add_result(
+                "Verify Notifications - STAFF receives WORK_APPROVED/REJECTED", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}"
+            )
+            
+    except Exception as e:
+        results.add_result("Verify Notifications - STAFF receives WORK_APPROVED/REJECTED", False, f"Exception: {str(e)}")
+    
+    # Test 10: Verify Audit Logs
+    if work_item_id_1:
+        print("\n10. Testing Verify Audit Logs")
+        try:
+            response = requests.get(
+                f"{BACKEND_URL}/work-items/{work_item_id_1}",
+                params={"user_id": PRO_USER_ID},
+                timeout=30
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                audit_logs = data.get("audit_logs", [])
+                
+                # Check for expected audit log entries
+                expected_actions = ["WORK_CREATED", "WORK_SUBMITTED", "WORK_APPROVED"]
+                found_actions = [log.get("action_type") for log in audit_logs if isinstance(log, dict)]
+                
+                has_all_actions = all(action in found_actions for action in expected_actions)
+                
+                results.add_result(
+                    "Verify Audit Logs - All actions logged", 
+                    has_all_actions and len(audit_logs) >= 3, 
+                    f"Audit logs count: {len(audit_logs)}, Found actions: {found_actions}"
+                )
+            else:
+                results.add_result(
+                    "Verify Audit Logs - All actions logged", 
+                    False, 
+                    f"HTTP {response.status_code}: {response.text}"
+                )
+                
+        except Exception as e:
+            results.add_result("Verify Audit Logs - All actions logged", False, f"Exception: {str(e)}")
+    else:
+        results.add_result("Verify Audit Logs - All actions logged", False, "No work item ID from previous test")
+    
+    # Test 11: Role Permission Tests - STAFF should NOT access pending-review
+    print("\n11. Testing Role Permission - STAFF blocked from pending-review")
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/work-items/pending-review",
+            params={"user_id": STAFF_USER_ID},
+            timeout=30
+        )
+        
+        if response.status_code == 403:
+            response_text = response.text
+            access_denied = "staff" in response_text.lower() and "review" in response_text.lower()
+            
+            results.add_result(
+                "Role Permission - STAFF blocked from pending-review", 
+                access_denied, 
+                f"Correctly blocked with 403: {response_text}"
+            )
+        else:
+            results.add_result(
+                "Role Permission - STAFF blocked from pending-review", 
+                False, 
+                f"Expected 403, got {response.status_code}: {response.text}"
+            )
+            
+    except Exception as e:
+        results.add_result("Role Permission - STAFF blocked from pending-review", False, f"Exception: {str(e)}")
+    
+    # Test 12: Role Permission Tests - STAFF should NOT review work items
+    if work_item_id_1:
+        print("\n12. Testing Role Permission - STAFF blocked from reviewing")
+        try:
+            review_data = {
+                "approved": True,
+                "comment": "Test comment"
+            }
+            
+            response = requests.post(
+                f"{BACKEND_URL}/work-items/{work_item_id_1}/review",
+                params={"user_id": STAFF_USER_ID},
+                json=review_data,
+                timeout=30
+            )
+            
+            if response.status_code == 403:
+                response_text = response.text
+                access_denied = "staff" in response_text.lower() and "review" in response_text.lower()
+                
+                results.add_result(
+                    "Role Permission - STAFF blocked from reviewing", 
+                    access_denied, 
+                    f"Correctly blocked with 403: {response_text}"
+                )
+            else:
+                results.add_result(
+                    "Role Permission - STAFF blocked from reviewing", 
+                    False, 
+                    f"Expected 403, got {response.status_code}: {response.text}"
+                )
+                
+        except Exception as e:
+            results.add_result("Role Permission - STAFF blocked from reviewing", False, f"Exception: {str(e)}")
+    else:
+        results.add_result("Role Permission - STAFF blocked from reviewing", False, "No work item ID from previous test")
+    
+    return results.summary()
+
+
 if __name__ == "__main__":
-    main()
+    # Run the work handoff workflow tests
+    print("🏢 RUNNING WORK HANDOFF WORKFLOW TESTS")
+    print("="*80)
+    work_handoff_passed = test_work_handoff_workflow()
+    
+    # Final summary
+    print("\n" + "="*80)
+    print("WORK HANDOFF WORKFLOW TEST SUMMARY")
+    print("="*80)
+    if work_handoff_passed:
+        print("🎉 ALL WORK HANDOFF WORKFLOW TESTS PASSED!")
+        print("✅ Work handoff workflow tests: PASSED")
+    else:
+        print("❌ SOME WORK HANDOFF WORKFLOW TESTS FAILED")
+        print("❌ Work handoff workflow tests: FAILED")
+    print("="*80)
