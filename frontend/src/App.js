@@ -887,13 +887,14 @@ const ReportsPage = React.lazy(() => import('@/pages/ReportsPage'));
 const AdminVerificationsPage = React.lazy(() => import('@/pages/AdminVerificationsPage'));
 
 function App() {
-  // Demo user IDs - use URL params to switch between business, accountant, and enterprise
+  // Demo user IDs - use URL params to switch between business, accountant, enterprise, and admin
   const getDefaultUserId = () => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const userType = params.get('user');
       if (userType === 'accountant') return 'accountant-user-001';
       if (userType === 'enterprise') return 'enterprise-user-001';
+      if (userType === 'admin') return 'admin-user-001';
     }
     return 'demo-user-123';
   };
