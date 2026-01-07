@@ -49,6 +49,35 @@ TRIAL_DURATION_DAYS = 7
 # Accountant free eligibility threshold (>=10 active businesses = FREE accountant plan)
 ACCOUNTANT_FREE_THRESHOLD = 10
 
+# Plan Pricing (Single Source of Truth)
+PLAN_PRICES = {
+    "BUSINESS": 19.99,
+    "ACCOUNTANT": 49.00,
+    "ENTERPRISE": 99.00,
+}
+
+# Supported Countries for Business Registration
+class BusinessCountry(str, Enum):
+    KOSOVO = "KOSOVO"
+    ALBANIA = "ALBANIA"
+    NORTH_MACEDONIA = "NORTH_MACEDONIA"
+    MONTENEGRO = "MONTENEGRO"
+
+# Business Identifier Labels by Country
+BUSINESS_ID_LABELS = {
+    BusinessCountry.KOSOVO: "NUI",
+    BusinessCountry.ALBANIA: "NIPT",
+    BusinessCountry.NORTH_MACEDONIA: "EDB",
+    BusinessCountry.MONTENEGRO: "PIB",
+}
+
+# Business Identifier Verification Status
+class BusinessIdStatus(str, Enum):
+    NOT_SET = "NOT_SET"
+    PENDING_VERIFICATION = "PENDING_VERIFICATION"
+    VERIFIED = "VERIFIED"
+    REJECTED = "REJECTED"
+
 # Plan types enum
 class PlanType(str, Enum):
     FREE = "free"
