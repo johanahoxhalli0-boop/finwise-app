@@ -1,158 +1,149 @@
 <analysis>**original_problem_statement:**
-The user's goal is to build out the FinWise SaaS application by adding a complete subscription and monetization layer, implementing a robust trial system, and enabling a flexible demo mode for showcasing features. Key requirements include:
-
-1.  **Implement Subscription Plans:**
-    *   Set up three Stripe-backed subscription plans:  (€25/mo),  (€49/mo), and  (€99/mo).
-    *   Ensure the Enterprise plan is a direct subscription, not a Contact Sales flow.
-    *   Gate features based on the subscribed plan (e.g., API Access for Enterprise only).
-2.  **Implement Accountant Free Tier:**
-    *   The  plan should be free for accountants who manage 10 or more *qualifying* business clients.
-    *   A qualifying business must have a verified NIPT (business registration number) and an active, paid  subscription.
-    *   This requires adding NIPT fields and management endpoints to the backend.
-3.  **Create a Full Trial Experience:**
-    *   Implement a 7-day free trial for all plans, managed internally in the database.
-    *   Display the trial duration on pricing cards.
-    *   Implement a background job to check for trial status.
-    *   Send in-app notifications for trial warnings (3 days left) and expiration.
-    *   Block application functionality with a full-screen modal when a trial expires.
-4.  **Build a Demo Mode:**
-    *   Allow users to instantly switch between , , and  plan views from the dashboard and pricing page to demo features without payment.
-5.  **Fix Critical Bugs:**
-    *   Resolve a runtime crash when clicking Shkarko Excel from the notifications dropdown.
-    *   Fix broken navigation on the Fillo Provën Falas (Start Free Trial) buttons on the pricing page.
+The user wants to implement a comprehensive set of features:
+1.  **Business Onboarding Flow:** Create a secure, mandatory onboarding process for new  users. After their first login, they must be redirected to a setup form to provide their , , and a one-time-set  (like NIPT, NUI, etc.). This identifier must be verified by an . The  plan price must be updated to **€19.99/month**. CRITICALLY, this entire flow must not interfere with the existing 7-day free trial logic.
+2.  **Audit Logging:** Implement a write-only audit log for all export-related actions (, ). The logs should be visible only to  and  roles. No UI is required for viewing logs at this stage.
+3.  **Role-Based Access Control (RBAC):** Formalize a server-side permission system based on roles (, , , ). The frontend UI should hide or disable actions the user is not permitted to perform.
+4.  **Enterprise Cross-Company Reporting:** Create an MVP of a read-only, aggregated report view, strictly gated for  users, showing combined data from all their linked businesses.
 
 **User's preferred language**: Albanian. The next agent MUST respond in Albanian.
 
 **what currently exists?**
-The application is a full-stack project (React/FastAPI/MongoDB) with a complete subscription and trial system.
--   **Subscription Plans:** Three plans (Business, Accountant, Enterprise) are implemented with pricing and feature gating.
--   **Trial System:** A 7-day, database-managed trial system is fully functional, including automated warning/expiration notifications and a dashboard blocker for expired trials.
--   **Demo Mode:** A Demo Switcher allows users to instantly change their plan/role to preview different feature sets.
--   **Bug Fixes:** Critical bugs related to notification crashes and trial navigation have been resolved and tested.
--   **NIPT Logic (Partial):** The backend data models and business logic have been updated to support NIPT verification for the accountant's free tier, but the implementation is not yet complete or tested.
+The application is a full-stack project (React/FastAPI/MongoDB) featuring a complete subscription, trial, and demo system. The agent has recently completed a robust NIPT verification flow for accountants and made significant UX/safety improvements to the Excel export feature.
+
+Backend models and endpoints have been created for the new tasks (Audit Logging, RBAC, Business Onboarding, Enterprise Reporting), but the implementation is only partially complete and not fully integrated with the frontend.
 
 **Last working item**:
--   **Last item agent was working**: The agent was implementing the NIPT (business registration number) verification system to enforce anti-abuse rules for the accountant's free plan. This involved adding NIPT fields to the  model, creating backend endpoints for NIPT management, and updating the eligibility calculation logic.
+-   **Last item agent was working**: The agent had just started implementing the **Business Onboarding Flow**. The backend was prepared by adding new data models (, , ), updating the  model, and creating the necessary API endpoints (, ).
 -   **Status**: IN PROGRESS
 -   **Agent Testing Done**: N
 -   **Which testing method agent to use?**: both
 -   **User Testing Done**: N
 
 **All Pending/In progress Issue list**:
--   **Issue 1: Complete and Test NIPT Verification Flow (P0)**
-    -   This is the current active task. The backend logic is partially in place, but it needs to be completed and thoroughly tested. The frontend UI for managing NIPT is missing entirely.
+-   **Issue 1: Enterprise Dashboard UI Failure (P0)**
+    -   **Attempted fixes**: The agent correctly set up the backend API to return the right permissions () for the enterprise user. However, the frontend  fails to display the Cross-Company Overview card because it incorrectly identifies the user's role, showing Biznes or Kontabilist instead of Enterprise.
+    -   **Next debug checklist**:
+        1.  In , investigate how the  state is being set. It seems to be conflicting with the more detailed flags coming from the  endpoint.
+        2.  Ensure that the React context and  hooks correctly process the  flag from the permissions API and trigger a re-render to show the enterprise-specific components.
+        3.  The source of truth for UI rendering should be the  object, not just the basic  string.
+    -   **Why fix this issue and what will be achieved with the fix?**: This is a blocker for the Enterprise Cross-Company Reporting feature. Fixing it will make the feature visible as intended.
+    -   **Status**: IN PROGRESS
+    -   **Is recurring issue?**: Y
+    -   **Should Test frontend/backend/both after fix?**: frontend
+    -   **Blocked on other issue**: No.
 
 **In progress Task List**:
--   **Task 1: Complete and Test NIPT Verification Flow (P0)**
-    -   **Where to resume**:
-        1.  **Backend ():**
-            *   Finalize and test the new endpoints: , , and .
-            *   Ensure NIPT uniqueness is enforced, either via a database index or backend validation logic, to prevent duplicate business registrations.
-            *   Write  tests to verify that the  function correctly counts only businesses that are  and have an  subscription status.
-        2.  **Frontend:**
-            *   Create a new UI section (e.g., in the accountant's dashboard) where an accountant can view their linked businesses, add/edit their NIPTs, and mark them as verified. This is a missing piece.
-            *   Update the  plan card on the pricing page () with the final required text: “FALAS vetëm me 10+ biznese AKTIVE (me NIPT të verifikuar + abonim Business aktiv)”.
-    -   **What will be achieved with this?**: The Accountant plan's free tier will be secured against abuse, only becoming available when linked to legitimate, paying business customers.
+-   **Task 1: Complete Business Onboarding Flow (P0)**
+    -   **Where to resume**: The backend is ready. The next steps are on the frontend:
+        1.  **Pricing Page ():** Update the Business plan card to show the new price of **€19.99/month**.
+        2.  **Create Setup UI:** Build a new page or modal for the Business Setup form ().
+        3.  **Forced Redirect:** In  or , implement logic to check if a  user has completed their profile. If  is false, force a redirect to the new setup UI and disable dashboard actions.
+        4.  **Update Dashboard ():** Add a read-only card to display the  and its verification status (/).
+    -   **What will be achieved with this?**: A complete, secure onboarding flow for new business users.
+    -   **Status**: IN PROGRESS
+    -   **Should Test frontend/backend/both after fix?**: both
+    -   **Blocked on something**: No.
+
+-   **Task 2: Finalize RBAC & Audit Logging Integration (P1)**
+    -   **Where to resume**: The backend foundation for both features is in place (endpoints, models, logging calls).
+        1.  **RBAC Frontend Integration:** The frontend needs to be systematically updated to use the new permission flags from  to conditionally render/disable UI elements (e.g., buttons, cards). Currently, it relies on a simpler  flag.
+        2.  **Audit Logging Testing:** The backend logging needs to be tested to ensure records are created for all specified export actions without fail.
+    -   **What will be achieved with this?**: A secure application where user actions are governed by server-side permissions and critical operations are logged for auditing.
     -   **Status**: IN PROGRESS
     -   **Should Test frontend/backend/both after fix?**: both
     -   **Blocked on something**: No.
 
 **Upcoming and Future Tasks**
 -   **Upcoming Tasks:**
-    -   **(P1) Create UI for NIPT Management**: A dedicated UI for accountants to manage the NIPT of their linked businesses is the necessary next step after the backend is complete.
+    -   **(P1) Real User Authentication**: Replace the mock  header with a secure JWT-based system.
 -   **Future Tasks:**
-    -   **(P1) Real User Authentication**: Replace the mock  header-based authentication with a secure JWT-based system.
-    -   **(P2) Full API Akses Implementation**: Build out the actual API functionality that is currently gated behind the Enterprise plan.
-    -   **(P2) Real-time Notifications**: Upgrade the notification system from HTTP polling to WebSockets for instant updates.
+    -   **(P2) Full API Akses Implementation**: Build the actual API functionality gated by the Enterprise plan.
+    -   **(P2) Real-time Notifications**: Upgrade the notification system from HTTP polling to WebSockets.
 
 **Completed work in this session**
--   **Subscription & Pricing Tiers**: Implemented three subscription plans (Business 25€, Accountant 49€, Enterprise 99€) with backend logic, feature gating, and a functional pricing page.
--   **Enterprise Checkout Flow**: Converted the Enterprise plan from a Contact Sales model to a direct Start Trial subscription flow.
--   **Demo Plan Switching Feature**: Added a Demo mode switcher to the UI, allowing instant plan/role changes to showcase different feature sets.
--   **Database-Managed Trial System**: Created a full 7-day trial experience with automated background checks, warning/expiration notifications, and a UI blocker for expired trials.
--   **Critical Bug Fix (Notification Crash)**: Resolved a runtime crash caused by clicking actions in the notification dropdown. Refactored the component to safely handle different notification types.
--   **Critical Bug Fix (Trial Navigation)**: Fixed the Fillo Provën Falas buttons to correctly start a trial and navigate the user to the dashboard. The backend logic was also improved to allow switching plans during an active trial.
+-   **NIPT Verification System:** Fully implemented the backend logic and frontend UI for accountants to manage and verify business NIPTs, securing the free plan.
+-   **Admin In-App Notifications:** Created a new notification flow and admin page () for handling new NIPT verification requests.
+-   **Excel Export UX & Safety:** Enhanced the Excel export feature by adding business identity metadata to the file content and dynamically generating the filename (e.g., ).
+-   **Refined Shkarko Excel Modal:** Redesigned the download modal for Accountants to be more compact, clear, and context-aware, while preserving the original UI for Business users.
+-   **Critical Bug Fixes:** Resolved multiple bugs related to role detection and access permissions that were causing UI inconsistencies and blocking features.
 
 **Earlier issues found/mentioned but not fixed**
--   **Issue 1: Linting Errors**
-    -   **Debug checklist:** The agent identified lint errors in both Python ( in ) and JavaScript ( in ).
-    -   **Why to solve this issue and what will be achieved with this?**: Fixing these improves code quality and prevents potential hidden bugs.
-    -   **Should Test frontend/backend/both after fix:** both (run lint tools).
-    -   **Is recurring issue?** Y
+-   **Issue 1: Linting Errors**: Present in  and . User explicitly requested to ignore these for now.
+-   **Issue 2: Code Refactoring**: Both  (now >3,500 lines) and  (contains the entire pricing page) are prime candidates for refactoring. The user has explicitly forbidden this to prioritize feature delivery.
 
 **Code Architecture**
 
 
 **Key Technical Concepts**
--   **Backend**: FastAPI, MongoDB (motor), , ,  (for background tasks).
--   **Frontend**: React (Hooks, Context), , , .
--   **State Management**: Complex frontend state managed through a combination of React Context () and component-level state in  and  to handle , , subscription status, and demo mode.
+-   **Backend**: FastAPI, Pydantic, MongoDB (motor), . New concepts include models for RBAC (), Audit Logging (), and Business Onboarding ().
+-   **Frontend**: React (Hooks, Context), , , conditional rendering based on roles and permission flags.
 
 **key DB schema**
 -   **users**: 
--   **businesses**:  (new fields added)
--   **subscriptions**:  (new collection)
--   **notifications**: Implicitly updated to support 
-
-**changes in tech stack**
--   Added  to the backend for running scheduled jobs (trial expiration check).
+-   **businesses**:  (new onboarding fields)
+-   **audit_logs**: (New collection) 
+-   **notifications**: Updated to support  and new types: , .
 
 **All files of reference**
--   **/app/backend/server.py**: The core monolith, heavily modified to add subscription logic, trial management, background scheduling, demo mode endpoints, and the in-progress NIPT verification system.
--   **/app/frontend/src/App.js**: Significantly expanded to contain the entire implementation of the  page, its associated modals, and the logic for handling trial/demo CTAs.
--   **/app/frontend/src/pages/DashboardPage.js**: Updated to integrate the  and , and to fetch and react to the user's subscription status.
--   **/app/frontend/src/components/NotificationBell.js**: Completely rewritten to fix a crash and correctly render different CTAs and icons based on notification type (, , , ).
--   **/app/frontend/src/components/DemoSwitcher.js**: **New file** for the UI that allows switching between demo plans.
--   **/app/frontend/src/components/TrialExpiredBlocker.js**: **New file** for the full-screen modal that blocks the UI when a trial has expired.
+-   : The monolithic backend file, containing all new logic.
+-   : The central hub for most frontend UI changes and logic.
+-   : Contains the main router and is responsible for initial user context.
+-   : Updated to handle new notification types.
+-   : New page for admin actions.
 
-**Areas that need refactoring**
--   **/app/frontend/src/App.js**: This file has absorbed the entire responsibility of the pricing page. This logic should be extracted into a dedicated  component to follow standard React structure and reduce the complexity of . This was an oversight from the initial handoff that was never corrected.
--   **/app/backend/server.py**: The file is now extremely large and complex. It is a critical candidate for refactoring into a structured application with separate modules for routes, models, and services to improve maintainability.
+**Areas that need refactoring**:
+-   **/app/backend/server.py**: Critically needs to be modularized. Its size and complexity are becoming unsustainable.
+-   **/app/frontend/src/pages/DashboardPage.js**: Over 1,600 lines long and handles too many responsibilities. Logic should be extracted into custom hooks and smaller components.
+-   **/app/frontend/src/App.js**: Still contains the entire pricing page implementation, which should be its own component.
 
 **key api endpoints**
--   : Switches the demo user's plan and role.
--   : Fetches the current user's subscription and trial status.
--   : Starts a free trial for a given plan, with logic to handle plan switches.
--   **[IN-PROGRESS]** : Sets the NIPT for a business.
--   **[IN-PROGRESS]** : Marks a business's NIPT as verified.
--   **[IN-PROGRESS]** : Checks if an accountant qualifies for the free plan.
+-   : Submits the business onboarding form.
+-   : Allows an admin to verify a business ID.
+-   : Fetches detailed action permissions for the current user.
+-   : Retrieves audit logs (Admin/Enterprise only).
+-   : Retrieves cross-company aggregated data (Enterprise only).
 
 **Critical Info for New Agent**
--   **Follow User Prompts Strictly:** The user provides very specific, incremental tasks. Do not refactor or deviate from the requirements.
--   **Authentication is Mocked:** All user identity is handled via URL params () or headers (). Do not implement a real auth system.
--   ** is the Pricing Page:** Be aware that all logic for the  route is currently inside , not a separate page component.
--   ** vs. :** Remember the distinction:  (/) controls permissions (what a user *can do*), while  (//) controls feature access (what a user *can see/use*).
+-   **Follow Instructions Precisely:** The user gives very specific requirements and has explicitly forbidden refactoring and linting fixes for now. Prioritize the requested features over code cleanup.
+-   **RBAC is the New Source of Truth:** The application is moving towards using the detailed flags from the  endpoint to control the UI. The frontend is only partially converted; this is a key area to focus on for bug-free feature implementation.
+-   **Do Not Touch Trial Logic:** The user has been adamant that the new Business Onboarding flow must not alter, reset, or interfere with the existing 7-day trial system in any way.
+-   **Multiple Large Tasks In Progress:** The agent was working on Business Onboarding, Audit Logging, and RBAC simultaneously. These features are intertwined, especially on the backend.
 
 **documents and test reports created in this job**
--   : Updated by testing agents after feature completion.
+-   
 
 **Last 10 User Messages and any pending HUMAN messages**
-1.  **[LATEST - IN PROGRESS]** User requested implementation of NIPT verification to secure the Accountant's free plan.
-2.  User approved proceeding with Bug #2 (fixing Fillo Provën Falas navigation).
-3.  User stopped new development to prioritize fixing a critical crash in the notifications dropdown (Bug #1).
-4.  User requested logic for the Accountant plan to become free if linked to >=10 active businesses.
-5.  User requested the full implementation of a database-managed trial system with notifications and an expiration flow.
-6.  User requested a demo mode to allow instant switching between plans.
-7.  User requested a fix for a crash when clicking Faturë me probleme notifications.
-8.  User requested that the Enterprise plan be a direct subscription, removing the Contact Sales button.
-9.  User provided the initial, high-level task for implementing the 3-tier subscription model.
-10. The session started with the handoff summary from the previous job.
+1.  **[LATEST - IN PROGRESS]** User requested the implementation of the **Business Onboarding Flow** with a new price of €19.99 for the Business plan.
+2.  **[COMPLETE]** Agent successfully implemented the refined Shkarko Excel modal UI for accountants.
+3.  **[USER]** User requested to refine the Shkarko Excel modal UI.
+4.  **[IN PROGRESS]** Agent is working on the implementation of Audit Logging, RBAC, and Enterprise reporting features.
+5.  **[USER]** User requested the implementation of **Audit Logging, RBAC, and Enterprise cross-company reporting**.
+6.  **[COMPLETE]** Agent successfully debugged and fixed user role detection, making the Enterprise dashboard visible.
+7.  **[COMPLETE]** Agent fixed a critical bug where the Business plan was incorrectly blocked from using features.
+8.  **[COMPLETE]** Agent completed the UX/Safety improvements for Excel exports (file naming, metadata headers).
+9.  **[COMPLETE]** Agent implemented admin notifications for NIPT verification requests.
+10. **[COMPLETE]** Agent finished the implementation of the NIPT verification system for accountants.
 
 **Project Health Check:**
--   **Broken**: None.
--   **Mocked**: User authentication is mocked. NIPT verification is also mocked (an internal API call marks it as verified).
+-   **Broken**: The Enterprise dashboard UI is not consistently rendering the correct role ().
+-   **Mocked**: User authentication is still mocked via URL parameters and headers.
 
 **3rd Party Integrations**
--   **Stripe**: Used in Test Mode for handling subscription checkouts.
--   **openpyxl**: Used in the backend to generate Excel reports.
--   **apscheduler**: A new dependency used in the backend for running the scheduled trial expiration checker.
+-   **Stripe**: Used in Test Mode for subscriptions.
+-   **openpyxl**: Used for generating Excel files.
+-   **apscheduler**: Used for background jobs (trial checks).
 
 **Testing status**
--   **Testing agent used after significant changes**: YES
+-   **Testing agent used after significant changes**: YES. It was used multiple times and successfully identified a critical regression that the main agent then fixed.
 -   **Troubleshoot agent used after agent stuck in loop**: NO
--   **Test files created**:  was updated.
--   **Known regressions**: None.
+-   **Test files created**:  has been consistently updated.
+-   **Known regressions**: None currently active, but the UI for the Enterprise role is buggy.
+
+**Credentials to test flow:**
+-   Accountant: 
+-   Business:  (or no parameter)
+-   Enterprise: 
+-   Admin: 
 
 **What agent forgot to execute**
--   The agent never created the  file, which was identified as missing in the very first handoff summary. Instead, all pricing page logic was built directly into , increasing its complexity and deviating from standard project structure.
--   The agent noted pre-existing linting errors in both the frontend and backend but chose to ignore them.</analysis>
+The agent has followed the user's instructions and priorities closely. The main forgotten items are technical debt (refactoring, linting) that the user explicitly deferred. The next logical step, which was just started, is the full frontend implementation of the Business Onboarding flow.</analysis>
