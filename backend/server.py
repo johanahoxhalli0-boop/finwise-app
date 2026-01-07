@@ -7067,6 +7067,575 @@ async def accept_business_invite(token: str, user_id: Optional[str] = None):
     }
 
 
+# ============================================
+# FIRM & WORK ITEM ENDPOINTS (Kontabilist PRO)
+# ============================================
+
+@api_router.post("/firms")
+async def create_firm(request: CreateFirmRequest, user_id: str):
+    """Create a new accounting firm (PRO only)"""
+    await ensure_demo_data()
+    
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    # Check if user is PRO
+    if user.get("role") != "kontabilist_pro":
+        raise HTTPException(status_code=403, detail="Vetëm Kontabilist PRO mund të krijojë zyrë")
+    
+    # Check if user already owns a firm
+    existing_firm = await db.firms.find_one({"owner_user_id": user_id}, {"_id": 0})
+    if existing_firm:
+        raise HTTPException(status_code=400, detail="Ju tashmë keni një zyrë")
+    
+    now = datetime.now(timezone.utc)
+    firm = Firm(
+        name=request.name,
+        owner_user_id=user_id,
+        description=request.description,
+        created_at=now,
+        updated_at=now
+    )
+    
+    firm_doc = firm.model_dump()
+    firm_doc["created_at"] = firm_doc["created_at"].isoformat()
+    firm_doc["updated_at"] = firm_doc["updated_at"].isoformat()
+    await db.firms.insert_one(firm_doc)
+    
+    # Add owner as firm member with OWNER role
+    member = FirmMember(
+        firm_id=firm.id,
+        user_id=user_id,
+        role_in_firm=FirmRoleType.OWNER,
+        status=FirmMemberStatus.ACTIVE,
+        created_at=now,
+        updated_at=now
+    )
+    member_doc = member.model_dump()
+    member_doc["created_at"] = member_doc["created_at"].isoformat()
+    member_doc["updated_at"] = member_doc["updated_at"].isoformat()
+    await db.firm_members.insert_one(member_doc)
+    
+    # Update user with firm_id
+    await db.users.update_one(
+        {"id": user_id},
+        {"$set": {"firm_id": firm.id}}
+    )
+    
+    # Create audit log
+    await db.unified_audit_logs.insert_one({
+        "id": str(uuid.uuid4()),
+        "entity_type": AuditEntityType.FIRM.value,
+        "entity_id": firm.id,
+        "actor_user_id": user_id,
+        "actor_role": "kontabilist_pro",
+        "action_type": AuditActionType.FIRM_CREATED.value,
+        "changes": [],
+        "metadata": {"firm_name": firm.name},
+        "source": "api",
+        "created_at": now.isoformat()
+    })
+    
+    logger.info(f"✅ Firm created: {firm.id} by {user_id}")
+    
+    return {"ok": True, "firm_id": firm.id, "message": "Zyra u krijua me sukses"}
+
+
+@api_router.get("/firms/my")
+async def get_my_firm(user_id: str):
+    """Get current user's firm"""
+    await ensure_demo_data()
+    
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    firm_id = user.get("firm_id")
+    if not firm_id:
+        # Check if user is member of any firm
+        membership = await db.firm_members.find_one({"user_id": user_id}, {"_id": 0})
+        if membership:
+            firm_id = membership.get("firm_id")
+    
+    if not firm_id:
+        return {"firm": None, "membership": None}
+    
+    firm = await db.firms.find_one({"id": firm_id}, {"_id": 0})
+    membership = await db.firm_members.find_one({"firm_id": firm_id, "user_id": user_id}, {"_id": 0})
+    
+    return {"firm": firm, "membership": membership}
+
+
+@api_router.get("/firms/{firm_id}/members")
+async def get_firm_members(firm_id: str, user_id: str):
+    """Get all members of a firm (PRO/ADMIN/OWNER only)"""
+    await ensure_demo_data()
+    
+    # Verify user has access to this firm
+    membership = await db.firm_members.find_one(
+        {"firm_id": firm_id, "user_id": user_id},
+        {"_id": 0}
+    )
+    if not membership or membership.get("role_in_firm") not in ["OWNER", "ADMIN", "PARTNER"]:
+        raise HTTPException(status_code=403, detail="Nuk keni akses në këtë zyrë")
+    
+    members = await db.firm_members.find({"firm_id": firm_id}, {"_id": 0}).to_list(100)
+    
+    # Enrich with user info
+    for member in members:
+        user = await db.users.find_one({"id": member.get("user_id")}, {"_id": 0, "id": 1, "name": 1, "email": 1})
+        if user:
+            member["user_name"] = user.get("name", "")
+            member["user_email"] = user.get("email", "")
+    
+    return {"members": members}
+
+
+@api_router.post("/firms/{firm_id}/members")
+async def add_firm_member(firm_id: str, request: AddFirmMemberRequest, user_id: str):
+    """Add a member to the firm (OWNER/ADMIN only)"""
+    await ensure_demo_data()
+    
+    # Verify user has permission
+    membership = await db.firm_members.find_one(
+        {"firm_id": firm_id, "user_id": user_id},
+        {"_id": 0}
+    )
+    if not membership or membership.get("role_in_firm") not in ["OWNER", "ADMIN"]:
+        raise HTTPException(status_code=403, detail="Vetëm OWNER/ADMIN mund të shtojë anëtarë")
+    
+    # Check if user exists
+    target_user = await db.users.find_one({"id": request.user_id}, {"_id": 0})
+    if not target_user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    # Check if already a member
+    existing = await db.firm_members.find_one(
+        {"firm_id": firm_id, "user_id": request.user_id},
+        {"_id": 0}
+    )
+    if existing:
+        raise HTTPException(status_code=400, detail="Përdoruesi është tashmë anëtar")
+    
+    now = datetime.now(timezone.utc)
+    member = FirmMember(
+        firm_id=firm_id,
+        user_id=request.user_id,
+        role_in_firm=request.role_in_firm,
+        status=FirmMemberStatus.ACTIVE,
+        invited_by=user_id,
+        created_at=now,
+        updated_at=now
+    )
+    member_doc = member.model_dump()
+    member_doc["created_at"] = member_doc["created_at"].isoformat()
+    member_doc["updated_at"] = member_doc["updated_at"].isoformat()
+    await db.firm_members.insert_one(member_doc)
+    
+    # Update target user with firm_id
+    await db.users.update_one(
+        {"id": request.user_id},
+        {"$set": {"firm_id": firm_id}}
+    )
+    
+    # Create audit log
+    await db.unified_audit_logs.insert_one({
+        "id": str(uuid.uuid4()),
+        "entity_type": AuditEntityType.FIRM_MEMBER.value,
+        "entity_id": member.id,
+        "firm_id": firm_id,
+        "actor_user_id": user_id,
+        "actor_role": membership.get("role_in_firm"),
+        "action_type": AuditActionType.FIRM_MEMBER_ADDED.value,
+        "changes": [{"field": "user_id", "to": request.user_id}],
+        "metadata": {"role_in_firm": request.role_in_firm.value},
+        "source": "api",
+        "created_at": now.isoformat()
+    })
+    
+    logger.info(f"✅ Member {request.user_id} added to firm {firm_id}")
+    
+    return {"ok": True, "member_id": member.id}
+
+
+# ============================================
+# WORK ITEM ENDPOINTS
+# ============================================
+
+@api_router.post("/work-items")
+async def create_work_item(request: CreateWorkItemRequest, user_id: str):
+    """Create a new work item (STAFF)"""
+    await ensure_demo_data()
+    
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    # Get user's firm
+    firm_id = user.get("firm_id")
+    if not firm_id:
+        membership = await db.firm_members.find_one({"user_id": user_id}, {"_id": 0})
+        if membership:
+            firm_id = membership.get("firm_id")
+    
+    if not firm_id:
+        raise HTTPException(status_code=400, detail="Nuk jeni anëtar i ndonjë zyre")
+    
+    now = datetime.now(timezone.utc)
+    work_item = WorkItem(
+        firm_id=firm_id,
+        business_id=request.business_id,
+        business_name=request.business_name,
+        period=request.period,
+        type=request.type,
+        created_by_user_id=user_id,
+        created_by_name=user.get("name", ""),
+        status=WorkItemStatus.DRAFT,
+        files=request.files or [],
+        summary=request.summary,
+        description=request.description,
+        created_at=now,
+        updated_at=now
+    )
+    
+    work_doc = work_item.model_dump()
+    work_doc["created_at"] = work_doc["created_at"].isoformat()
+    work_doc["updated_at"] = work_doc["updated_at"].isoformat()
+    await db.work_items.insert_one(work_doc)
+    
+    # Create audit log
+    await db.unified_audit_logs.insert_one({
+        "id": str(uuid.uuid4()),
+        "entity_type": AuditEntityType.WORK_ITEM.value,
+        "entity_id": work_item.id,
+        "firm_id": firm_id,
+        "business_id": request.business_id,
+        "actor_user_id": user_id,
+        "actor_role": user.get("role"),
+        "action_type": AuditActionType.WORK_CREATED.value,
+        "changes": [],
+        "metadata": {"period": request.period, "type": request.type.value},
+        "source": "api",
+        "created_at": now.isoformat()
+    })
+    
+    logger.info(f"✅ Work item created: {work_item.id} by {user_id}")
+    
+    return {"ok": True, "work_item_id": work_item.id}
+
+
+@api_router.get("/work-items")
+async def get_work_items(
+    user_id: str,
+    status: Optional[str] = None,
+    period: Optional[str] = None,
+    created_by: Optional[str] = None
+):
+    """Get work items for user's firm"""
+    await ensure_demo_data()
+    
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    # Get user's firm
+    firm_id = user.get("firm_id")
+    if not firm_id:
+        membership = await db.firm_members.find_one({"user_id": user_id}, {"_id": 0})
+        if membership:
+            firm_id = membership.get("firm_id")
+    
+    if not firm_id:
+        return {"work_items": []}
+    
+    # Get user's role in firm
+    membership = await db.firm_members.find_one(
+        {"firm_id": firm_id, "user_id": user_id},
+        {"_id": 0}
+    )
+    role_in_firm = membership.get("role_in_firm", "STAFF") if membership else "STAFF"
+    
+    # Build query
+    query = {"firm_id": firm_id}
+    
+    # STAFF can only see their own work items
+    if role_in_firm == "STAFF":
+        query["created_by_user_id"] = user_id
+    
+    # Apply filters
+    if status:
+        query["status"] = status
+    if period:
+        query["period"] = period
+    if created_by and role_in_firm != "STAFF":
+        query["created_by_user_id"] = created_by
+    
+    work_items = await db.work_items.find(query, {"_id": 0}).sort("created_at", -1).to_list(100)
+    
+    return {"work_items": work_items, "role_in_firm": role_in_firm}
+
+
+@api_router.get("/work-items/pending-review")
+async def get_pending_review_items(user_id: str):
+    """Get work items pending review (PRO/ADMIN/OWNER only)"""
+    await ensure_demo_data()
+    
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    # Get user's firm
+    firm_id = user.get("firm_id")
+    if not firm_id:
+        membership = await db.firm_members.find_one({"user_id": user_id}, {"_id": 0})
+        if membership:
+            firm_id = membership.get("firm_id")
+    
+    if not firm_id:
+        return {"work_items": [], "count": 0}
+    
+    # Check if user has review permissions
+    membership = await db.firm_members.find_one(
+        {"firm_id": firm_id, "user_id": user_id},
+        {"_id": 0}
+    )
+    role_in_firm = membership.get("role_in_firm", "STAFF") if membership else "STAFF"
+    
+    if role_in_firm == "STAFF":
+        raise HTTPException(status_code=403, detail="STAFF nuk ka akses në review")
+    
+    # Get submitted items for this firm
+    work_items = await db.work_items.find(
+        {"firm_id": firm_id, "status": WorkItemStatus.SUBMITTED.value},
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(100)
+    
+    return {"work_items": work_items, "count": len(work_items)}
+
+
+@api_router.get("/work-items/{work_item_id}")
+async def get_work_item(work_item_id: str, user_id: str):
+    """Get a specific work item"""
+    await ensure_demo_data()
+    
+    work_item = await db.work_items.find_one({"id": work_item_id}, {"_id": 0})
+    if not work_item:
+        raise HTTPException(status_code=404, detail="Puna nuk u gjet")
+    
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    # Check access
+    firm_id = user.get("firm_id")
+    if work_item.get("firm_id") != firm_id:
+        raise HTTPException(status_code=403, detail="Nuk keni akses në këtë punë")
+    
+    # Get audit history
+    audit_logs = await db.unified_audit_logs.find(
+        {"entity_type": "WORK_ITEM", "entity_id": work_item_id},
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(50)
+    
+    return {"work_item": work_item, "audit_logs": audit_logs}
+
+
+@api_router.post("/work-items/{work_item_id}/submit")
+async def submit_work_item(work_item_id: str, user_id: str):
+    """Submit work item for review (STAFF)"""
+    await ensure_demo_data()
+    
+    work_item = await db.work_items.find_one({"id": work_item_id}, {"_id": 0})
+    if not work_item:
+        raise HTTPException(status_code=404, detail="Puna nuk u gjet")
+    
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    # Check ownership
+    if work_item.get("created_by_user_id") != user_id:
+        raise HTTPException(status_code=403, detail="Vetëm krijuesi mund ta dërgojë për kontroll")
+    
+    if work_item.get("status") != WorkItemStatus.DRAFT.value:
+        raise HTTPException(status_code=400, detail="Vetëm punët DRAFT mund të dërgohen")
+    
+    now = datetime.now(timezone.utc)
+    firm_id = work_item.get("firm_id")
+    
+    # Update status
+    await db.work_items.update_one(
+        {"id": work_item_id},
+        {"$set": {
+            "status": WorkItemStatus.SUBMITTED.value,
+            "updated_at": now.isoformat()
+        }}
+    )
+    
+    # Create audit log
+    audit_id = str(uuid.uuid4())
+    await db.unified_audit_logs.insert_one({
+        "id": audit_id,
+        "entity_type": AuditEntityType.WORK_ITEM.value,
+        "entity_id": work_item_id,
+        "firm_id": firm_id,
+        "business_id": work_item.get("business_id"),
+        "actor_user_id": user_id,
+        "actor_role": user.get("role"),
+        "role_in_firm": "STAFF",
+        "action_type": AuditActionType.WORK_SUBMITTED.value,
+        "changes": [{"field": "status", "from": "DRAFT", "to": "SUBMITTED"}],
+        "metadata": {
+            "period": work_item.get("period"),
+            "business_name": work_item.get("business_name")
+        },
+        "source": "api",
+        "created_at": now.isoformat()
+    })
+    
+    # Notify all PRO users (OWNER/ADMIN/PARTNER) in the firm
+    pro_members = await db.firm_members.find(
+        {"firm_id": firm_id, "role_in_firm": {"$in": ["OWNER", "ADMIN", "PARTNER"]}},
+        {"_id": 0}
+    ).to_list(50)
+    
+    for member in pro_members:
+        await create_notification_with_audit(
+            notification_type=NotificationType.STAFF_WORK_SUBMITTED.value,
+            target_role="ACCOUNTANT_PRO",
+            recipient_user_id=member.get("user_id"),
+            title=f"📋 Punë e re për kontroll",
+            message=f"{user.get('name', 'Kontabilisti')} dërgoi punën e {work_item.get('period')} për kontroll.",
+            firm_id=firm_id,
+            business_id=work_item.get("business_id"),
+            business_name=work_item.get("business_name"),
+            cta={
+                "label": "Shiko Punën",
+                "action": "view",
+                "work_item_id": work_item_id
+            },
+            meta={
+                "work_item_id": work_item_id,
+                "period": work_item.get("period"),
+                "staff_user_id": user_id,
+                "staff_name": user.get("name")
+            },
+            actor_user_id=user_id,
+            scope=NotificationScope.ACCOUNTANT_PRO.value
+        )
+    
+    logger.info(f"✅ Work item {work_item_id} submitted by {user_id}")
+    
+    return {"ok": True, "message": "Puna u dërgua për kontroll"}
+
+
+@api_router.post("/work-items/{work_item_id}/review")
+async def review_work_item(work_item_id: str, request: ReviewWorkItemRequest, user_id: str):
+    """Approve or reject a work item (PRO/ADMIN/OWNER only)"""
+    await ensure_demo_data()
+    
+    work_item = await db.work_items.find_one({"id": work_item_id}, {"_id": 0})
+    if not work_item:
+        raise HTTPException(status_code=404, detail="Puna nuk u gjet")
+    
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    firm_id = work_item.get("firm_id")
+    
+    # Check review permissions
+    membership = await db.firm_members.find_one(
+        {"firm_id": firm_id, "user_id": user_id},
+        {"_id": 0}
+    )
+    if not membership or membership.get("role_in_firm") == "STAFF":
+        raise HTTPException(status_code=403, detail="STAFF nuk ka leje për review")
+    
+    if work_item.get("status") != WorkItemStatus.SUBMITTED.value:
+        raise HTTPException(status_code=400, detail="Vetëm punët SUBMITTED mund të aprovohen/refuzohen")
+    
+    now = datetime.now(timezone.utc)
+    new_status = WorkItemStatus.APPROVED.value if request.approved else WorkItemStatus.REJECTED.value
+    action_type = AuditActionType.WORK_APPROVED if request.approved else AuditActionType.WORK_REJECTED
+    
+    # Update work item
+    update_data = {
+        "status": new_status,
+        "reviewed_by_user_id": user_id,
+        "reviewed_at": now.isoformat(),
+        "updated_at": now.isoformat()
+    }
+    if not request.approved and request.comment:
+        update_data["rejection_comment"] = request.comment
+    
+    await db.work_items.update_one(
+        {"id": work_item_id},
+        {"$set": update_data}
+    )
+    
+    # Create audit log
+    await db.unified_audit_logs.insert_one({
+        "id": str(uuid.uuid4()),
+        "entity_type": AuditEntityType.WORK_ITEM.value,
+        "entity_id": work_item_id,
+        "firm_id": firm_id,
+        "business_id": work_item.get("business_id"),
+        "actor_user_id": user_id,
+        "actor_role": user.get("role"),
+        "role_in_firm": membership.get("role_in_firm"),
+        "action_type": action_type.value,
+        "changes": [
+            {"field": "status", "from": "SUBMITTED", "to": new_status},
+            {"field": "reviewed_by", "to": user_id}
+        ],
+        "metadata": {
+            "period": work_item.get("period"),
+            "comment": request.comment
+        },
+        "source": "api",
+        "created_at": now.isoformat()
+    })
+    
+    # Notify the staff who created the work item
+    staff_user_id = work_item.get("created_by_user_id")
+    notification_type = NotificationType.WORK_APPROVED.value if request.approved else NotificationType.WORK_REJECTED.value
+    
+    # Staff receives notifications with target_role ACCOUNTANT (since they are accountants in the firm)
+    await create_notification_with_audit(
+        notification_type=notification_type,
+        target_role="ACCOUNTANT",  # Staff are accountants
+        recipient_user_id=staff_user_id,
+        title=f"{'✅ Puna u aprovua' if request.approved else '❌ Puna u refuzua'}",
+        message=f"Puna e {work_item.get('period')} u {'aprovua' if request.approved else 'refuzua'}." + 
+                (f" Koment: {request.comment}" if request.comment else ""),
+        firm_id=firm_id,
+        business_id=work_item.get("business_id"),
+        business_name=work_item.get("business_name"),
+        cta={
+            "label": "Shiko Detajet",
+            "action": "view",
+            "work_item_id": work_item_id
+        },
+        meta={
+            "work_item_id": work_item_id,
+            "period": work_item.get("period"),
+            "comment": request.comment,
+            "reviewed_by": user.get("name")
+        },
+        actor_user_id=user_id
+    )
+    
+    logger.info(f"✅ Work item {work_item_id} {'approved' if request.approved else 'rejected'} by {user_id}")
+    
+    return {
+        "ok": True,
+        "status": new_status,
+        "message": f"Puna u {'aprovua' if request.approved else 'refuzua'} me sukses"
+    }
+
+
 # Include the router in the main app
 app.include_router(api_router)
 
