@@ -49,6 +49,17 @@ const NotificationBell = () => {
         });
         return;
       }
+
+      // Guard: Check if business context is available
+      const businessId = notification.metadata?.businessId || notification.business_id;
+      if (!businessId) {
+        toast({
+          title: "⚠️ Biznesi mungon",
+          description: "Informacioni i biznesit mungon. Provo të shkarkosh nga dashboard-i.",
+          variant: "destructive",
+        });
+        return;
+      }
       
       setDownloadingId(notification.export_job_id);
       
@@ -58,9 +69,10 @@ const NotificationBell = () => {
         if (!notification.is_read) {
           await markAsRead(notification.id);
         }
+        const businessName = notification.metadata?.businessName || notification.business_name || 'Biznes';
         toast({
-          title: "Sukses",
-          description: "Excel u shkarkua me sukses!",
+          title: "✅ Sukses",
+          description: `Excel për "${businessName}" u shkarkua me sukses!`,
         });
       } else {
         toast({
