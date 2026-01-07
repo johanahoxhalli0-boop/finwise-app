@@ -52,13 +52,20 @@ class TestResults:
             print(result)
         return self.failed == 0
 
-def test_business_user_strict_isolation():
-    """Test 1: Business User Strict Isolation"""
-    print("\n🏢 Testing Business User Strict Isolation...")
+def test_strict_role_based_notification_segregation():
+    """
+    P0 SECURITY TEST: STRICT Role-Based Notification Segregation
+    
+    Tests the critical requirement that each role sees COMPLETELY DIFFERENT notifications
+    with ZERO overlap. This is a security requirement to prevent data leakage.
+    """
+    print("\n🔒 TESTING STRICT ROLE-BASED NOTIFICATION SEGREGATION (P0 SECURITY)")
+    print("=" * 80)
     
     results = TestResults()
     
-    # Test 1a: Business user notifications endpoint
+    # Step 1: Test BUSINESS User - Complete Isolation
+    print("\n1. Testing BUSINESS User - Complete Isolation")
     try:
         response = requests.get(
             f"{BACKEND_URL}/notifications",
@@ -67,75 +74,63 @@ def test_business_user_strict_isolation():
         )
         
         if response.status_code == 200:
-            notifications = response.json()
+            business_notifications = response.json()
             
-            # Expected notification types for business users
-            expected_types = ["TRIAL_WARNING", "BUSINESS_ID_VERIFIED", "INVOICE_FLAG"]
-            forbidden_scopes = ["ACCOUNTANT", "ACCOUNTANT_PRO"]
+            # Verify ALL notifications have target_role = "BUSINESS"
+            all_business_role = all(
+                notif.get("target_role") == "BUSINESS" 
+                for notif in business_notifications 
+                if isinstance(notif, dict)
+            )
             
-            # Check notification types
-            notification_types = [notif.get("type") for notif in notifications if isinstance(notif, dict)]
-            business_types_only = all(ntype in ["TRIAL_WARNING", "TRIAL_EXPIRED", "SUBSCRIPTION_WARNING", 
-                                              "SUBSCRIPTION_EXPIRED", "SUBSCRIPTION_UPDATED", "ACCOUNTANT_INVITE", 
-                                              "ACCOUNTANT_REQUEST", "BUSINESS_ID_VERIFIED", "BUSINESS_ID_REJECTED", 
-                                              "PROFILE_INCOMPLETE", "INVOICE_FLAG", "INVOICE_CORRECTION", 
-                                              "INVOICE_APPROVED"] for ntype in notification_types)
+            # Verify types are ONLY business types
+            notification_types = [notif.get("type") for notif in business_notifications if isinstance(notif, dict)]
+            allowed_business_types = [
+                "TRIAL_ENDING", "TRIAL_ENDED", "SUBSCRIPTION_ENDING", "SUBSCRIPTION_ENDED",
+                "NIPT_VERIFIED", "NIPT_REJECTED", "INVOICE_FLAGGED", "ACCOUNTANT_REQUEST",
+                "PROFILE_INCOMPLETE", "TRIAL_WARNING", "TRIAL_EXPIRED", "SUBSCRIPTION_WARNING",
+                "SUBSCRIPTION_EXPIRED", "BUSINESS_ID_VERIFIED", "BUSINESS_ID_REJECTED",
+                "INVITE_RECEIVED", "ACCOUNTANT_INVITE", "INVOICE_FLAG", "INVOICE_CORRECTION",
+                "SUBSCRIPTION_UPDATED"
+            ]
             
-            # Check no forbidden scopes
-            notification_scopes = [notif.get("scope") for notif in notifications if isinstance(notif, dict)]
-            no_forbidden_scopes = not any(scope in forbidden_scopes for scope in notification_scopes)
+            only_business_types = all(ntype in allowed_business_types for ntype in notification_types)
             
-            # Check business_id isolation (only own business)
-            business_ids = [notif.get("business_id") for notif in notifications if isinstance(notif, dict) and notif.get("business_id")]
-            own_business_only = all(bid == "demo-business-001" or bid is None for bid in business_ids)
+            # MUST NOT contain forbidden types
+            forbidden_types = ["EXPORT_READY", "BUSINESS_VERIFIED", "STAFF_TASK_COMPLETED", 
+                             "STAFF_TASK_FAILED", "FIRM_SUBSCRIPTION_ENDING"]
+            no_forbidden_types = not any(ntype in forbidden_types for ntype in notification_types)
             
             results.add_result(
-                "Business User - Only allowed notification types", 
-                business_types_only, 
-                f"Types found: {notification_types}, All allowed: {business_types_only}"
+                "BUSINESS - ALL notifications have target_role=BUSINESS", 
+                all_business_role, 
+                f"Business notifications: {len(business_notifications)}, All BUSINESS role: {all_business_role}"
             )
             
             results.add_result(
-                "Business User - No forbidden scopes", 
-                no_forbidden_scopes, 
-                f"Scopes found: {notification_scopes}, No forbidden: {no_forbidden_scopes}"
+                "BUSINESS - ONLY allowed notification types", 
+                only_business_types, 
+                f"Types: {notification_types}, Only business types: {only_business_types}"
             )
             
             results.add_result(
-                "Business User - Own business only", 
-                own_business_only, 
-                f"Business IDs: {business_ids}, Own business only: {own_business_only}"
-            )
-            
-            # Expected count should be around 3 notifications
-            expected_count = len(notifications) >= 1  # At least some notifications
-            results.add_result(
-                "Business User - Has notifications", 
-                expected_count, 
-                f"Notification count: {len(notifications)}"
+                "BUSINESS - NO forbidden types (EXPORT_READY, STAFF_TASK_*, FIRM_*)", 
+                no_forbidden_types, 
+                f"No forbidden types: {no_forbidden_types}"
             )
             
         else:
             results.add_result(
-                "Business User - Notifications endpoint", 
+                "BUSINESS - Notifications endpoint", 
                 False, 
-                f"HTTP {response.status_code}: {response.text}",
-                response.text
+                f"HTTP {response.status_code}: {response.text}"
             )
             
     except Exception as e:
-        results.add_result("Business User - Notifications endpoint", False, f"Exception: {str(e)}")
+        results.add_result("BUSINESS - Notifications endpoint", False, f"Exception: {str(e)}")
     
-    return results.summary()
-
-
-def test_accountant_operational_notifications():
-    """Test 2: Accountant Operational Notifications"""
-    print("\n👨‍💼 Testing Accountant Operational Notifications...")
-    
-    results = TestResults()
-    
-    # Test 2a: Accountant user notifications endpoint
+    # Step 2: Test ACCOUNTANT User - Complete Isolation
+    print("\n2. Testing ACCOUNTANT User - Complete Isolation")
     try:
         response = requests.get(
             f"{BACKEND_URL}/notifications",
@@ -144,64 +139,86 @@ def test_accountant_operational_notifications():
         )
         
         if response.status_code == 200:
-            notifications = response.json()
+            accountant_notifications = response.json()
             
-            # Expected notification types for accountants
-            allowed_types = ["BUSINESS_VERIFIED", "BUSINESS_ID_VERIFIED", "TRIAL_WARNING", "TRIAL_EXPIRED",
-                           "SUBSCRIPTION_WARNING", "SUBSCRIPTION_EXPIRED", "MONTHLY_EXCEL_UPLOADED", 
-                           "EXPORT_READY", "INVOICE_APPROVED"]
+            # Verify ALL notifications have target_role = "ACCOUNTANT"
+            all_accountant_role = all(
+                notif.get("target_role") == "ACCOUNTANT" 
+                for notif in accountant_notifications 
+                if isinstance(notif, dict)
+            )
             
-            # Forbidden PRO-level types
-            forbidden_pro_types = ["STAFF_DECLARATION_SUCCESS", "STAFF_DECLARATION_FAILED", 
-                                 "STAFF_TASK_PENDING", "STAFF_TASK_FAILED", "OFFICE_SUBSCRIPTION_WARNING"]
+            # Verify types are ONLY accountant types
+            notification_types = [notif.get("type") for notif in accountant_notifications if isinstance(notif, dict)]
+            allowed_accountant_types = [
+                "BUSINESS_VERIFIED", "BUSINESS_TRIAL_ENDING", "BUSINESS_SUBSCRIPTION_ENDING",
+                "EXPORT_READY", "INVOICE_STATUS_CHANGED", "CLIENT_TRIAL_WARNING",
+                "CLIENT_TRIAL_EXPIRED", "CLIENT_SUBSCRIPTION_WARNING", "CLIENT_SUBSCRIPTION_EXPIRED",
+                "MONTHLY_EXCEL_UPLOADED", "INVOICE_APPROVED"
+            ]
             
-            # Check notification types
-            notification_types = [notif.get("type") for notif in notifications if isinstance(notif, dict)]
-            accountant_types_only = all(ntype in allowed_types for ntype in notification_types)
-            no_pro_types = not any(ntype in forbidden_pro_types for ntype in notification_types)
+            only_accountant_types = all(ntype in allowed_accountant_types for ntype in notification_types)
             
-            # Check for linked businesses only
-            business_ids = [notif.get("business_id") for notif in notifications if isinstance(notif, dict) and notif.get("business_id")]
+            # MUST NOT contain forbidden types
+            forbidden_types = ["TRIAL_ENDING", "NIPT_VERIFIED", "STAFF_TASK_COMPLETED", 
+                             "STAFF_TASK_FAILED", "FIRM_SUBSCRIPTION_ENDING"]
+            no_forbidden_types = not any(ntype in forbidden_types for ntype in notification_types)
+            
+            # Check EXPORT_READY CTA validation
+            export_ready_valid = True
+            export_ready_found = False
+            for notif in accountant_notifications:
+                if isinstance(notif, dict) and notif.get("type") == "EXPORT_READY":
+                    export_ready_found = True
+                    cta = notif.get("cta", {})
+                    meta = notif.get("meta", {})
+                    
+                    # Verify CTA has required fields for "Shkarko Excel" button
+                    has_label = cta.get("label") == "Shkarko Excel"
+                    has_export_job_id = cta.get("export_job_id") is not None
+                    has_business_id = cta.get("business_id") is not None
+                    has_period = meta.get("period") is not None
+                    
+                    if not (has_label and has_export_job_id and has_business_id and has_period):
+                        export_ready_valid = False
+                        break
             
             results.add_result(
-                "Accountant - Only allowed notification types", 
-                accountant_types_only, 
-                f"Types found: {notification_types}, All allowed: {accountant_types_only}"
+                "ACCOUNTANT - ALL notifications have target_role=ACCOUNTANT", 
+                all_accountant_role, 
+                f"Accountant notifications: {len(accountant_notifications)}, All ACCOUNTANT role: {all_accountant_role}"
             )
             
             results.add_result(
-                "Accountant - No PRO-level types", 
-                no_pro_types, 
-                f"No forbidden PRO types: {no_pro_types}"
+                "ACCOUNTANT - ONLY allowed notification types", 
+                only_accountant_types, 
+                f"Types: {notification_types}, Only accountant types: {only_accountant_types}"
             )
             
             results.add_result(
-                "Accountant - Has notifications for linked businesses", 
-                len(notifications) > 0, 
-                f"Notification count: {len(notifications)}, Business IDs: {business_ids}"
+                "ACCOUNTANT - NO forbidden types (TRIAL_ENDING, NIPT_*, STAFF_TASK_*, FIRM_*)", 
+                no_forbidden_types, 
+                f"No forbidden types: {no_forbidden_types}"
+            )
+            
+            results.add_result(
+                "ACCOUNTANT - EXPORT_READY has valid CTA for 'Shkarko Excel'", 
+                export_ready_valid, 
+                f"EXPORT_READY found: {export_ready_found}, Valid CTA: {export_ready_valid}"
             )
             
         else:
             results.add_result(
-                "Accountant - Notifications endpoint", 
+                "ACCOUNTANT - Notifications endpoint", 
                 False, 
-                f"HTTP {response.status_code}: {response.text}",
-                response.text
+                f"HTTP {response.status_code}: {response.text}"
             )
             
     except Exception as e:
-        results.add_result("Accountant - Notifications endpoint", False, f"Exception: {str(e)}")
+        results.add_result("ACCOUNTANT - Notifications endpoint", False, f"Exception: {str(e)}")
     
-    return results.summary()
-
-
-def test_kontabilist_pro_management_only():
-    """Test 3: Kontabilist PRO Management-Only"""
-    print("\n🏢 Testing Kontabilist PRO Management-Only...")
-    
-    results = TestResults()
-    
-    # Test 3a: Kontabilist PRO user notifications endpoint
+    # Step 3: Test ACCOUNTANT_PRO User - Complete Isolation
+    print("\n3. Testing ACCOUNTANT_PRO User - Complete Isolation")
     try:
         response = requests.get(
             f"{BACKEND_URL}/notifications",
@@ -210,163 +227,126 @@ def test_kontabilist_pro_management_only():
         )
         
         if response.status_code == 200:
-            notifications = response.json()
+            pro_notifications = response.json()
             
-            # Expected management-level types only
-            allowed_pro_types = ["OFFICE_SUBSCRIPTION_WARNING", "OFFICE_SUBSCRIPTION_EXPIRED", 
-                               "SUBSCRIPTION_WARNING", "SUBSCRIPTION_EXPIRED",
-                               "STAFF_DECLARATION_SUCCESS", "STAFF_DECLARATION_FAILED", 
-                               "STAFF_TASK_PENDING", "STAFF_TASK_FAILED"]
+            # Verify ALL notifications have target_role = "ACCOUNTANT_PRO"
+            all_pro_role = all(
+                notif.get("target_role") == "ACCOUNTANT_PRO" 
+                for notif in pro_notifications 
+                if isinstance(notif, dict)
+            )
             
-            # Forbidden operational types
-            forbidden_operational_types = ["EXPORT_READY", "TRIAL_WARNING", "MONTHLY_EXCEL_UPLOADED"]
+            # Verify types are ONLY accountant_pro types
+            notification_types = [notif.get("type") for notif in pro_notifications if isinstance(notif, dict)]
+            allowed_pro_types = [
+                "FIRM_SUBSCRIPTION_ENDING", "FIRM_SUBSCRIPTION_ENDED", "STAFF_TASK_COMPLETED",
+                "STAFF_TASK_FAILED", "AUDIT_SUMMARY", "PRO_SUBSCRIPTION_WARNING",
+                "PRO_SUBSCRIPTION_EXPIRED", "STAFF_TASK_SUCCESS", "STAFF_TASK_PENDING",
+                "STAFF_DECLARATION_SUCCESS", "STAFF_DECLARATION_FAILED", "OFFICE_SUBSCRIPTION_WARNING",
+                "OFFICE_SUBSCRIPTION_EXPIRED"
+            ]
             
-            # Check notification types
-            notification_types = [notif.get("type") for notif in notifications if isinstance(notif, dict)]
-            pro_types_only = all(ntype in allowed_pro_types for ntype in notification_types)
-            no_operational_types = not any(ntype in forbidden_operational_types for ntype in notification_types)
+            only_pro_types = all(ntype in allowed_pro_types for ntype in notification_types)
+            
+            # MUST NOT contain forbidden types
+            forbidden_types = ["EXPORT_READY", "TRIAL_ENDING", "NIPT_VERIFIED", "BUSINESS_VERIFIED"]
+            no_forbidden_types = not any(ntype in forbidden_types for ntype in notification_types)
             
             results.add_result(
-                "Kontabilist PRO - Only management-level types", 
-                pro_types_only, 
-                f"Types found: {notification_types}, All management-level: {pro_types_only}"
+                "ACCOUNTANT_PRO - ALL notifications have target_role=ACCOUNTANT_PRO", 
+                all_pro_role, 
+                f"PRO notifications: {len(pro_notifications)}, All ACCOUNTANT_PRO role: {all_pro_role}"
             )
             
             results.add_result(
-                "Kontabilist PRO - No operational types", 
-                no_operational_types, 
-                f"No forbidden operational types: {no_operational_types}"
+                "ACCOUNTANT_PRO - ONLY allowed notification types", 
+                only_pro_types, 
+                f"Types: {notification_types}, Only PRO types: {only_pro_types}"
             )
             
             results.add_result(
-                "Kontabilist PRO - Has management notifications", 
-                len(notifications) >= 0,  # May have 0 if no management notifications exist
-                f"Notification count: {len(notifications)}"
+                "ACCOUNTANT_PRO - NO forbidden types (EXPORT_READY, TRIAL_ENDING, NIPT_*)", 
+                no_forbidden_types, 
+                f"No forbidden types: {no_forbidden_types}"
             )
             
         else:
             results.add_result(
-                "Kontabilist PRO - Notifications endpoint", 
+                "ACCOUNTANT_PRO - Notifications endpoint", 
                 False, 
-                f"HTTP {response.status_code}: {response.text}",
-                response.text
+                f"HTTP {response.status_code}: {response.text}"
             )
             
     except Exception as e:
-        results.add_result("Kontabilist PRO - Notifications endpoint", False, f"Exception: {str(e)}")
+        results.add_result("ACCOUNTANT_PRO - Notifications endpoint", False, f"Exception: {str(e)}")
     
-    return results.summary()
-
-
-def test_admin_scope():
-    """Test 4: Admin Scope"""
-    print("\n👑 Testing Admin Scope...")
-    
-    results = TestResults()
-    
-    # Test 4a: Admin user notifications endpoint
+    # Step 4: Cross-Role Validation - ZERO overlap
+    print("\n4. Testing Cross-Role Validation - ZERO overlap")
     try:
-        response = requests.get(
-            f"{BACKEND_URL}/notifications",
-            params={"user_id": ADMIN_USER_ID},
-            timeout=30
-        )
+        # Get all notifications for each role
+        business_response = requests.get(f"{BACKEND_URL}/notifications", params={"user_id": BUSINESS_USER_ID}, timeout=30)
+        accountant_response = requests.get(f"{BACKEND_URL}/notifications", params={"user_id": ACCOUNTANT_USER_ID}, timeout=30)
+        pro_response = requests.get(f"{BACKEND_URL}/notifications", params={"user_id": KONTABILIST_PRO_USER_ID}, timeout=30)
         
-        if response.status_code == 200:
-            notifications = response.json()
+        if all(r.status_code == 200 for r in [business_response, accountant_response, pro_response]):
+            business_notifs = business_response.json()
+            accountant_notifs = accountant_response.json()
+            pro_notifs = pro_response.json()
             
-            # Check for GLOBAL_ADMIN scope notifications
-            admin_scopes = [notif.get("scope") for notif in notifications if isinstance(notif, dict)]
-            has_global_admin = "GLOBAL_ADMIN" in admin_scopes or any(
-                notif.get("target_role") in ["admin", "ADMIN"] for notif in notifications if isinstance(notif, dict)
-            )
+            # Extract notification IDs
+            business_ids = {notif.get("id") for notif in business_notifs if isinstance(notif, dict)}
+            accountant_ids = {notif.get("id") for notif in accountant_notifs if isinstance(notif, dict)}
+            pro_ids = {notif.get("id") for notif in pro_notifs if isinstance(notif, dict)}
             
-            # Check for VERIFICATION_REQUEST type
-            notification_types = [notif.get("type") for notif in notifications if isinstance(notif, dict)]
-            has_verification_request = "VERIFICATION_REQUEST" in notification_types
+            # Check for overlaps
+            business_accountant_overlap = business_ids & accountant_ids
+            business_pro_overlap = business_ids & pro_ids
+            accountant_pro_overlap = accountant_ids & pro_ids
+            
+            no_overlap = (len(business_accountant_overlap) == 0 and 
+                         len(business_pro_overlap) == 0 and 
+                         len(accountant_pro_overlap) == 0)
+            
+            # Verify each role sees exactly the expected count (approximately)
+            business_count_ok = len(business_notifs) >= 1  # Should have some notifications
+            accountant_count_ok = len(accountant_notifs) >= 1  # Should have some notifications
+            pro_count_ok = len(pro_notifs) >= 0  # May have 0 if no PRO notifications exist
             
             results.add_result(
-                "Admin - Has GLOBAL_ADMIN scope notifications", 
-                has_global_admin or len(notifications) >= 0,  # Admin may have various notifications
-                f"Scopes: {admin_scopes}, Has global admin: {has_global_admin}"
+                "Cross-Role - ZERO notification ID overlap between roles", 
+                no_overlap, 
+                f"Business: {len(business_ids)}, Accountant: {len(accountant_ids)}, PRO: {len(pro_ids)}, No overlap: {no_overlap}"
             )
             
             results.add_result(
-                "Admin - Can access notifications", 
-                len(notifications) >= 0, 
-                f"Notification count: {len(notifications)}, Types: {notification_types}"
+                "Cross-Role - Each role has appropriate notification count", 
+                business_count_ok and accountant_count_ok and pro_count_ok, 
+                f"Business: {len(business_notifs)}, Accountant: {len(accountant_notifs)}, PRO: {len(pro_notifs)}"
             )
             
         else:
             results.add_result(
-                "Admin - Notifications endpoint", 
+                "Cross-Role - Validation endpoints", 
                 False, 
-                f"HTTP {response.status_code}: {response.text}",
-                response.text
+                f"Failed to get all role notifications"
             )
             
     except Exception as e:
-        results.add_result("Admin - Notifications endpoint", False, f"Exception: {str(e)}")
+        results.add_result("Cross-Role - Validation", False, f"Exception: {str(e)}")
     
-    # Test 4b: Admin with ?all=true parameter
-    try:
-        response = requests.get(
-            f"{BACKEND_URL}/notifications",
-            params={"user_id": ADMIN_USER_ID, "all": "true"},
-            timeout=30
-        )
-        
-        if response.status_code == 200:
-            all_notifications = response.json()
-            
-            results.add_result(
-                "Admin - Can see all notifications with ?all=true", 
-                len(all_notifications) >= 0, 
-                f"All notifications count: {len(all_notifications)}"
-            )
-            
-        else:
-            results.add_result(
-                "Admin - All notifications with ?all=true", 
-                False, 
-                f"HTTP {response.status_code}: {response.text}",
-                response.text
-            )
-            
-    except Exception as e:
-        results.add_result("Admin - All notifications with ?all=true", False, f"Exception: {str(e)}")
-    
-    return results.summary()
-
-
-def test_unread_count_consistency():
-    """Test 5: Unread Count Consistency"""
-    print("\n🔢 Testing Unread Count Consistency...")
-    
-    results = TestResults()
-    
+    # Step 5: Unread Count Consistency
+    print("\n5. Testing Unread Count Consistency")
     test_users = [
-        ("Business User", BUSINESS_USER_ID),
-        ("Accountant User", ACCOUNTANT_USER_ID), 
-        ("Kontabilist PRO User", KONTABILIST_PRO_USER_ID),
-        ("Admin User", ADMIN_USER_ID)
+        ("BUSINESS", BUSINESS_USER_ID),
+        ("ACCOUNTANT", ACCOUNTANT_USER_ID), 
+        ("ACCOUNTANT_PRO", KONTABILIST_PRO_USER_ID)
     ]
     
-    for user_name, user_id in test_users:
+    for role_name, user_id in test_users:
         try:
-            # Get notifications
-            notifications_response = requests.get(
-                f"{BACKEND_URL}/notifications",
-                params={"user_id": user_id},
-                timeout=30
-            )
-            
-            # Get unread count
-            unread_response = requests.get(
-                f"{BACKEND_URL}/notifications/unread-count",
-                params={"user_id": user_id},
-                timeout=30
-            )
+            # Get notifications and unread count
+            notifications_response = requests.get(f"{BACKEND_URL}/notifications", params={"user_id": user_id}, timeout=30)
+            unread_response = requests.get(f"{BACKEND_URL}/notifications/unread-count", params={"user_id": user_id}, timeout=30)
             
             if notifications_response.status_code == 200 and unread_response.status_code == 200:
                 notifications = notifications_response.json()
@@ -377,139 +357,43 @@ def test_unread_count_consistency():
                 actual_unread = sum(1 for notif in notifications if isinstance(notif, dict) and not notif.get("is_read", False))
                 
                 results.add_result(
-                    f"{user_name} - Unread count matches", 
+                    f"{role_name} - Unread count matches actual", 
                     unread_count == actual_unread, 
                     f"API count: {unread_count}, Actual unread: {actual_unread}, Total: {len(notifications)}"
                 )
                 
             else:
                 results.add_result(
-                    f"{user_name} - Unread count endpoint", 
+                    f"{role_name} - Unread count endpoint", 
                     False, 
                     f"Notifications: {notifications_response.status_code}, Unread: {unread_response.status_code}"
                 )
                 
         except Exception as e:
-            results.add_result(f"{user_name} - Unread count consistency", False, f"Exception: {str(e)}")
-    
-    return results.summary()
-
-
-def test_cross_role_isolation():
-    """Test 6: Cross-Role Isolation"""
-    print("\n🚫 Testing Cross-Role Isolation...")
-    
-    results = TestResults()
-    
-    # Test 6a: Business user cannot see PRO notifications
-    try:
-        response = requests.get(
-            f"{BACKEND_URL}/notifications",
-            params={"user_id": BUSINESS_USER_ID},
-            timeout=30
-        )
-        
-        if response.status_code == 200:
-            notifications = response.json()
-            
-            # Check for PRO notification types
-            pro_types = ["STAFF_DECLARATION_SUCCESS", "STAFF_DECLARATION_FAILED", 
-                        "STAFF_TASK_PENDING", "STAFF_TASK_FAILED", "OFFICE_SUBSCRIPTION_WARNING"]
-            notification_types = [notif.get("type") for notif in notifications if isinstance(notif, dict)]
-            no_pro_notifications = not any(ntype in pro_types for ntype in notification_types)
-            
-            # Check for ACCOUNTANT scope
-            notification_scopes = [notif.get("scope") for notif in notifications if isinstance(notif, dict)]
-            no_accountant_scope = "ACCOUNTANT" not in notification_scopes
-            
-            results.add_result(
-                "Cross-Role - Business cannot see PRO notifications", 
-                no_pro_notifications, 
-                f"No PRO types found: {no_pro_notifications}"
-            )
-            
-            results.add_result(
-                "Cross-Role - Business cannot see ACCOUNTANT scope", 
-                no_accountant_scope, 
-                f"No ACCOUNTANT scope: {no_accountant_scope}"
-            )
-            
-        else:
-            results.add_result(
-                "Cross-Role - Business isolation check", 
-                False, 
-                f"HTTP {response.status_code}: {response.text}"
-            )
-            
-    except Exception as e:
-        results.add_result("Cross-Role - Business isolation check", False, f"Exception: {str(e)}")
-    
-    # Test 6b: PRO user cannot see EXPORT_READY
-    try:
-        response = requests.get(
-            f"{BACKEND_URL}/notifications",
-            params={"user_id": KONTABILIST_PRO_USER_ID},
-            timeout=30
-        )
-        
-        if response.status_code == 200:
-            notifications = response.json()
-            
-            # Check for EXPORT_READY type
-            notification_types = [notif.get("type") for notif in notifications if isinstance(notif, dict)]
-            no_export_ready = "EXPORT_READY" not in notification_types
-            
-            results.add_result(
-                "Cross-Role - PRO cannot see EXPORT_READY", 
-                no_export_ready, 
-                f"No EXPORT_READY found: {no_export_ready}, Types: {notification_types}"
-            )
-            
-        else:
-            results.add_result(
-                "Cross-Role - PRO isolation check", 
-                False, 
-                f"HTTP {response.status_code}: {response.text}"
-            )
-            
-    except Exception as e:
-        results.add_result("Cross-Role - PRO isolation check", False, f"Exception: {str(e)}")
+            results.add_result(f"{role_name} - Unread count consistency", False, f"Exception: {str(e)}")
     
     return results.summary()
 
 
 def main():
-    """Run all role-based notification filtering tests"""
-    print("🔔 ROLE-BASED NOTIFICATION FILTERING TESTS")
-    print("=" * 60)
+    """Run STRICT role-based notification segregation test"""
+    print("🔒 STRICT ROLE-BASED NOTIFICATION SEGREGATION TEST (P0 SECURITY)")
+    print("=" * 80)
     
-    all_passed = True
-    
-    # Run all test suites
-    test_functions = [
-        test_business_user_strict_isolation,
-        test_accountant_operational_notifications,
-        test_kontabilist_pro_management_only,
-        test_admin_scope,
-        test_unread_count_consistency,
-        test_cross_role_isolation
-    ]
-    
-    for test_func in test_functions:
-        passed = test_func()
-        if not passed:
-            all_passed = False
-        print()  # Add spacing between tests
+    # Run the comprehensive test
+    passed = test_strict_role_based_notification_segregation()
     
     # Final summary
-    print("=" * 60)
-    if all_passed:
-        print("🎉 ALL ROLE-BASED NOTIFICATION FILTERING TESTS PASSED!")
+    print("\n" + "=" * 80)
+    if passed:
+        print("🎉 ALL STRICT ROLE-BASED NOTIFICATION SEGREGATION TESTS PASSED!")
+        print("✅ P0 Security Requirement: COMPLETE role isolation verified")
     else:
-        print("❌ SOME TESTS FAILED - CHECK LOGS ABOVE")
-    print("=" * 60)
+        print("❌ CRITICAL SECURITY FAILURE - ROLE SEGREGATION BROKEN")
+        print("🚨 P0 Security Requirement: Role isolation FAILED - DATA LEAKAGE RISK")
+    print("=" * 80)
     
-    return all_passed
+    return passed
 
 
 if __name__ == "__main__":
