@@ -233,27 +233,34 @@ const NotificationBell = () => {
       );
     }
     
-    // EXPORT_READY - Download Excel
-    return (
-      <Button
-        size="sm"
-        variant="default"
-        className={`h-7 text-xs ${style.ctaColor}`}
-        onClick={(e) => {
-          e.stopPropagation();
-          handleDownload(notification);
-        }}
-        disabled={downloadingId === notification.export_job_id}
-        data-testid={`download-btn-${notification.id}`}
-      >
-        {downloadingId === notification.export_job_id ? (
-          <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-white mr-1" />
-        ) : (
-          <IconComponent className="w-3 h-3 mr-1" />
-        )}
-        {style.ctaText}
-      </Button>
-    );
+    // EXPORT_READY - Download Excel (ONLY if export_job_id is valid)
+    if (notification.type === 'EXPORT_READY') {
+      const hasValidExportId = notification.export_job_id && notification.export_job_id.trim() !== '';
+      
+      return (
+        <Button
+          size="sm"
+          variant="default"
+          className={`h-7 text-xs ${style.ctaColor}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            handleDownload(notification);
+          }}
+          disabled={downloadingId === notification.export_job_id || !hasValidExportId}
+          data-testid={`download-btn-${notification.id}`}
+        >
+          {downloadingId === notification.export_job_id ? (
+            <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-white mr-1" />
+          ) : (
+            <IconComponent className="w-3 h-3 mr-1" />
+          )}
+          {style.ctaText}
+        </Button>
+      );
+    }
+    
+    // Unknown notification type - no CTA button (safe fallback)
+    return null;
   };
 
   return (
