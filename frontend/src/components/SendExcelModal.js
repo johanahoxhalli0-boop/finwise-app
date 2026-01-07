@@ -52,6 +52,94 @@ const SendExcelModal = ({
   const isAccountant = userRole === 'accountant';
   const actualUserId = userId || businessUserId;
 
+  // Check firm membership when modal opens (only for accountants)
+  const checkFirmMembership = useCallback(async () => {
+    if (!isAccountant || !actualUserId) return;
+    
+    setLoadingMembership(true);
+    try {
+      const response = await axios.get(`${API}/firm/membership`, {
+        params: { user_id: actualUserId }
+      });
+      setFirmMembership(response.data);
+    } catch (err) {
+      console.error('Error checking firm membership:', err);
+      setFirmMembership(null);
+    } finally {
+      setLoadingMembership(false);
+    }
+  }, [isAccountant, actualUserId]);
+
+  useEffect(() => {
+    if (isOpen && isAccountant) {
+      checkFirmMembership();
+      setSubmittedToPro(false); // Reset on modal open
+    }
+  }, [isOpen, isAccountant, checkFirmMembership]);
+
+  // Can show "Dërgo te Kontabilist PRO" button
+  const canSubmitToPro = firmMembership?.is_firm_member && firmMembership?.can_submit_for_review;
+
+  // Handle submit to Kontabilist PRO
+  const handleSubmitToPro = async () => {
+    if (!canSubmitToPro || submittingToPro) return;
+    
+    setSubmittingToPro(true);
+    try {
+      // Get period from preview or generate current
+      const now = new Date();
+      const period = excelPreview?.period?.raw || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      
+      // Step 1: Create work item
+      const createResponse = await axios.post(`${API}/firm/work-items`, {
+        business_id: businessId,
+        business_name: businessName,
+        period: period,
+        export_job_id: excelPreview?.export_job_id || null,
+        summary: {
+          total: stats.total_amount,
+          tvsh: stats.total_tvsh,
+          invoices_count: stats.total
+        },
+        description: `Eksport ${excelPreview?.period?.display || period}`
+      }, {
+        params: { user_id: actualUserId }
+      });
+      
+      if (!createResponse.data.ok) {
+        throw new Error('Failed to create work item');
+      }
+      
+      const workItemId = createResponse.data.work_item_id;
+      
+      // Step 2: Submit for review
+      const submitResponse = await axios.post(`${API}/firm/work-items/${workItemId}/submit`, null, {
+        params: { user_id: actualUserId }
+      });
+      
+      if (submitResponse.data.ok) {
+        setSubmittedToPro(true);
+        
+        // Callback to parent if provided
+        if (onSubmitToPro) {
+          onSubmitToPro({
+            workItemId,
+            firmName: firmMembership.firm_name,
+            period
+          });
+        }
+      }
+    } catch (err) {
+      console.error('Error submitting to PRO:', err);
+      // Show error via callback or alert
+      if (onSubmitToPro) {
+        onSubmitToPro({ error: err.response?.data?.detail || 'Gabim në dërgim' });
+      }
+    } finally {
+      setSubmittingToPro(false);
+    }
+  };
+
   // Sync invoices when prop changes
   React.useEffect(() => {
     setInvoices(initialInvoices);
