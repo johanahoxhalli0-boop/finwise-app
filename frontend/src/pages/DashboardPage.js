@@ -107,7 +107,7 @@ const DashboardPage = () => {
         : 'demo-user-123';
   const [currentUser, setCurrentUser] = useState(null);
   const [userRole, setUserRole] = useState('business');
-  const isAccountant = userRole === 'accountant';
+  const isAccountant || isKontabilistPro = userRole === 'accountant';
   const isKontabilistPro = userRole === 'kontabilist_pro';
   
   // Subscription state for trial expiration
@@ -505,7 +505,7 @@ const DashboardPage = () => {
   // Handle "Shkarko Excel" button click - opens preview modal first
   const handleDownloadExcel = async () => {
     // Guard: Check if accountant has selected a business
-    if (isAccountant && !currentBusinessInfo?.id) {
+    if (isAccountant || isKontabilistPro && !currentBusinessInfo?.id) {
       toast({
         title: "⚠️ Zgjidhni një biznes",
         description: "Ju lutem zgjidhni një biznes përpara eksportimit.",
@@ -524,7 +524,7 @@ const DashboardPage = () => {
   // Actually download the Excel file
   const handleConfirmDownload = async () => {
     // Guard: Check if accountant has selected a business
-    if (isAccountant && !currentBusinessInfo?.id) {
+    if (isAccountant || isKontabilistPro && !currentBusinessInfo?.id) {
       toast({
         title: "⚠️ Zgjidhni një biznes",
         description: "Ju lutem zgjidhni një biznes përpara eksportimit.",
@@ -675,7 +675,7 @@ const DashboardPage = () => {
 
   // Check if Business can edit this invoice
   const canBusinessEdit = (invoice) => {
-    if (isAccountant) return true; // Accountant can always edit
+    if (isAccountant || isKontabilistPro) return true; // Accountant can always edit
     return invoice?.status !== 'Aprovuar'; // Business can edit if not approved
   };
 
@@ -827,13 +827,13 @@ const DashboardPage = () => {
                 className={
                   isKontabilistPro 
                     ? 'bg-purple-50 text-purple-700 border-purple-200' 
-                    : isAccountant 
+                    : isAccountant || isKontabilistPro 
                       ? 'bg-violet-50 text-violet-700 border-violet-200' 
                       : 'bg-blue-50 text-blue-700 border-blue-200'
                 }
               >
                 <User className="w-3 h-3 mr-1" />
-                {isKontabilistPro ? 'Kontabilist PRO' : isAccountant ? 'Kontabilist' : 'Biznes'}
+                {isKontabilistPro ? 'Kontabilist PRO' : isAccountant || isKontabilistPro ? 'Kontabilist' : 'Biznes'}
               </Badge>
             </div>
           </div>
@@ -848,7 +848,7 @@ const DashboardPage = () => {
             <p className="text-muted-foreground mt-1">
               {isKontabilistPro 
                 ? 'Menaxhoni të gjithë bizneset dhe stafin tuaj'
-                : isAccountant 
+                : isAccountant || isKontabilistPro 
                   ? 'Rishikoni dhe aprovoni faturat' 
                   : 'Menaxhoni faturat tuaja'
               }
@@ -964,12 +964,12 @@ const DashboardPage = () => {
                     )}
                   </CardTitle>
                   <CardDescription>
-                    {isAccountant ? 'Rishikoni dhe aprovoni faturat' : 'Lista e faturave të skanuara'}
+                    {isAccountant || isKontabilistPro ? 'Rishikoni dhe aprovoni faturat' : 'Lista e faturave të skanuara'}
                   </CardDescription>
                 </div>
                 <div className="flex items-center gap-2">
                   {/* Filter for Accountant: "Vetëm problematike" */}
-                  {isAccountant && invoiceStats.problems > 0 && (
+                  {isAccountant || isKontabilistPro && invoiceStats.problems > 0 && (
                     <Button 
                       size="sm" 
                       variant={statusFilter === 'problematike' ? 'default' : 'outline'}
@@ -981,7 +981,7 @@ const DashboardPage = () => {
                     </Button>
                   )}
                   {/* Only business can upload invoices */}
-                  {!isAccountant && (
+                  {!isAccountant || isKontabilistPro && (
                     <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700">
                       <Upload className="w-4 h-4 mr-2" />
                       Ngarko Faturë
@@ -1062,7 +1062,7 @@ const DashboardPage = () => {
                 {/* Shkarko Excel */}
                 <div className="space-y-1">
                   {/* Accountant without selected business - disabled with tooltip */}
-                  {isAccountant && !selectedBusinessId ? (
+                  {isAccountant || isKontabilistPro && !selectedBusinessId ? (
                     <TooltipProvider>
                       <Tooltip>
                         <TooltipTrigger asChild>
@@ -1093,14 +1093,14 @@ const DashboardPage = () => {
                       canAccessFeature={canAccessFeature}
                       data-testid="btn-download-excel"
                     >
-                      {isAccountant && currentBusinessInfo?.name 
+                      {isAccountant || isKontabilistPro && currentBusinessInfo?.name 
                         ? `Shkarko Excel – ${currentBusinessInfo.name}`
                         : 'Shkarko Excel'
                       }
                     </FeatureButton>
                   )}
                   <p className="text-xs text-muted-foreground px-1">
-                    {isAccountant 
+                    {isAccountant || isKontabilistPro 
                       ? (selectedBusinessId 
                           ? `Shkarko Excel-in për ${currentBusinessInfo?.name || 'biznesin e zgjedhur'}.`
                           : 'Zgjidhni një biznes nga lista më sipër.')
@@ -1110,7 +1110,7 @@ const DashboardPage = () => {
                 </div>
 
                 {/* Dërgo te Kontabilisti - Only for Business role */}
-                {!isAccountant && (
+                {!isAccountant || isKontabilistPro && (
                   <div className="space-y-1">
                     <FeatureButton
                       feature={FEATURES.SEND_EXCEL_TO_ACCOUNTANT}
@@ -1132,7 +1132,7 @@ const DashboardPage = () => {
             </Card>
 
             {/* Bizneset e mia Card - for Accountants */}
-            {isAccountant && (
+            {isAccountant || isKontabilistPro && (
               <Card className="border-violet-200 bg-violet-50/30">
                 <CardHeader className="pb-2">
                   <div className="flex items-center justify-between">
@@ -1333,7 +1333,7 @@ const DashboardPage = () => {
             )}
 
             {/* NIPT Verification Card - for Accountants (moved from above, now smaller) */}
-            {isAccountant && (
+            {isAccountant || isKontabilistPro && (
               <Card className={eligibilityData?.is_free_eligible ? 'border-emerald-200 bg-emerald-50/30' : 'border-slate-200'}>
                 <CardHeader className="pb-2">
                   <CardTitle className="text-base flex items-center gap-2">
@@ -1548,11 +1548,11 @@ const DashboardPage = () => {
       {/* Download Excel Preview Modal */}
       <Dialog open={showDownloadModal} onOpenChange={setShowDownloadModal}>
         <DialogContent 
-          className={isAccountant ? "sm:max-w-[520px]" : "sm:max-w-[560px]"} 
+          className={isAccountant || isKontabilistPro ? "sm:max-w-[520px]" : "sm:max-w-[560px]"} 
           data-testid="download-excel-modal"
         >
           {/* Compact Header for Accountant */}
-          {isAccountant ? (
+          {isAccountant || isKontabilistPro ? (
             <DialogHeader className="pb-2">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-violet-500 to-violet-600 flex items-center justify-center flex-shrink-0">
@@ -1590,9 +1590,9 @@ const DashboardPage = () => {
             </DialogHeader>
           )}
 
-          <div className={isAccountant ? "py-1 space-y-2" : "py-3 space-y-3"}>
+          <div className={isAccountant || isKontabilistPro ? "py-1 space-y-2" : "py-3 space-y-3"}>
             {/* Business Selector - Only for Accountants with multiple businesses */}
-            {isAccountant && myBusinesses.length > 1 && (
+            {isAccountant || isKontabilistPro && myBusinesses.length > 1 && (
               <div className="bg-violet-50/70 border border-violet-100 rounded-lg p-2">
                 <div className="flex items-center gap-2">
                   <Building2 className="w-4 h-4 text-violet-600 flex-shrink-0" />
@@ -1626,7 +1626,7 @@ const DashboardPage = () => {
             )}
 
             {/* Period & Total Info - Compact inline for Accountant */}
-            {isAccountant ? (
+            {isAccountant || isKontabilistPro ? (
               <div className="flex items-center justify-between bg-slate-50 border border-slate-100 rounded-lg px-3 py-2">
                 <div className="flex items-center gap-4">
                   <div>
@@ -1668,7 +1668,7 @@ const DashboardPage = () => {
             )}
 
             {/* Summary Stats - Compact inline for Accountant */}
-            {isAccountant ? (
+            {isAccountant || isKontabilistPro ? (
               <div className="flex items-center justify-between gap-1">
                 <div className="flex-1 text-center py-1.5 px-2 bg-slate-100 rounded">
                   <span className="text-base font-bold text-slate-700">{excelPreview?.stats?.total || invoiceStats.total}</span>
@@ -1714,7 +1714,7 @@ const DashboardPage = () => {
                 <span>Faturat që do të përfshihen:</span>
                 <span className="font-semibold">({excelPreview?.invoices?.length || invoices.length})</span>
               </div>
-              <div className={isAccountant ? "max-h-[140px] overflow-y-auto" : "max-h-[160px] overflow-y-auto"}>
+              <div className={isAccountant || isKontabilistPro ? "max-h-[140px] overflow-y-auto" : "max-h-[160px] overflow-y-auto"}>
                 {/* Compact table header */}
                 <div className="grid grid-cols-12 gap-1 px-2.5 py-1 bg-muted/30 text-xs font-medium text-muted-foreground border-b">
                   <div className="col-span-2">Data</div>
@@ -1723,7 +1723,7 @@ const DashboardPage = () => {
                   <div className="col-span-2 text-right">TVSH</div>
                   <div className="col-span-3 text-center">Status</div>
                 </div>
-                {(excelPreview?.invoices || invoices).slice(0, isAccountant ? 10 : 15).map((inv) => (
+                {(excelPreview?.invoices || invoices).slice(0, isAccountant || isKontabilistPro ? 10 : 15).map((inv) => (
                   <div key={inv.id} className={`grid grid-cols-12 gap-1 px-2.5 py-1 border-b last:border-0 text-xs ${inv.status === 'Me Probleme' ? 'bg-red-50/50' : ''}`}>
                     <div className="col-span-2 text-muted-foreground">{inv.date}</div>
                     <div className="col-span-3 truncate" title={inv.furnitori}>{inv.furnitori?.slice(0,12)}{inv.furnitori?.length > 12 ? '…' : ''}</div>
@@ -1740,17 +1740,17 @@ const DashboardPage = () => {
             </div>
 
             {/* Footer message - ONLY for Business users, NOT for Accountant */}
-            {!isAccountant && (
+            {!isAccountant || isKontabilistPro && (
               <p className="text-xs text-muted-foreground text-center">
                 Ky Excel ruhet në pajisjen tuaj. Nuk dërgohet te kontabilisti.
               </p>
             )}
           </div>
 
-          <DialogFooter className={isAccountant ? "flex gap-2 pt-2" : "flex gap-3"}>
+          <DialogFooter className={isAccountant || isKontabilistPro ? "flex gap-2 pt-2" : "flex gap-3"}>
             <Button 
               variant="outline"
-              size={isAccountant ? "sm" : "default"}
+              size={isAccountant || isKontabilistPro ? "sm" : "default"}
               onClick={() => setShowDownloadModal(false)}
               className="flex-1"
             >
@@ -1759,8 +1759,8 @@ const DashboardPage = () => {
             <Button 
               onClick={handleConfirmDownload}
               disabled={downloadLoading}
-              size={isAccountant ? "sm" : "default"}
-              className={isAccountant 
+              size={isAccountant || isKontabilistPro ? "sm" : "default"}
+              className={isAccountant || isKontabilistPro 
                 ? "flex-1 bg-violet-600 hover:bg-violet-700" 
                 : "flex-1 bg-blue-600 hover:bg-blue-700"
               }
@@ -1885,7 +1885,7 @@ const DashboardPage = () => {
 
           <div className="py-4 space-y-4">
             {/* Locked Warning for Approved Invoices (Business only) */}
-            {!isAccountant && selectedInvoice?.status === 'Aprovuar' && (
+            {!isAccountant || isKontabilistPro && selectedInvoice?.status === 'Aprovuar' && (
               <div className="flex items-center gap-2 p-3 bg-amber-50 rounded-lg border border-amber-200 text-amber-800 text-sm">
                 <Lock className="w-4 h-4 flex-shrink-0" />
                 <span>E aprovuar — vetëm kontabilisti mund të ndryshojë të dhënat financiare.</span>
@@ -1957,7 +1957,7 @@ const DashboardPage = () => {
               <div className="space-y-2">
                 <Label htmlFor="detail-amount" className="flex items-center gap-1">
                   Shuma (€)
-                  {!isAccountant && selectedInvoice?.status === 'Aprovuar' && (
+                  {!isAccountant || isKontabilistPro && selectedInvoice?.status === 'Aprovuar' && (
                     <Lock className="w-3 h-3 text-amber-500" />
                   )}
                 </Label>
@@ -1978,7 +1978,7 @@ const DashboardPage = () => {
               <div className="space-y-2">
                 <Label htmlFor="detail-tvsh" className="flex items-center gap-1">
                   TVSH (€)
-                  {!isAccountant && selectedInvoice?.status === 'Aprovuar' && (
+                  {!isAccountant || isKontabilistPro && selectedInvoice?.status === 'Aprovuar' && (
                     <Lock className="w-3 h-3 text-amber-500" />
                   )}
                 </Label>
@@ -2064,7 +2064,7 @@ const DashboardPage = () => {
       </Dialog>
 
       {/* NIPT Management Modal - Only for Accountants */}
-      {isAccountant && (
+      {isAccountant || isKontabilistPro && (
         <NIPTManagementModal
           isOpen={showNIPTModal}
           onClose={() => setShowNIPTModal(false)}
