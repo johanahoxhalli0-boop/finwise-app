@@ -100,8 +100,8 @@ const DashboardPage = () => {
   const userType = searchParams.get('user');
   const CURRENT_USER_ID = userType === 'accountant' 
     ? 'accountant-user-001' 
-    : userType === 'enterprise' 
-      ? 'enterprise-user-001' 
+    : userType === 'kontabilist_pro' 
+      ? 'kontabilist-pro-user-001' 
       : userType === 'expired'
         ? 'test-expired-user'
         : 'demo-user-123';
@@ -159,7 +159,7 @@ const DashboardPage = () => {
   // User permissions state
   const [userPermissions, setUserPermissions] = useState(null);
   
-  // Enterprise cross-company report state
+  // Kontabilist PRO cross-company report state
   const [crossCompanyReport, setCrossCompanyReport] = useState(null);
   const [showCrossCompanyModal, setShowCrossCompanyModal] = useState(false);
 
@@ -188,12 +188,12 @@ const DashboardPage = () => {
     }
   }, [CURRENT_USER_ID]);
 
-  // Fetch cross-company report for enterprise users
+  // Fetch cross-company report for kontabilist_pro users
   const fetchCrossCompanyReport = useCallback(async () => {
     if (!userPermissions?.feature_flags?.can_view_cross_company_reports) return;
     
     try {
-      const response = await axios.get(`${API}/enterprise/cross-company-report`, {
+      const response = await axios.get(`${API}/kontabilist_pro/cross-company-report`, {
         params: { user_id: CURRENT_USER_ID }
       });
       setCrossCompanyReport(response.data);
@@ -421,7 +421,7 @@ const DashboardPage = () => {
     return () => clearTimeout(debounceTimer);
   }, [businessSearch, userRole, fetchMyBusinesses]);
 
-  // Fetch cross-company report for enterprise users
+  // Fetch cross-company report for kontabilist_pro users
   useEffect(() => {
     if (userPermissions?.feature_flags?.can_view_cross_company_reports) {
       fetchCrossCompanyReport();
@@ -488,8 +488,8 @@ const DashboardPage = () => {
     const newRole = switchResult.role;
     if (newRole === 'accountant') {
       navigate('/dashboard?user=accountant', { replace: true });
-    } else if (switchResult.plan === 'ENTERPRISE') {
-      navigate('/dashboard?user=enterprise', { replace: true });
+    } else if (switchResult.plan === 'KONTABILIST_PRO') {
+      navigate('/dashboard?user=kontabilist_pro', { replace: true });
     } else {
       navigate('/dashboard', { replace: true });
     }
@@ -722,35 +722,35 @@ const DashboardPage = () => {
     }
   };
 
-  // Check if user has Enterprise plan
-  const hasEnterprisePlan = () => {
+  // Check if user has Kontabilist PRO plan
+  const hasKontabilist PROPlan = () => {
     const plan = currentUser?.plan || '';
-    return plan.toUpperCase() === 'ENTERPRISE';
+    return plan.toUpperCase() === 'KONTABILIST_PRO';
   };
 
-  // Open API Access info modal - only for Enterprise plan
+  // Open API Access info modal - only for Kontabilist PRO plan
   const handleApiAccess = () => {
-    if (hasEnterprisePlan() && checkAccess(FEATURES.API_ACCESS)) {
+    if (hasKontabilist PROPlan() && checkAccess(FEATURES.API_ACCESS)) {
       setShowApiModal(true);
     } else {
       toast({
-        title: "🔒 Kjo veçori është vetëm për Enterprise",
-        description: "Përmirësoni në planin Enterprise për të marrë akses në API.",
+        title: "🔒 Kjo veçori është vetëm për Kontabilist PRO",
+        description: "Përmirësoni në planin Kontabilist PRO për të marrë akses në API.",
         variant: "destructive",
       });
     }
   };
 
   const handleMultiBusiness = () => {
-    if (hasEnterprisePlan() && checkAccess(FEATURES.MULTI_BUSINESS)) {
+    if (hasKontabilist PROPlan() && checkAccess(FEATURES.MULTI_BUSINESS)) {
       toast({
         title: "Multi-Biznes",
         description: "Duke hapur menaxhimin multi-biznes...",
       });
     } else {
       toast({
-        title: "🔒 Kjo veçori është vetëm për Enterprise",
-        description: "Përmirësoni në planin Enterprise për të menaxhuar shumë biznese.",
+        title: "🔒 Kjo veçori është vetëm për Kontabilist PRO",
+        description: "Përmirësoni në planin Kontabilist PRO për të menaxhuar shumë biznese.",
         variant: "destructive",
       });
     }
@@ -1364,7 +1364,7 @@ const DashboardPage = () => {
               </Card>
             )}
 
-            {/* Enterprise Cross-Company Overview */}
+            {/* Kontabilist PRO Cross-Company Overview */}
             {userPermissions?.feature_flags?.can_view_cross_company_reports && crossCompanyReport && (
               <Card className="border-indigo-200 bg-gradient-to-br from-indigo-50 to-purple-50">
                 <CardHeader className="pb-3">
@@ -1418,7 +1418,7 @@ const DashboardPage = () => {
                   
                   <p className="text-xs text-indigo-600 flex items-center gap-1">
                     <Sparkles className="w-3 h-3" />
-                    Vetëm për Enterprise
+                    Vetëm për Kontabilist PRO
                   </p>
                 </CardContent>
               </Card>
@@ -1448,8 +1448,8 @@ const DashboardPage = () => {
                   </p>
                 </div>
 
-                {/* API Akses - ONLY visible for Enterprise plan */}
-                {hasEnterprisePlan() && (
+                {/* API Akses - ONLY visible for Kontabilist PRO plan */}
+                {hasKontabilist PROPlan() && (
                   <div className="space-y-1">
                     <FeatureButton
                       feature={FEATURES.API_ACCESS}
@@ -1462,13 +1462,13 @@ const DashboardPage = () => {
                       API Akses
                     </FeatureButton>
                     <p className="text-xs text-muted-foreground px-1">
-                      Lidhje teknike për integrim direkt me sisteme të jashtme. Vetëm për Enterprise.
+                      Lidhje teknike për integrim direkt me sisteme të jashtme. Vetëm për Kontabilist PRO.
                     </p>
                   </div>
                 )}
 
-                {/* Multi-Biznes - ONLY visible for Enterprise plan */}
-                {hasEnterprisePlan() && (
+                {/* Multi-Biznes - ONLY visible for Kontabilist PRO plan */}
+                {hasKontabilist PROPlan() && (
                   <FeatureButton
                     feature={FEATURES.MULTI_BUSINESS}
                     icon={Building2}
@@ -2065,7 +2065,7 @@ const DashboardPage = () => {
         />
       )}
 
-      {/* Add Business Modal - For Accountants/Enterprise */}
+      {/* Add Business Modal - For Accountants/Kontabilist PRO */}
       <Dialog open={showAddBusinessModal} onOpenChange={setShowAddBusinessModal}>
         <DialogContent className="sm:max-w-[480px]" data-testid="add-business-modal">
           <DialogHeader>
