@@ -195,7 +195,7 @@ class AuditLog(BaseModel):
     business_id: Optional[str] = None
     # Actor info (from server-side auth, NOT client)
     actor_user_id: str
-    actor_role: str  # business / accountant / enterprise / admin
+    actor_role: str  # business / accountant / kontabilist_pro / admin
     actor_email: Optional[str] = None
     # Action info
     action_type: str  # AuditActionType value
@@ -243,7 +243,7 @@ ROLE_PERMISSIONS = {
         Permission.DOWNLOAD_BUSINESS_EXCEL,
         Permission.SEND_EXCEL_TO_ACCOUNTANT,
     },
-    "enterprise": {
+    "kontabilist_pro": {
         Permission.VIEW_OWN_INVOICES,
         Permission.VIEW_ASSIGNED_BUSINESSES,
         Permission.VIEW_ALL_BUSINESSES,
@@ -298,7 +298,7 @@ class User(BaseModel):
     email: str
     name: str
     role: UserRole = UserRole.BUSINESS
-    plan: Optional[str] = None  # Subscription plan: BUSINESS, ACCOUNTANT, ENTERPRISE
+    plan: Optional[str] = None  # Subscription plan: BUSINESS, ACCOUNTANT, KONTABILIST_PRO
     business_id: Optional[str] = None  # For business users
     linked_business_ids: List[str] = []  # For accountants - businesses they manage
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
@@ -382,7 +382,7 @@ class Business(BaseModel):
     name: str
     owner_user_id: Optional[str] = None  # The business user (can be None if invited but not yet registered)
     accountant_id: Optional[str] = None  # Linked accountant
-    enterprise_id: Optional[str] = None  # Linked enterprise (for multi-company)
+    kontabilist_pro_id: Optional[str] = None  # Linked kontabilist_pro (for multi-company)
     created_by_accountant_id: Optional[str] = None  # Who created the invite
     
     # Business Registration Fields (Onboarding)
@@ -908,7 +908,7 @@ async def cancel_subscription(user_id: str):
 # ============================================
 
 # Plan configurations with prices in cents (EUR)
-# Updated pricing: Business 25€, Accountant 49€, Enterprise 99€
+# Updated pricing: Business 25€, Accountant 49€, Kontabilist PRO 99€
 PLAN_CONFIG = {
     'business': {
         'name': 'Biznes',
@@ -924,12 +924,12 @@ PLAN_CONFIG = {
         'description': 'Ideale për kontabilistë profesionalë',
         'subscription_plan': 'ACCOUNTANT',
     },
-    'enterprise': {
-        'name': 'Enterprise',
+    'kontabilist_pro': {
+        'name': 'Kontabilist PRO',
         'monthly_price': 9900,  # 99€ in cents
         'yearly_price': 99000,  # 990€ in cents
         'description': 'Zgjidhje e plotë me API Akses dhe Multi-Biznes',
-        'subscription_plan': 'ENTERPRISE',
+        'subscription_plan': 'KONTABILIST_PRO',
     },
     # Keep old plan names for backwards compatibility
     'fillestar': {
@@ -1807,10 +1807,10 @@ def get_effective_plan(user: dict) -> str:
     return SubscriptionPlan.BUSINESS.value
 
 
-def check_enterprise_access(user: dict) -> bool:
-    """Check if user has Enterprise plan access"""
+def check_kontabilist_pro_access(user: dict) -> bool:
+    """Check if user has Kontabilist PRO plan access"""
     effective_plan = get_effective_plan(user)
-    return effective_plan == SubscriptionPlan.ENTERPRISE.value
+    return effective_plan == SubscriptionPlan.KONTABILIST_PRO.value
 
 
 async def compute_accountant_eligibility(accountant_id: str) -> dict:
@@ -2274,7 +2274,7 @@ def get_user_effective_role(user: dict) -> str:
     Priority:
     1. is_admin flag -> admin
     2. role field (if explicitly set to admin)
-    3. plan ENTERPRISE + role accountant -> enterprise (for actual enterprise users)
+    3. plan KONTABILIST_PRO + role accountant -> kontabilist_pro (for actual kontabilist_pro users)
     4. role field (as set)
     5. default: business
     """
@@ -2290,20 +2290,20 @@ def get_user_effective_role(user: dict) -> str:
     if role == "admin":
         return "admin"
     
-    # Check subscription plan for enterprise - only if user was created as enterprise
+    # Check subscription plan for kontabilist_pro - only if user was created as kontabilist_pro
     plan = user.get("plan", "").upper()
     
-    # Only grant enterprise role if:
-    # - Plan is ENTERPRISE AND
-    # - User was explicitly marked as enterprise (not just an accountant with enterprise subscription)
-    # We check if the user has specific enterprise attributes like owning multiple businesses
-    if plan == "ENTERPRISE":
-        # User with ENTERPRISE plan could be an enterprise user OR an accountant with enterprise sub
+    # Only grant kontabilist_pro role if:
+    # - Plan is KONTABILIST_PRO AND
+    # - User was explicitly marked as kontabilist_pro (not just an accountant with kontabilist_pro subscription)
+    # We check if the user has specific kontabilist_pro attributes like owning multiple businesses
+    if plan == "KONTABILIST_PRO":
+        # User with KONTABILIST_PRO plan could be an kontabilist_pro user OR an accountant with kontabilist_pro sub
         # We differentiate by checking if they have VIEW_ALL_BUSINESSES capability marker
-        # or if their email contains 'enterprise'
+        # or if their email contains 'kontabilist_pro'
         user_email = user.get("email", "").lower()
-        if "enterprise" in user_email or user.get("is_enterprise", False):
-            return "enterprise"
+        if "kontabilist_pro" in user_email or user.get("is_kontabilist_pro", False):
+            return "kontabilist_pro"
     
     return role
 
@@ -2351,8 +2351,8 @@ async def check_business_access(user_id: str, business_id: str) -> tuple[bool, s
     if user_role == "admin":
         return True, ""
     
-    # Enterprise can access all linked businesses
-    if user_role == "enterprise":
+    # Kontabilist PRO can access all linked businesses
+    if user_role == "kontabilist_pro":
         linked = user.get("linked_business_ids", [])
         owned = user.get("business_id")
         if business_id in linked or business_id == owned:
@@ -2718,7 +2718,7 @@ async def check_biznes_access(user_id: str):
     status = subscription.get("status", "expired")
     
     # Accept both Albanian and English plan names
-    allowed_plans = ["biznes", "business", "kontabilist", "accountant", "enterprise"]
+    allowed_plans = ["biznes", "business", "kontabilist", "accountant", "kontabilist_pro"]
     if plan_id not in allowed_plans:
         raise HTTPException(
             status_code=403, 
@@ -3351,7 +3351,7 @@ async def send_excel_to_accountant(request: SendExcelRequest):
 
 
 # ============================================
-# Audit Log Endpoints (Admin & Enterprise Only)
+# Audit Log Endpoints (Admin & Kontabilist PRO Only)
 # ============================================
 
 @api_router.get("/audit-logs/exports")
@@ -3362,7 +3362,7 @@ async def get_export_audit_logs(
     limit: int = 100,
     skip: int = 0
 ):
-    """Get export audit logs (Admin: all, Enterprise: own businesses only)
+    """Get export audit logs (Admin: all, Kontabilist PRO: own businesses only)
     
     Audit logs are WRITE-ONLY and cannot be modified or deleted.
     """
@@ -3379,8 +3379,8 @@ async def get_export_audit_logs(
     # Build query filter
     query = {}
     
-    # Admin can see all, Enterprise only their businesses
-    if user_role == "enterprise":
+    # Admin can see all, Kontabilist PRO only their businesses
+    if user_role == "kontabilist_pro":
         linked = user.get("linked_business_ids", [])
         owned = user.get("business_id")
         business_ids = linked + ([owned] if owned else [])
@@ -3447,7 +3447,7 @@ async def get_export_audit_stats(user_id: str, business_id: str = None):
     # Build query filter
     query = {}
     
-    if user_role == "enterprise":
+    if user_role == "kontabilist_pro":
         linked = user.get("linked_business_ids", [])
         owned = user.get("business_id")
         business_ids = linked + ([owned] if owned else [])
@@ -3917,10 +3917,10 @@ async def get_plan_pricing():
                 "free_threshold": ACCOUNTANT_FREE_THRESHOLD,
             },
             {
-                "id": "enterprise",
-                "name": "Enterprise",
-                "price": PLAN_PRICES["ENTERPRISE"],
-                "price_display": f"{PLAN_PRICES['ENTERPRISE']}€/muaj",
+                "id": "kontabilist_pro",
+                "name": "Kontabilist PRO",
+                "price": PLAN_PRICES["KONTABILIST_PRO"],
+                "price_display": f"{PLAN_PRICES['KONTABILIST_PRO']}€/muaj",
                 "features": ["Të gjitha funksionet", "API akses", "Multi-biznes", "Support prioritar"],
             },
         ],
@@ -3928,14 +3928,14 @@ async def get_plan_pricing():
 
 
 # ============================================
-# Enterprise Cross-Company Reports
+# Kontabilist PRO Cross-Company Reports
 # ============================================
 
-@api_router.get("/enterprise/cross-company-report")
+@api_router.get("/kontabilist_pro/cross-company-report")
 async def get_cross_company_report(user_id: str):
-    """Get aggregated cross-company report for Enterprise users
+    """Get aggregated cross-company report for Kontabilist PRO users
     
-    Only ENTERPRISE role users can access this endpoint.
+    Only KONTABILIST_PRO role users can access this endpoint.
     Returns: total revenue, total VAT, invoice count, per-business breakdown.
     """
     # Check permission
@@ -3947,7 +3947,7 @@ async def get_cross_company_report(user_id: str):
     if not user:
         raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
     
-    # Get all linked businesses for enterprise user
+    # Get all linked businesses for kontabilist_pro user
     linked = user.get("linked_business_ids", [])
     owned = user.get("business_id")
     
@@ -4067,7 +4067,7 @@ async def get_user_permissions(user_id: str):
         "can_view_cross_company_reports": has_permission(effective_role, Permission.VIEW_CROSS_COMPANY_REPORTS),
         "can_manage_users": has_permission(effective_role, Permission.MANAGE_USERS),
         "is_admin": effective_role == "admin",
-        "is_enterprise": effective_role == "enterprise",
+        "is_kontabilist_pro": effective_role == "kontabilist_pro",
     }
     
     return {
@@ -4835,7 +4835,7 @@ async def get_current_user(user_id: str):
 class DemoSwitchRequest(BaseModel):
     user_id: str
     role: str  # "business" or "accountant"
-    plan: str  # "BUSINESS", "ACCOUNTANT", or "ENTERPRISE"
+    plan: str  # "BUSINESS", "ACCOUNTANT", or "KONTABILIST_PRO"
 
 @api_router.post("/demo/switch")
 async def switch_demo_plan(request: DemoSwitchRequest):
@@ -4852,8 +4852,8 @@ async def switch_demo_plan(request: DemoSwitchRequest):
         raise HTTPException(status_code=400, detail="Roli duhet të jetë 'business' ose 'accountant'")
     
     # Validate plan
-    if new_plan not in ["BUSINESS", "ACCOUNTANT", "ENTERPRISE"]:
-        raise HTTPException(status_code=400, detail="Plani duhet të jetë 'BUSINESS', 'ACCOUNTANT', ose 'ENTERPRISE'")
+    if new_plan not in ["BUSINESS", "ACCOUNTANT", "KONTABILIST_PRO"]:
+        raise HTTPException(status_code=400, detail="Plani duhet të jetë 'BUSINESS', 'ACCOUNTANT', ose 'KONTABILIST_PRO'")
     
     # Get or create user
     user = await db.users.find_one({"id": user_id}, {"_id": 0})
@@ -5164,32 +5164,32 @@ async def download_export(export_job_id: str):
 
 
 # ============================================
-# API Access Endpoints (Enterprise Only)
+# API Access Endpoints (Kontabilist PRO Only)
 # ============================================
 
 @api_router.get("/api-access/status")
 async def check_api_access_status(user_id: str):
-    """Check if user has API access (Enterprise plan only)"""
+    """Check if user has API access (Kontabilist PRO plan only)"""
     user = await get_user_with_role(user_id)
     effective_plan = get_effective_plan(user)
-    has_access = effective_plan == SubscriptionPlan.ENTERPRISE.value
+    has_access = effective_plan == SubscriptionPlan.KONTABILIST_PRO.value
     
     return {
         "has_api_access": has_access,
         "plan": effective_plan,
-        "message": "API Akses është i disponueshëm" if has_access else "Kjo veçori është vetëm për planin Enterprise."
+        "message": "API Akses është i disponueshëm" if has_access else "Kjo veçori është vetëm për planin Kontabilist PRO."
     }
 
 
 @api_router.get("/api-access/keys")
 async def get_api_keys(user_id: str):
-    """Get API keys (Enterprise plan only)"""
+    """Get API keys (Kontabilist PRO plan only)"""
     user = await get_user_with_role(user_id)
     
-    if not check_enterprise_access(user):
+    if not check_kontabilist_pro_access(user):
         raise HTTPException(
             status_code=403,
-            detail="Kjo veçori është vetëm për planin Enterprise. Ju lutem përmirësoni planin tuaj."
+            detail="Kjo veçori është vetëm për planin Kontabilist PRO. Ju lutem përmirësoni planin tuaj."
         )
     
     # In production, this would return actual API keys
@@ -5202,13 +5202,13 @@ async def get_api_keys(user_id: str):
 
 @api_router.post("/api-access/regenerate-key")
 async def regenerate_api_key(user_id: str):
-    """Regenerate API key (Enterprise plan only)"""
+    """Regenerate API key (Kontabilist PRO plan only)"""
     user = await get_user_with_role(user_id)
     
-    if not check_enterprise_access(user):
+    if not check_kontabilist_pro_access(user):
         raise HTTPException(
             status_code=403,
-            detail="Kjo veçori është vetëm për planin Enterprise. Ju lutem përmirësoni planin tuaj."
+            detail="Kjo veçori është vetëm për planin Kontabilist PRO. Ju lutem përmirësoni planin tuaj."
         )
     
     # In production, this would regenerate actual API keys
@@ -5655,7 +5655,7 @@ async def get_accountant_businesses(user_id: str, search: Optional[str] = None):
         raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
     
     user_role = user.get("role", "")
-    if user_role not in ["accountant", UserRole.ACCOUNTANT, "enterprise", UserRole.ENTERPRISE, "admin"]:
+    if user_role not in ["accountant", UserRole.ACCOUNTANT, "kontabilist_pro", UserRole.KONTABILIST_PRO, "admin"]:
         raise HTTPException(
             status_code=403, 
             detail="Ky endpoint është vetëm për kontabilistët"
@@ -5892,7 +5892,7 @@ async def get_accountant_business_detail(business_id: str, user_id: str):
 
 
 # ============================================
-# Business Invite System (Accountant/Enterprise)
+# Business Invite System (Accountant/Kontabilist PRO)
 # ============================================
 
 def get_progress_tier(verified_count: int) -> dict:
@@ -5926,7 +5926,7 @@ def generate_invite_token() -> tuple:
 @api_router.post("/accountant/business-invites")
 async def create_business_invite(request: BusinessInviteRequest, user_id: str):
     """
-    Create a new business invite (Accountant/Enterprise only).
+    Create a new business invite (Accountant/Kontabilist PRO only).
     
     - Validates uniqueness of businessIdentifier globally
     - Creates business with PENDING_VERIFICATION status
@@ -5940,10 +5940,10 @@ async def create_business_invite(request: BusinessInviteRequest, user_id: str):
         raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
     
     user_role = user.get("role", "")
-    if user_role not in ["accountant", UserRole.ACCOUNTANT, "enterprise", UserRole.ENTERPRISE, "admin"]:
+    if user_role not in ["accountant", UserRole.ACCOUNTANT, "kontabilist_pro", UserRole.KONTABILIST_PRO, "admin"]:
         raise HTTPException(
             status_code=403,
-            detail="Vetëm kontabilistët dhe enterprise mund të shtojnë biznese"
+            detail="Vetëm kontabilistët dhe kontabilist_pro mund të shtojnë biznese"
         )
     
     # Validate input
@@ -5997,7 +5997,7 @@ async def create_business_invite(request: BusinessInviteRequest, user_id: str):
         "name": business_name,
         "owner_user_id": None,  # Not yet registered
         "accountant_id": user_id,
-        "enterprise_id": user_id if user_role in ["enterprise", UserRole.ENTERPRISE] else None,
+        "kontabilist_pro_id": user_id if user_role in ["kontabilist_pro", UserRole.KONTABILIST_PRO] else None,
         "created_by_accountant_id": user_id,
         "country": country,
         "business_identifier": business_identifier,
@@ -6157,7 +6157,7 @@ async def get_accountant_business_stats(user_id: str):
         raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
     
     user_role = user.get("role", "")
-    if user_role not in ["accountant", UserRole.ACCOUNTANT, "enterprise", UserRole.ENTERPRISE, "admin"]:
+    if user_role not in ["accountant", UserRole.ACCOUNTANT, "kontabilist_pro", UserRole.KONTABILIST_PRO, "admin"]:
         raise HTTPException(status_code=403, detail="Ky endpoint është vetëm për kontabilistët")
     
     linked_ids = user.get("linked_business_ids", [])
