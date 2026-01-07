@@ -299,6 +299,89 @@ Frontend Business Identity UI features are working correctly for accountants, wi
 
 ---
 
+## Backend Testing Results - Multi-Business Selection Feature (P0)
+
+**Test Date:** January 2026  
+**Testing Agent:** Backend Testing Subagent  
+**Test Status:** ✅ ALL TESTS PASSED (6/6)
+
+### 🎯 MULTI-BUSINESS SELECTION TEST SUMMARY
+
+All backend endpoints for the Multi-Business Selection feature are working correctly:
+
+#### ✅ PASSED TESTS (6/6):
+
+**1. ✅ GET /api/accountant/businesses?user_id=accountant-user-001**
+   - Returns exactly 10 businesses as expected: ✅ PASS
+   - Each business has required fields (id, name, nipt, country, country_label, invoice_count, total_amount, nipt_verified): ✅ PASS
+   - Businesses sorted alphabetically by name: ✅ PASS
+   - Business names: ['Alfa Trading SH.P.K', 'Beta Solutions SH.P.K', 'Delta Import-Export', ...]
+
+**2. ✅ GET /api/accountant/businesses?user_id=accountant-user-001&search=Demo**
+   - Correctly filters and returns 1 business matching "Demo": ✅ PASS
+   - Search functionality working properly
+
+**3. ✅ GET /api/accountant/businesses?user_id=demo-user-123**
+   - Correctly returns 403 error for business user: ✅ PASS
+   - Error message: "Ky endpoint është vetëm për kontabilistët" (This endpoint is only for accountants)
+   - Proper access control implemented
+
+**4. ✅ GET /api/accountant/business/demo-business-001?user_id=accountant-user-001**
+   - Returns detailed business info with stats: ✅ PASS
+   - Business ID: demo-business-001, Name: Demo Biznes SH.P.K
+   - Includes invoice statistics for current month
+
+**5. ✅ GET /api/users/me?user_id=accountant-user-001**
+   - Role correctly returns "accountant": ✅ PASS
+   - linked_business_ids has exactly 10 items: ✅ PASS
+   - User role detection working properly
+
+**6. ✅ GET /api/users/me?user_id=demo-user-123**
+   - Role correctly returns "business": ✅ PASS
+   - Business user role detection working properly
+
+### 📊 BACKEND IMPLEMENTATION STATUS
+
+- ✅ Accountant businesses endpoint returning correct data structure
+- ✅ Search functionality working with proper filtering
+- ✅ Access control properly implemented (403 for business users)
+- ✅ Business detail endpoint providing comprehensive stats
+- ✅ User role detection working correctly for both accountant and business users
+- ✅ Linked business IDs properly maintained (10 businesses linked to accountant)
+- ✅ All required fields present in API responses
+- ✅ Alphabetical sorting implemented correctly
+
+### 🔍 DETAILED TEST RESULTS
+
+#### API Endpoint Tests:
+- ✅ Accountant can access businesses list: 10 businesses returned with all required fields
+- ✅ Search parameter filters correctly: "Demo" search returns 1 matching business
+- ✅ Business user access denied: 403 response with appropriate Albanian error message
+- ✅ Business detail endpoint working: Returns comprehensive business info with stats
+- ✅ User role endpoints working: Correct roles returned for both user types
+
+#### Data Integrity Tests:
+- ✅ All businesses have required fields: id, name, nipt, country, country_label, invoice_count, total_amount, nipt_verified
+- ✅ Alphabetical sorting by business name working correctly
+- ✅ Accountant has exactly 10 linked businesses as expected
+- ✅ Business and accountant roles properly differentiated
+
+#### Access Control Tests:
+- ✅ Accountant-only endpoints properly protected
+- ✅ Business users correctly denied access to accountant endpoints
+- ✅ Error messages in Albanian as expected
+
+### 📋 NEXT STEPS
+
+- Backend implementation is complete and fully functional
+- All API endpoints tested and working as expected
+- Ready for frontend integration testing
+- Multi-Business Selection feature backend is production-ready
+
+**Status:** ✅ MULTI-BUSINESS SELECTION BACKEND TESTS COMPLETED SUCCESSFULLY
+
+---
+
 ## Frontend Testing Results - Refined "Shkarko Excel" Modal UI Testing
 
 **Test Date:** January 2026  
