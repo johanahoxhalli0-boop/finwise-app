@@ -6711,10 +6711,13 @@ async def check_trial_expirations():
             }
             
             # Send expired notification only once
+            # P0 SECURITY: Use USER scope - only this specific user
             if not expired_notification_sent:
                 notification = {
                     "id": str(uuid.uuid4()),
-                    "to_user_id": user_id,
+                    "scope": NotificationScope.USER,
+                    "recipient_user_id": user_id,
+                    "to_user_id": user_id,  # Legacy compatibility
                     "business_id": "system",
                     "business_name": "FinWise",
                     "type": NotificationType.TRIAL_EXPIRED,
