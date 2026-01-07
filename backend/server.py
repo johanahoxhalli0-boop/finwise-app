@@ -311,29 +311,6 @@ ACCOUNTANT_PRO_ONLY_TYPES = [
 BUSINESS_NOTIFICATION_TYPES = BUSINESS_ONLY_TYPES
 ACCOUNTANT_NOTIFICATION_TYPES = ACCOUNTANT_ONLY_TYPES
 KONTABILIST_PRO_NOTIFICATION_TYPES = ACCOUNTANT_PRO_ONLY_TYPES
-    NotificationType.INVOICE_APPROVED.value,
-    # Legacy types
-    NotificationType.TRIAL_WARNING.value,
-    NotificationType.TRIAL_EXPIRED.value,
-    NotificationType.SUBSCRIPTION_WARNING.value,
-    NotificationType.SUBSCRIPTION_EXPIRED.value,
-]
-
-# Types allowed for KONTABILIST_PRO role (management-level ONLY)
-KONTABILIST_PRO_NOTIFICATION_TYPES = [
-    NotificationType.PRO_SUBSCRIPTION_WARNING.value,
-    NotificationType.PRO_SUBSCRIPTION_EXPIRED.value,
-    NotificationType.STAFF_TASK_SUCCESS.value,
-    NotificationType.STAFF_TASK_FAILED.value,
-    NotificationType.STAFF_TASK_PENDING.value,
-    # Legacy types
-    NotificationType.OFFICE_SUBSCRIPTION_WARNING.value,
-    NotificationType.OFFICE_SUBSCRIPTION_EXPIRED.value,
-    NotificationType.STAFF_DECLARATION_SUCCESS.value,
-    NotificationType.STAFF_DECLARATION_FAILED.value,
-    NotificationType.SUBSCRIPTION_WARNING.value,
-    NotificationType.SUBSCRIPTION_EXPIRED.value,
-]
 
 
 # ============================================
