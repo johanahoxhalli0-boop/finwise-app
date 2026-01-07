@@ -693,6 +693,115 @@ const PricingPageContent = () => {
           </div>
         )}
 
+        {/* Plan Comparison - Who is each plan for? */}
+        <div className="mt-16 max-w-5xl mx-auto" data-testid="plan-comparison-section">
+          <h2 className="text-2xl font-bold text-center mb-3">Cili plan është për mua?</h2>
+          <p className="text-center text-muted-foreground mb-8">
+            Kuptoni diferencën mes planeve për të zgjedhur atë që i përshtatet nevojave tuaja
+          </p>
+          
+          <div className="grid md:grid-cols-3 gap-6">
+            {/* Business Plan Explanation */}
+            <div className="bg-gradient-to-br from-blue-50 to-blue-100/50 dark:from-blue-950/30 dark:to-blue-900/20 rounded-xl p-6 border border-blue-200 dark:border-blue-800">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center">
+                  <Building2 className="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <h3 className="font-bold">Biznes</h3>
+                  <p className="text-xs text-blue-600 dark:text-blue-400">Për pronarë biznesi</p>
+                </div>
+              </div>
+              <p className="text-sm text-muted-foreground mb-4">
+                Jeni pronar biznesi që dëshironi të menaxhoni faturat tuaja dhe t'i dërgoni kontabilistit në format Excel?
+              </p>
+              <div className="space-y-2">
+                <div className="flex items-center gap-2 text-sm">
+                  <Check className="w-4 h-4 text-blue-600" />
+                  <span>Menaxhoni faturat e biznesit tuaj</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                  <Check className="w-4 h-4 text-blue-600" />
+                  <span>Eksportoni Excel për kontabilistin</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                  <Check className="w-4 h-4 text-blue-600" />
+                  <span>Lidhuni me kontabilistin tuaj</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Accountant Plan Explanation */}
+            <div className="bg-gradient-to-br from-emerald-50 to-emerald-100/50 dark:from-emerald-950/30 dark:to-emerald-900/20 rounded-xl p-6 border border-emerald-200 dark:border-emerald-800 ring-2 ring-emerald-500/20">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-emerald-500 to-emerald-600 flex items-center justify-center">
+                  <Calculator className="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <h3 className="font-bold">Kontabilist</h3>
+                  <p className="text-xs text-emerald-600 dark:text-emerald-400">Për kontabilistë individualë</p>
+                </div>
+              </div>
+              <p className="text-sm text-muted-foreground mb-4">
+                Jeni kontabilist që punoni me shumë biznese? Regjistroni dhe menaxhoni klientët tuaj në një vend.
+              </p>
+              <div className="space-y-2">
+                <div className="flex items-center gap-2 text-sm">
+                  <Check className="w-4 h-4 text-emerald-600" />
+                  <span>Regjistroni biznese të reja</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                  <Check className="w-4 h-4 text-emerald-600" />
+                  <span>Menaxhoni faturat e klientëve</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                  <Check className="w-4 h-4 text-emerald-600" />
+                  <span>Aprovoni dhe eksportoni</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm text-emerald-700 font-medium">
+                  <Sparkles className="w-4 h-4" />
+                  <span>FALAS me 10+ biznese aktive!</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Kontabilist PRO Plan Explanation */}
+            <div className="bg-gradient-to-br from-violet-50 to-violet-100/50 dark:from-violet-950/30 dark:to-violet-900/20 rounded-xl p-6 border border-violet-200 dark:border-violet-800">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-violet-500 to-violet-600 flex items-center justify-center">
+                  <Crown className="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <h3 className="font-bold">Kontabilist PRO</h3>
+                  <p className="text-xs text-violet-600 dark:text-violet-400">Për zyra kontabiliteti</p>
+                </div>
+              </div>
+              <p className="text-sm text-muted-foreground mb-4">
+                Keni zyrë kontabiliteti me staf? Menaxhoni ekipin dhe siguroni transparencë të plotë.
+              </p>
+              <div className="space-y-2">
+                <div className="flex items-center gap-2 text-sm">
+                  <Check className="w-4 h-4 text-violet-600" />
+                  <span>Menaxhoni stafin e kontabilistëve</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                  <Check className="w-4 h-4 text-violet-600" />
+                  <span>Audit: kush bëri çfarë dhe kur</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                  <Check className="w-4 h-4 text-violet-600" />
+                  <span>Raporte për produktivitetin</span>
+                </div>
+              </div>
+              <div className="mt-4 pt-3 border-t border-violet-200 dark:border-violet-700">
+                <p className="text-xs text-violet-600 dark:text-violet-400 italic">
+                  ℹ Kontabilistët e zyrës vazhdojnë të punojnë normalisht — PRO shton vetëm kontroll menaxherial.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
         {/* FAQ Section */}
         <div className="mt-20 max-w-3xl mx-auto">
           <h2 className="text-2xl font-bold text-center mb-8">Pyetje të Shpeshta</h2>
