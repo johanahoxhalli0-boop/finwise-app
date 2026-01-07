@@ -2368,19 +2368,39 @@ async def download_excel(user_id: str, business_id: str = None):
 
 
 @api_router.get("/excel/preview")
-async def get_excel_preview(user_id: str):
-    """Get preview data for Excel export - same data that will be in the Excel file"""
+async def get_excel_preview(user_id: str, business_id: str = None):
+    """Get preview data for Excel export - same data that will be in the Excel file
+    
+    Args:
+        user_id: User requesting the preview
+        business_id: Optional - specific business to preview (for accountants with multiple businesses)
+    """
     await check_biznes_access(user_id)
     user = await get_user_with_role(user_id)
+    user_role = user.get("role", UserRole.BUSINESS)
     
     # Ensure demo data exists
     await ensure_demo_data()
     
     # Get business for user
-    business_id = user.get("business_id") or "demo-business-001"
-    if user.get("role") == UserRole.ACCOUNTANT:
+    target_business_id = business_id or user.get("business_id") or "demo-business-001"
+    linked_businesses = []
+    
+    if user_role == UserRole.ACCOUNTANT:
         linked = user.get("linked_business_ids", [])
-        business_id = linked[0] if linked else "demo-business-001"
+        linked_businesses = linked
+        if business_id:
+            # Verify accountant has access to this business
+            if business_id not in linked and business_id != "demo-business-001":
+                raise HTTPException(status_code=403, detail="Nuk keni akses te ky biznes")
+            target_business_id = business_id
+        else:
+            target_business_id = linked[0] if linked else "demo-business-001"
+    
+    # Get business details for display
+    business = await db.businesses.find_one({"id": target_business_id}, {"_id": 0})
+    business_name = business.get("name", "Biznes") if business else "Biznes"
+    business_identifier = business.get("nipt", "") if business else ""
     
     # Get current month info
     now = datetime.now(timezone.utc)
@@ -2390,7 +2410,7 @@ async def get_excel_preview(user_id: str):
     year = now.year
     
     # Get invoices from MongoDB (same query as download)
-    invoices = await get_invoices_from_db(business_id)
+    invoices = await get_invoices_from_db(target_business_id)
     
     # Calculate stats
     total_amount = sum(inv.get("amount", 0) for inv in invoices)
@@ -2422,16 +2442,31 @@ async def get_excel_preview(user_id: str):
     # Separate problematic invoices
     problematic = [i for i in preview_invoices if i.get("status") == InvoiceStatus.ME_PROBLEME]
     
+    # Get all linked businesses for accountant selector
+    available_businesses = []
+    if user_role == UserRole.ACCOUNTANT and linked_businesses:
+        all_businesses = await db.businesses.find(
+            {"id": {"$in": linked_businesses}},
+            {"_id": 0, "id": 1, "name": 1, "nipt": 1}
+        ).to_list(100)
+        available_businesses = all_businesses
+    
     return {
         "period": {
             "month": month_name,
             "year": year,
             "display": f"{month_name} {year}",
         },
+        "business": {
+            "id": target_business_id,
+            "name": business_name,
+            "identifier": business_identifier,
+        },
+        "available_businesses": available_businesses,  # For accountant business selector
         "stats": stats,
         "invoices": preview_invoices,
         "problematic_invoices": problematic,
-        "user_role": user.get("role"),
+        "user_role": user_role,
     }
 
 
