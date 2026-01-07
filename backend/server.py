@@ -2096,8 +2096,19 @@ async def check_biznes_access(user_id: str):
     return subscription
 
 
-async def generate_excel_file(invoices: list, month_name: str, year: int):
-    """Generate Excel file with 2 sheets: TeGjitha and Problematikat"""
+async def generate_excel_file(invoices: list, month_name: str, year: int, 
+                             business_name: str = None, business_identifier: str = None,
+                             exported_by_role: str = None):
+    """Generate Excel file with 2 sheets: TeGjitha and Problematikat
+    
+    Args:
+        invoices: List of invoice dictionaries
+        month_name: Albanian month name (e.g., 'Janar')
+        year: Year number
+        business_name: Name of the business for header metadata
+        business_identifier: Business identifier (NIPT) for header metadata
+        exported_by_role: Role of the exporter ('Biznes' or 'Kontabilist')
+    """
     import openpyxl
     from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
     
@@ -2107,6 +2118,8 @@ async def generate_excel_file(invoices: list, month_name: str, year: int):
     header_fill = PatternFill(start_color="2E7D32", end_color="2E7D32", fill_type="solid")
     header_font = Font(color="FFFFFF", bold=True)
     problem_fill = PatternFill(start_color="FEE2E2", end_color="FEE2E2", fill_type="solid")
+    metadata_font = Font(bold=True, color="1F2937")
+    metadata_value_font = Font(color="374151")
     thin_border = Border(
         left=Side(style='thin'),
         right=Side(style='thin'),
@@ -2120,32 +2133,59 @@ async def generate_excel_file(invoices: list, month_name: str, year: int):
     ws1 = wb.active
     ws1.title = "TeGjitha"
     
+    # Add metadata header rows (rows 1-6)
+    metadata_start_row = 1
+    if business_name or business_identifier:
+        # Row 1: Business Name
+        ws1.cell(row=1, column=1, value="Biznesi:").font = metadata_font
+        ws1.cell(row=1, column=2, value=business_name or "N/A").font = metadata_value_font
+        
+        # Row 2: Business Identifier
+        ws1.cell(row=2, column=1, value="NIPT/ID:").font = metadata_font
+        ws1.cell(row=2, column=2, value=business_identifier or "N/A").font = metadata_value_font
+        
+        # Row 3: Period
+        ws1.cell(row=3, column=1, value="Periudha:").font = metadata_font
+        ws1.cell(row=3, column=2, value=f"{month_name} {year}").font = metadata_value_font
+        
+        # Row 4: Exported by role
+        role_display = "Kontabilist" if exported_by_role == "accountant" else "Biznes"
+        ws1.cell(row=4, column=1, value="Eksportuar nga:").font = metadata_font
+        ws1.cell(row=4, column=2, value=role_display).font = metadata_value_font
+        
+        # Row 5: Exported with
+        ws1.cell(row=5, column=1, value="Eksportuar me:").font = metadata_font
+        ws1.cell(row=5, column=2, value="FinWise").font = metadata_value_font
+        
+        # Row 6: Empty row separator
+        metadata_start_row = 7  # Data headers start from row 7
+    
     # Headers for Sheet 1
     headers_all = ["Nr/ID", "Data", "Furnitori", "Përshkrimi", "Shuma", "TVSH", "Status", "IssueHint", "Shënim Kontabilisti"]
     
     for col, header in enumerate(headers_all, 1):
-        cell = ws1.cell(row=1, column=col, value=header)
+        cell = ws1.cell(row=metadata_start_row, column=col, value=header)
         cell.fill = header_fill
         cell.font = header_font
         cell.alignment = Alignment(horizontal="center", vertical="center")
         cell.border = thin_border
     
     # Data rows for Sheet 1
-    for row, invoice in enumerate(invoices, 2):
-        ws1.cell(row=row, column=1, value=invoice.get("id", row - 1)).border = thin_border
-        ws1.cell(row=row, column=2, value=invoice.get("date", "")).border = thin_border
-        ws1.cell(row=row, column=3, value=invoice.get("furnitori", "")).border = thin_border
-        ws1.cell(row=row, column=4, value=invoice.get("pershkrimi", "")).border = thin_border
-        ws1.cell(row=row, column=5, value=invoice.get("amount", "")).border = thin_border
-        ws1.cell(row=row, column=6, value=invoice.get("tvsh", "")).border = thin_border
-        ws1.cell(row=row, column=7, value=invoice.get("status", "")).border = thin_border
-        ws1.cell(row=row, column=8, value=invoice.get("issue_hint", "")).border = thin_border
-        ws1.cell(row=row, column=9, value="").border = thin_border  # Empty for accountant notes
+    for row_idx, invoice in enumerate(invoices, metadata_start_row + 1):
+        ws1.cell(row=row_idx, column=1, value=invoice.get("id", row_idx - metadata_start_row)).border = thin_border
+        ws1.cell(row=row_idx, column=2, value=invoice.get("date", "")).border = thin_border
+        ws1.cell(row=row_idx, column=3, value=invoice.get("furnitori", "")).border = thin_border
+        ws1.cell(row=row_idx, column=4, value=invoice.get("pershkrimi", "")).border = thin_border
+        ws1.cell(row=row_idx, column=5, value=invoice.get("amount", "")).border = thin_border
+        ws1.cell(row=row_idx, column=6, value=invoice.get("tvsh", "")).border = thin_border
+        ws1.cell(row=row_idx, column=7, value=invoice.get("status", "")).border = thin_border
+        ws1.cell(row=row_idx, column=8, value=invoice.get("issue_hint", "")).border = thin_border
+        ws1.cell(row=row_idx, column=9, value="").border = thin_border  # Empty for accountant notes
         
         # Highlight problematic rows
         if invoice.get("status") == "Me Probleme":
             for c in range(1, 10):
-                ws1.cell(row=row, column=c).fill = problem_fill
+                ws1.cell(row=row_idx, column=c).fill = problem_fill
     
     # Adjust column widths for Sheet 1
     ws1.column_dimensions['A'].width = 8
