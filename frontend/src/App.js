@@ -827,6 +827,37 @@ const PricingPageContent = () => {
                 ose të riaktivizoni llogarinë tuaj për t'i rikuperuar.
               </p>
             </div>
+            
+            {/* New FAQ for Kontabilist PRO */}
+            <div className="bg-gradient-to-r from-violet-50 to-violet-100/50 dark:from-violet-950/30 dark:to-violet-900/20 rounded-lg p-6 border border-violet-200 dark:border-violet-800" data-testid="faq-item-4">
+              <h3 className="font-semibold mb-2 flex items-center gap-2">
+                <Crown className="w-4 h-4 text-violet-600" />
+                Cila është diferenca mes Kontabilist dhe Kontabilist PRO?
+              </h3>
+              <p className="text-sm text-muted-foreground mb-3">
+                <strong>Kontabilist</strong> është për kontabilistë individualë që punojnë me shumë biznese dhe duan të menaxhojnë faturat e klientëve.
+              </p>
+              <p className="text-sm text-muted-foreground mb-3">
+                <strong>Kontabilist PRO</strong> është për zyra kontabiliteti me shumë punëtorë. Përfshin gjithçka në Kontabilist, plus:
+              </p>
+              <ul className="text-sm text-muted-foreground space-y-1 ml-4">
+                <li>• Menaxhim i stafit (kontabilistëve)</li>
+                <li>• Audit i brendshëm — kush bëri çfarë dhe kur</li>
+                <li>• Raporte për produktivitetin e ekipit</li>
+                <li>• Kontroll menaxherial pa ndërhyrë në punën ditore</li>
+              </ul>
+              <p className="text-xs text-violet-600 dark:text-violet-400 mt-3 italic">
+                Shënim: PRO paguhet nga zyra, kontabilistët (punëtorët) punojnë brenda kësaj zyre.
+              </p>
+            </div>
+            
+            <div className="bg-card rounded-lg p-6 border" data-testid="faq-item-5">
+              <h3 className="font-semibold mb-2">Si funksionon plani FALAS për kontabilistët?</h3>
+              <p className="text-sm text-muted-foreground">
+                Kontabilistët që menaxhojnë 10 ose më shumë biznese aktive (me NIPT të verifikuar dhe abonim aktiv) 
+                e marrin planin Kontabilist FALAS automatikisht. Sa më shumë biznese aktive, aq më shumë përfitime.
+              </p>
+            </div>
           </div>
         </div>
 
