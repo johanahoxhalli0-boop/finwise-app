@@ -5416,14 +5416,14 @@ async def create_excel_export(request: CreateExportRequest):
         logger.info(f"✅ Export job completed: {export_job.id}")
         
         # Create notification for accountant with proper CTA and metadata
-        # P0 SECURITY: Use ACCOUNTANT scope
+        # CRITICAL: target_role=ACCOUNTANT ensures only accountants see this
         if business.get("accountant_id"):
             # Determine period from export job or default
             period_display = doc.get("period", datetime.now().strftime("%B %Y"))
             
             await create_notification_with_audit(
                 notification_type=NotificationType.EXPORT_READY.value,
-                recipient_role="accountant",
+                target_role="ACCOUNTANT",  # STRICT: Only accountants see EXPORT_READY
                 recipient_user_id=business["accountant_id"],
                 title=f"📊 Excel export gati - {business['name']}",
                 message=f"Excel export gati për Biznesin {business['name']}. Kliko për ta shkarkuar.",
@@ -5437,7 +5437,7 @@ async def create_excel_export(request: CreateExportRequest):
                     file_name=str(file_path),
                     business_identifier=business.get("business_identifier", business.get("nipt"))
                 ),
-                scope=NotificationScope.ACCOUNTANT
+                scope=NotificationScope.ACCOUNTANT.value
             )
             
             logger.info(f"🔔 Notification created for accountant {business['accountant_id']}")
