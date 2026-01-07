@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """
-Backend API Testing for Role-Based Notification Filtering System
-Tests the strict role-based notification filtering implemented in the backend:
-1. Business User Strict Isolation
-2. Accountant Operational Notifications  
-3. Kontabilist PRO Management-Only
-4. Admin Scope
-5. Cross-Role Isolation
-6. Unread Count Consistency
+Backend API Testing for STRICT Role-Based Notification Segregation
+Tests P0 security requirement: Each role sees COMPLETELY DIFFERENT notifications with NO OVERLAP.
+
+Critical Test Requirements:
+1. BUSINESS User - Complete Isolation (TRIAL_ENDING, NIPT_VERIFIED, INVOICE_FLAGGED only)
+2. ACCOUNTANT User - Complete Isolation (EXPORT_READY with CTA, BUSINESS_VERIFIED only)  
+3. ACCOUNTANT_PRO User - Complete Isolation (FIRM_*, STAFF_TASK_* only)
+4. Cross-Role Validation - ZERO overlap between roles
+5. Export Ready CTA Validation - Must have valid download button data
 """
 
 import requests
@@ -18,7 +19,7 @@ from pathlib import Path
 # Backend URL from frontend .env
 BACKEND_URL = "https://multibiz-manager-2.preview.emergentagent.com/api"
 
-# Test users for role-based notification filtering
+# Test users for STRICT role-based notification filtering
 BUSINESS_USER_ID = "demo-user-123"           # role: business, business_id: demo-business-001
 ACCOUNTANT_USER_ID = "accountant-user-001"   # role: accountant, 10 linked businesses
 KONTABILIST_PRO_USER_ID = "kontabilist-pro-001"  # role: kontabilist_pro
