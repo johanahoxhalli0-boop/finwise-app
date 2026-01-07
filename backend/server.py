@@ -3315,6 +3315,29 @@ async def send_excel_to_accountant(request: SendExcelRequest):
         }
     )
     
+    # Create UNIFIED audit log for EXCEL_SEND
+    total_tvsh = sum(inv.get("tvsh", 0) for inv in invoices)
+    await create_unified_audit_log(
+        actor_user_id=user_id,
+        actor_role=effective_role,
+        action_type="EXCEL_SEND",
+        entity_type="EXCEL_EXPORT",
+        entity_id=export_job_id,
+        business_id=business["id"],
+        changes=[],
+        period=f"{year}-{now.month:02d}",
+        source="dashboard",
+        metadata={
+            "month": month_name,
+            "year": year,
+            "invoice_count": len(invoices),
+            "total_amount": round(total_amount, 2),
+            "total_tvsh": round(total_tvsh, 2),
+            "accountant_id": business["accountant_id"],
+            "file_name": file_name,
+        }
+    )
+    
     logger.info(f"📤 Excel sent to accountant {business['accountant_id']} by {user_id} for {business_name}")
     
     return {
