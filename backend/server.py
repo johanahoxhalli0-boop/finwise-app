@@ -3079,6 +3079,453 @@ async def get_export_audit_stats(user_id: str, business_id: str = None):
 
 
 # ============================================
+# Business Onboarding Endpoints
+# ============================================
+
+class BusinessSetupRequest(BaseModel):
+    business_name: str
+    country: str  # KOSOVO, ALBANIA, NORTH_MACEDONIA, MONTENEGRO
+    business_identifier: str
+
+
+@api_router.get("/business/onboarding-status")
+async def get_business_onboarding_status(user_id: str):
+    """Check if business user needs to complete onboarding
+    
+    Returns onboarding status and any existing business data.
+    Used by frontend to determine if forced setup is needed.
+    """
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    user_role = get_user_effective_role(user)
+    
+    # Only BUSINESS role needs onboarding check
+    if user_role not in ["business"]:
+        return {
+            "needs_onboarding": False,
+            "role": user_role,
+            "message": "Onboarding vetëm për rolin BUSINESS"
+        }
+    
+    # Find user's business
+    business = await db.businesses.find_one(
+        {"$or": [{"owner_user_id": user_id}, {"id": user.get("business_id")}]},
+        {"_id": 0}
+    )
+    
+    if not business:
+        return {
+            "needs_onboarding": True,
+            "profile_completed": False,
+            "business": None,
+            "role": user_role,
+            "message": "Duhet të krijoni profilin e biznesit"
+        }
+    
+    profile_completed = business.get("profile_completed", False)
+    
+    return {
+        "needs_onboarding": not profile_completed,
+        "profile_completed": profile_completed,
+        "business": {
+            "id": business.get("id"),
+            "name": business.get("name"),
+            "country": business.get("country"),
+            "business_identifier": business.get("business_identifier"),
+            "business_identifier_status": business.get("business_identifier_status", "NOT_SET"),
+            "business_identifier_label": BUSINESS_ID_LABELS.get(
+                business.get("country"), "Business ID"
+            ) if business.get("country") else "Business ID",
+        },
+        "role": user_role,
+    }
+
+
+@api_router.post("/business/setup")
+async def complete_business_setup(request: BusinessSetupRequest, user_id: str):
+    """Complete business profile setup (MANDATORY for new business users)
+    
+    This endpoint:
+    - Creates or updates business record with name, country, identifier
+    - Sets profileCompleted = true
+    - Sets businessIdentifierStatus = PENDING_VERIFICATION
+    
+    CRITICAL: This does NOT modify trial status in any way.
+    Trial state is preserved exactly as-is.
+    """
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    user_role = get_user_effective_role(user)
+    if user_role not in ["business"]:
+        raise HTTPException(status_code=403, detail="Ky endpoint është vetëm për rolin BUSINESS")
+    
+    # Validate country
+    valid_countries = [c.value for c in BusinessCountry]
+    if request.country.upper() not in valid_countries:
+        raise HTTPException(
+            status_code=400, 
+            detail=f"Shteti i pavlefshëm. Vlerat e lejuara: {', '.join(valid_countries)}"
+        )
+    
+    # Validate business identifier format (basic)
+    if not request.business_identifier or len(request.business_identifier.strip()) < 5:
+        raise HTTPException(
+            status_code=400, 
+            detail="Business ID duhet të ketë së paku 5 karaktere"
+        )
+    
+    # Check if identifier already exists (uniqueness)
+    existing = await db.businesses.find_one({
+        "business_identifier": request.business_identifier.strip().upper(),
+        "owner_user_id": {"$ne": user_id}
+    }, {"_id": 0})
+    if existing:
+        raise HTTPException(
+            status_code=400, 
+            detail="Ky Business ID është tashmë i regjistruar nga një biznes tjetër"
+        )
+    
+    now = datetime.now(timezone.utc)
+    
+    # Find existing business for this user
+    business = await db.businesses.find_one(
+        {"$or": [{"owner_user_id": user_id}, {"id": user.get("business_id")}]},
+        {"_id": 0}
+    )
+    
+    if business:
+        # Check if businessIdentifier was already set (IMMUTABLE rule)
+        if business.get("business_identifier") and business.get("profile_completed"):
+            raise HTTPException(
+                status_code=400,
+                detail="Business ID tashmë është vendosur dhe nuk mund të ndryshohet. Kontaktoni support."
+            )
+        
+        # Update existing business - ONLY profile fields, NOT trial
+        update_data = {
+            "name": request.business_name.strip(),
+            "country": request.country.upper(),
+            "business_identifier": request.business_identifier.strip().upper(),
+            "business_identifier_status": BusinessIdStatus.PENDING_VERIFICATION.value,
+            "business_identifier_set_at": now.isoformat(),
+            "profile_completed": True,
+            "profile_completed_at": now.isoformat(),
+            "updated_at": now.isoformat(),
+            # Also set legacy NIPT field for compatibility
+            "nipt": request.business_identifier.strip().upper(),
+        }
+        
+        await db.businesses.update_one(
+            {"id": business["id"]},
+            {"$set": update_data}
+        )
+        business_id = business["id"]
+        
+    else:
+        # Create new business record
+        business_id = str(uuid.uuid4())
+        new_business = {
+            "id": business_id,
+            "name": request.business_name.strip(),
+            "owner_user_id": user_id,
+            "country": request.country.upper(),
+            "business_identifier": request.business_identifier.strip().upper(),
+            "business_identifier_status": BusinessIdStatus.PENDING_VERIFICATION.value,
+            "business_identifier_set_at": now.isoformat(),
+            "profile_completed": True,
+            "profile_completed_at": now.isoformat(),
+            # Legacy fields
+            "nipt": request.business_identifier.strip().upper(),
+            "nipt_verified": False,
+            "created_at": now.isoformat(),
+        }
+        await db.businesses.insert_one(new_business)
+        
+        # Link business to user
+        await db.users.update_one(
+            {"id": user_id},
+            {"$set": {"business_id": business_id}}
+        )
+    
+    # Create notification for admins about new business ID pending verification
+    admin_users = await db.users.find(
+        {"$or": [{"is_admin": True}, {"role": "admin"}]},
+        {"_id": 0, "id": 1}
+    ).to_list(100)
+    
+    id_label = BUSINESS_ID_LABELS.get(request.country.upper(), "Business ID")
+    
+    for admin in admin_users:
+        notification = {
+            "id": str(uuid.uuid4()),
+            "to_user_id": admin["id"],
+            "business_id": business_id,
+            "business_name": request.business_name.strip(),
+            "type": NotificationType.VERIFICATION_REQUEST.value,
+            "title": "Biznes i ri për verifikim",
+            "message": f"{request.business_name} ({request.country}) ka regjistruar {id_label}: {request.business_identifier[:4]}****",
+            "target_role": "ADMIN",
+            "metadata": {
+                "businessId": business_id,
+                "country": request.country.upper(),
+                "identifierType": id_label,
+            },
+            "is_read": False,
+            "created_at": now.isoformat(),
+        }
+        await db.notifications.insert_one(notification)
+    
+    logger.info(f"✅ Business setup completed for user {user_id}, business {business_id}")
+    
+    return {
+        "ok": True,
+        "business_id": business_id,
+        "business_name": request.business_name.strip(),
+        "country": request.country.upper(),
+        "business_identifier": request.business_identifier.strip().upper(),
+        "business_identifier_status": "PENDING_VERIFICATION",
+        "profile_completed": True,
+        "message": "Profili i biznesit u kompletua me sukses! Business ID është në pritje për verifikim.",
+    }
+
+
+@api_router.get("/business/profile")
+async def get_business_profile(user_id: str):
+    """Get business profile for a user"""
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    # Find user's business
+    business = await db.businesses.find_one(
+        {"$or": [{"owner_user_id": user_id}, {"id": user.get("business_id")}]},
+        {"_id": 0}
+    )
+    
+    if not business:
+        return {
+            "has_business": False,
+            "profile_completed": False,
+            "business": None,
+        }
+    
+    country = business.get("country")
+    id_label = BUSINESS_ID_LABELS.get(country, "Business ID") if country else "Business ID"
+    
+    return {
+        "has_business": True,
+        "profile_completed": business.get("profile_completed", False),
+        "business": {
+            "id": business.get("id"),
+            "name": business.get("name"),
+            "country": business.get("country"),
+            "country_label": {
+                "KOSOVO": "Kosovë",
+                "ALBANIA": "Shqipëri",
+                "NORTH_MACEDONIA": "Maqedoni e Veriut",
+                "MONTENEGRO": "Mali i Zi",
+            }.get(country, country),
+            "business_identifier": business.get("business_identifier"),
+            "business_identifier_label": id_label,
+            "business_identifier_status": business.get("business_identifier_status", "NOT_SET"),
+            "business_identifier_verified_at": business.get("business_identifier_verified_at"),
+            "is_identifier_editable": not business.get("profile_completed", False),
+        },
+    }
+
+
+# ============================================
+# Admin Business Verification Endpoints
+# ============================================
+
+class VerifyBusinessIdRequest(BaseModel):
+    business_id: str
+    verified: bool
+    note: Optional[str] = None
+
+
+@api_router.post("/admin/verify-business-id")
+async def admin_verify_business_id(request: VerifyBusinessIdRequest, user_id: str):
+    """Admin-only endpoint to verify or reject a business identifier
+    
+    Sets businessIdentifierStatus to VERIFIED or REJECTED.
+    Sends notification to the business owner.
+    """
+    # Check admin permission
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    user_role = get_user_effective_role(user)
+    if user_role != "admin":
+        raise HTTPException(status_code=403, detail="Vetëm administratorët mund të verifikojnë Business ID")
+    
+    # Get business
+    business = await db.businesses.find_one({"id": request.business_id}, {"_id": 0})
+    if not business:
+        raise HTTPException(status_code=404, detail="Biznesi nuk u gjet")
+    
+    now = datetime.now(timezone.utc)
+    
+    new_status = BusinessIdStatus.VERIFIED.value if request.verified else BusinessIdStatus.REJECTED.value
+    
+    # Update business
+    update_data = {
+        "business_identifier_status": new_status,
+        "business_identifier_verified_at": now.isoformat() if request.verified else None,
+        "business_identifier_verified_by": user_id,
+        "business_identifier_verification_note": request.note,
+        "updated_at": now.isoformat(),
+        # Also update legacy NIPT fields
+        "nipt_verified": request.verified,
+        "nipt_verified_at": now.isoformat() if request.verified else None,
+        "nipt_verified_by": user_id,
+    }
+    
+    await db.businesses.update_one(
+        {"id": request.business_id},
+        {"$set": update_data}
+    )
+    
+    # Send notification to business owner
+    notification_type = NotificationType.BUSINESS_ID_VERIFIED if request.verified else NotificationType.BUSINESS_ID_REJECTED
+    notification = {
+        "id": str(uuid.uuid4()),
+        "to_user_id": business.get("owner_user_id"),
+        "business_id": request.business_id,
+        "business_name": business.get("name"),
+        "type": notification_type.value,
+        "title": "Business ID u verifikua" if request.verified else "Business ID u refuzua",
+        "message": f"Business ID ({business.get('business_identifier')}) u verifikua me sukses." if request.verified else f"Business ID u refuzua. {request.note or 'Kontaktoni support për më shumë informacion.'}",
+        "metadata": {
+            "businessId": request.business_id,
+            "status": new_status,
+            "note": request.note,
+        },
+        "is_read": False,
+        "created_at": now.isoformat(),
+    }
+    await db.notifications.insert_one(notification)
+    
+    # Create audit log
+    await create_export_audit_log(
+        user_id=user_id,
+        user_role="admin",
+        action_type=AuditActionType.VERIFY_NIPT,
+        business_id=request.business_id,
+        business_name=business.get("name"),
+        metadata={
+            "verified": request.verified,
+            "new_status": new_status,
+            "note": request.note,
+        }
+    )
+    
+    logger.info(f"✅ Business ID {'verified' if request.verified else 'rejected'} for {request.business_id} by admin {user_id}")
+    
+    return {
+        "ok": True,
+        "business_id": request.business_id,
+        "new_status": new_status,
+        "message": f"Business ID u {'verifikua' if request.verified else 'refuzua'} me sukses",
+    }
+
+
+@api_router.get("/admin/pending-business-verifications")
+async def get_pending_business_verifications(user_id: str):
+    """Admin-only endpoint to get all businesses pending verification"""
+    
+    # Check admin permission
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    user_role = get_user_effective_role(user)
+    if user_role != "admin":
+        raise HTTPException(status_code=403, detail="Vetëm administratorët mund të shohin këtë listë")
+    
+    # Get all businesses with pending verification
+    pending = await db.businesses.find(
+        {"business_identifier_status": BusinessIdStatus.PENDING_VERIFICATION.value},
+        {"_id": 0}
+    ).to_list(1000)
+    
+    # Enrich with owner info
+    enriched = []
+    for biz in pending:
+        owner = await db.users.find_one(
+            {"id": biz.get("owner_user_id")},
+            {"_id": 0, "id": 1, "email": 1, "name": 1}
+        )
+        
+        country = biz.get("country")
+        id_label = BUSINESS_ID_LABELS.get(country, "Business ID") if country else "Business ID"
+        
+        enriched.append({
+            "business_id": biz.get("id"),
+            "business_name": biz.get("name"),
+            "country": country,
+            "country_label": {
+                "KOSOVO": "Kosovë",
+                "ALBANIA": "Shqipëri",
+                "NORTH_MACEDONIA": "Maqedoni e Veriut",
+                "MONTENEGRO": "Mali i Zi",
+            }.get(country, country),
+            "business_identifier": biz.get("business_identifier"),
+            "business_identifier_label": id_label,
+            "submitted_at": biz.get("business_identifier_set_at"),
+            "owner": owner,
+        })
+    
+    return {
+        "count": len(enriched),
+        "pending_businesses": enriched,
+    }
+
+
+# ============================================
+# Plan Pricing Endpoint
+# ============================================
+
+@api_router.get("/plans/pricing")
+async def get_plan_pricing():
+    """Get plan pricing (single source of truth)"""
+    return {
+        "prices": PLAN_PRICES,
+        "currency": "EUR",
+        "plans": [
+            {
+                "id": "business",
+                "name": "Biznes",
+                "price": PLAN_PRICES["BUSINESS"],
+                "price_display": f"{PLAN_PRICES['BUSINESS']}€/muaj",
+                "features": ["Fatura të pakufizuara", "Eksport Excel", "Dërgo te kontabilisti"],
+            },
+            {
+                "id": "accountant",
+                "name": "Kontabilist",
+                "price": PLAN_PRICES["ACCOUNTANT"],
+                "price_display": f"{PLAN_PRICES['ACCOUNTANT']}€/muaj",
+                "features": ["Të gjitha funksionet Business", "Multi-klient", "Raporte të avancuara"],
+                "free_eligible": True,
+                "free_threshold": ACCOUNTANT_FREE_THRESHOLD,
+            },
+            {
+                "id": "enterprise",
+                "name": "Enterprise",
+                "price": PLAN_PRICES["ENTERPRISE"],
+                "price_display": f"{PLAN_PRICES['ENTERPRISE']}€/muaj",
+                "features": ["Të gjitha funksionet", "API akses", "Multi-biznes", "Support prioritar"],
+            },
+        ],
+    }
+
+
+# ============================================
 # Enterprise Cross-Company Reports
 # ============================================
 
