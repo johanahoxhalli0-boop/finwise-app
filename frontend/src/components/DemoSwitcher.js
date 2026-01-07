@@ -89,14 +89,16 @@ const DemoSwitcher = ({ userId, currentRole, currentPlan, onSwitch }) => {
     window.location.href = currentUrl.toString();
   };
 
-  // Get current plan config for display
+  // Get current plan config for display based on URL param
   const getCurrentPlanConfig = () => {
-    const planUpper = currentPlan?.toUpperCase();
-    return DEMO_PLANS.find(p => p.plan === planUpper) || DEMO_PLANS[0];
+    const currentUrl = new URL(window.location.href);
+    const userParam = currentUrl.searchParams.get('user') || 'business';
+    return DEMO_PLANS.find(p => p.urlParam === userParam) || DEMO_PLANS[0];
   };
 
   const currentConfig = getCurrentPlanConfig();
   const CurrentIcon = currentConfig.icon;
+  const currentUserParam = new URL(window.location.href).searchParams.get('user') || 'business';
 
   return (
     <DropdownMenu>
