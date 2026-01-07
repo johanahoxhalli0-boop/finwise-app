@@ -1562,7 +1562,7 @@ def test_nipt_verification_system():
     # Test 9: GET /api/businesses/{id}/nipt-status
     try:
         response = requests.get(
-            f"{BACKEND_URL}/businesses/{business_id}/nipt-status",
+            f"{BACKEND_URL}/businesses/{test_business_admin}/nipt-status",
             timeout=30
         )
         
@@ -1574,7 +1574,7 @@ def test_nipt_verification_system():
             
             results.add_result(
                 "NIPT - Status endpoint", 
-                nipt and nipt_verified == True and verified_by == admin_user, 
+                nipt == test_nipt_admin and nipt_verified == True and verified_by == admin_user, 
                 f"NIPT: {nipt}, Verified: {nipt_verified}, By: {verified_by}"
             )
         else:
