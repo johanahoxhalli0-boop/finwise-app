@@ -2592,13 +2592,14 @@ async def check_business_access(user_id: str, business_id: str) -> tuple[bool, s
 
 async def create_notification_with_audit(
     notification_type: str,
-    recipient_role: str,
+    target_role: str,  # CRITICAL: BUSINESS, ACCOUNTANT, ACCOUNTANT_PRO, ADMIN
     recipient_user_id: str,
     title: str,
     message: str,
     business_id: Optional[str] = None,
     business_name: Optional[str] = None,
     accountant_id: Optional[str] = None,
+    firm_id: Optional[str] = None,
     cta: Optional[dict] = None,
     meta: Optional[dict] = None,
     actor_user_id: Optional[str] = None,
@@ -2606,20 +2607,24 @@ async def create_notification_with_audit(
     scope: Optional[str] = None
 ) -> dict:
     """
-    Create a notification with proper schema and optional audit log linking.
+    Create a notification with STRICT role targeting.
+    
+    CRITICAL: target_role determines who can see this notification.
+    The notification will ONLY be visible to users with matching role.
     
     Args:
         notification_type: NotificationType value
-        recipient_role: Target role (business, accountant, kontabilist_pro, admin)
+        target_role: MUST be one of: BUSINESS, ACCOUNTANT, ACCOUNTANT_PRO, ADMIN
         recipient_user_id: Target user ID
         title: Notification title
         message: Notification message
-        business_id: Related business ID (if applicable)
+        business_id: Related business ID (for BUSINESS/ACCOUNTANT)
         business_name: Business display name
-        accountant_id: Related accountant ID (for ACCOUNTANT scope)
-        cta: Call-to-action {label, action, url?, export_job_id?, invoice_id?, business_id?}
-        meta: Metadata {period?, amount?, country?, business_identifier?, days_remaining?}
-        actor_user_id: User who triggered this notification (for audit)
+        accountant_id: Related accountant ID (for ACCOUNTANT)
+        firm_id: Related firm ID (for ACCOUNTANT_PRO)
+        cta: Call-to-action {label, action, export_job_id?, business_id?}
+        meta: Metadata {period?, invoice_count?, days_remaining?}
+        actor_user_id: User who triggered this notification
         actor_role: Role of the actor
         scope: NotificationScope value (auto-determined if not provided)
     
@@ -2630,18 +2635,23 @@ async def create_notification_with_audit(
     notification_id = str(uuid.uuid4())
     audit_event_id = None
     
-    # Auto-determine scope if not provided
+    # Normalize target_role to uppercase
+    target_role_normalized = target_role.upper() if target_role else "BUSINESS"
+    
+    # Auto-determine scope based on target_role
     if scope is None:
-        if recipient_role == "admin":
-            scope = NotificationScope.GLOBAL_ADMIN
-        elif recipient_role == "kontabilist_pro":
-            scope = NotificationScope.ACCOUNTANT_PRO
-        elif recipient_role == "accountant" and accountant_id:
-            scope = NotificationScope.ACCOUNTANT
-        elif business_id:
-            scope = NotificationScope.BUSINESS
+        if target_role_normalized == "ADMIN":
+            scope = NotificationScope.GLOBAL_ADMIN.value
+        elif target_role_normalized == "ACCOUNTANT_PRO":
+            scope = NotificationScope.ACCOUNTANT_PRO.value
+        elif target_role_normalized == "ACCOUNTANT":
+            scope = NotificationScope.ACCOUNTANT.value
+        elif target_role_normalized == "BUSINESS":
+            scope = NotificationScope.BUSINESS.value
         else:
-            scope = NotificationScope.USER
+            scope = NotificationScope.USER.value
+    elif hasattr(scope, 'value'):
+        scope = scope.value
     
     # Create audit log if actor is provided (real user action)
     if actor_user_id:
@@ -2658,41 +2668,43 @@ async def create_notification_with_audit(
             "metadata": {
                 "notification_type": notification_type,
                 "recipient_user_id": recipient_user_id,
-                "recipient_role": recipient_role
+                "target_role": target_role_normalized
             },
             "source": "system",
             "created_at": now.isoformat()
         }
         await db.unified_audit_logs.insert_one(audit_log)
     
-    # Build notification document with standard schema
+    # Build notification document with STRICT role targeting
     notification = {
         "id": notification_id,
-        # Type and targeting
+        # CRITICAL: target_role for strict filtering
+        "target_role": target_role_normalized,
         "type": notification_type,
-        "recipient_role": recipient_role,
+        # Recipient
         "recipient_user_id": recipient_user_id,
-        # Scope
-        "scope": scope if isinstance(scope, str) else scope.value,
-        # Business context
+        "recipient_role": target_role_normalized.lower(),
+        # Context IDs
         "business_id": business_id,
-        "business_name": business_name,
         "accountant_id": accountant_id,
+        "firm_id": firm_id,
+        # Scope
+        "scope": scope,
         # Content
         "title": title,
         "message": message,
-        # CTA
+        "business_name": business_name,
+        # CTA (required for EXPORT_READY)
         "cta": cta,
         # Metadata
         "meta": meta,
         # Audit linking
         "audit_event_id": audit_event_id,
-        # Legacy fields for backward compatibility
+        # Legacy fields
         "to_user_id": recipient_user_id,
         "export_job_id": cta.get("export_job_id") if cta else None,
         "invoice_id": cta.get("invoice_id") if cta else None,
-        "target_role": recipient_role.upper() if recipient_role else None,
-        "metadata": meta,  # Legacy metadata field
+        "metadata": meta,
         # Timestamps
         "is_read": False,
         "created_at": now.isoformat(),
@@ -2700,7 +2712,7 @@ async def create_notification_with_audit(
     }
     
     await db.notifications.insert_one(notification)
-    logger.info(f"🔔 Created notification {notification_id} ({notification_type}) for {recipient_user_id}")
+    logger.info(f"🔔 Created {target_role_normalized} notification {notification_id} ({notification_type}) for {recipient_user_id}")
     
     return notification
 
