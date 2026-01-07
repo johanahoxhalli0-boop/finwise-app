@@ -131,6 +131,11 @@ const DashboardPage = () => {
   const [showNIPTModal, setShowNIPTModal] = useState(false);
   const [eligibilityData, setEligibilityData] = useState(null);
 
+  // Business selector state for accountants
+  const [selectedBusinessId, setSelectedBusinessId] = useState(null);
+  const [availableBusinesses, setAvailableBusinesses] = useState([]);
+  const [currentBusinessInfo, setCurrentBusinessInfo] = useState(null);
+
   // Fetch current user info
   const fetchUserInfo = useCallback(async () => {
     try {
