@@ -2550,6 +2550,18 @@ async def ensure_demo_data():
         }
         await db.users.insert_one(business_user)
         logger.info("✅ Created demo business user")
+    else:
+        # CRITICAL: Force correct role for business user if incorrect
+        if business_user.get("role") != UserRole.BUSINESS or business_user.get("business_id") != "demo-business-001":
+            await db.users.update_one(
+                {"id": "demo-user-123"},
+                {"$set": {
+                    "role": UserRole.BUSINESS,
+                    "business_id": "demo-business-001",
+                    "linked_business_ids": []
+                }}
+            )
+            logger.info("✅ Fixed demo-user-123 role to BUSINESS")
     
     # Create demo accountant user with all 10 businesses linked
     accountant_user = await db.users.find_one({"id": "accountant-user-001"}, {"_id": 0})
@@ -2566,14 +2578,21 @@ async def ensure_demo_data():
         await db.users.insert_one(accountant_user)
         logger.info("✅ Created demo accountant user with 10 businesses")
     else:
-        # Update existing accountant to have all 10 businesses
+        # CRITICAL: Force correct role for accountant if incorrect and update linked businesses
+        updates_needed = {}
+        if accountant_user.get("role") != UserRole.ACCOUNTANT:
+            updates_needed["role"] = UserRole.ACCOUNTANT
+        if accountant_user.get("business_id") is not None:
+            updates_needed["business_id"] = None
         current_linked = accountant_user.get("linked_business_ids", [])
         if len(current_linked) < 10:
+            updates_needed["linked_business_ids"] = all_business_ids
+        if updates_needed:
             await db.users.update_one(
                 {"id": "accountant-user-001"},
-                {"$set": {"linked_business_ids": all_business_ids}}
+                {"$set": updates_needed}
             )
-            logger.info("✅ Updated accountant with all 10 businesses")
+            logger.info("✅ Fixed accountant-user-001 role and/or linked businesses")
     
     # Check if demo accountant subscription exists  
     accountant_sub = await db.subscriptions.find_one({"user_id": "accountant-user-001"}, {"_id": 0})
