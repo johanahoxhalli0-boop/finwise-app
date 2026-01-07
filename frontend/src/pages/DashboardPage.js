@@ -723,14 +723,14 @@ const DashboardPage = () => {
   };
 
   // Check if user has Kontabilist PRO plan
-  const hasKontabilist PROPlan = () => {
+  const hasKontabilistProPlan = () => {
     const plan = currentUser?.plan || '';
     return plan.toUpperCase() === 'KONTABILIST_PRO';
   };
 
   // Open API Access info modal - only for Kontabilist PRO plan
   const handleApiAccess = () => {
-    if (hasKontabilist PROPlan() && checkAccess(FEATURES.API_ACCESS)) {
+    if (hasKontabilistProPlan() && checkAccess(FEATURES.API_ACCESS)) {
       setShowApiModal(true);
     } else {
       toast({
