@@ -142,6 +142,22 @@ class NotificationType(str, Enum):
     BUSINESS_ID_VERIFIED = "BUSINESS_ID_VERIFIED"  # Business ID verified by admin
     BUSINESS_ID_REJECTED = "BUSINESS_ID_REJECTED"  # Business ID rejected by admin
     PROFILE_INCOMPLETE = "PROFILE_INCOMPLETE"  # Reminder to complete business profile
+    SUBSCRIPTION_UPDATED = "SUBSCRIPTION_UPDATED"  # Subscription changed
+    INVOICE_APPROVED = "INVOICE_APPROVED"  # Invoice approved
+
+
+class NotificationScope(str, Enum):
+    """
+    Determines who can see a notification:
+    - USER: Only the specific recipient_user_id can see it
+    - BUSINESS: All users of a specific business can see it
+    - ACCOUNTANT: Notifications for an accountant (linked businesses)
+    - GLOBAL_ADMIN: Only admins can see it
+    """
+    USER = "USER"
+    BUSINESS = "BUSINESS"
+    ACCOUNTANT = "ACCOUNTANT"
+    GLOBAL_ADMIN = "GLOBAL_ADMIN"
 
 
 # ============================================
