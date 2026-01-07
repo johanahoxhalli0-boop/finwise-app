@@ -1454,7 +1454,17 @@ const DashboardPage = () => {
                     value={selectedBusinessId || ''}
                     onChange={(e) => {
                       const biz = myBusinesses.find(b => b.id === e.target.value);
-                      if (biz) handleSelectBusiness(biz);
+                      if (biz) {
+                        setSelectedBusinessId(biz.id);
+                        setCurrentBusinessInfo({
+                          id: biz.id,
+                          name: biz.name,
+                          identifier: biz.nipt,
+                          country: biz.country,
+                          country_label: biz.country_label
+                        });
+                        fetchExcelPreview(biz.id);
+                      }
                     }}
                     data-testid="modal-business-selector"
                   >
