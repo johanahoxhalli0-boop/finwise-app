@@ -68,4 +68,58 @@ Business Identity in Excel Exports for Accountants (UX + Safety)
 - Business: demo-business-001 (Demo Biznes SH.P.K, NIPT: K11111111C)
 
 ## Test Results
-(Testing agent will fill this section)
+
+### Backend Testing Results - Business Identity in Excel Exports
+
+**Test Date:** January 2026  
+**Testing Agent:** Backend Testing Subagent  
+**Test Status:** ✅ ALL TESTS PASSED (7/7)
+
+#### Test Summary
+All backend endpoints for the Business Identity in Excel Exports feature are working correctly:
+
+1. **✅ GET /api/excel/preview?user_id=accountant-user-001**
+   - Returns business object with id, name, identifier: ✅ PASS
+   - Returns period object with month/year: ✅ PASS  
+   - Returns available_businesses array: ✅ PASS
+   - Business data: {'id': 'demo-business-001', 'name': 'Demo Biznes SH.P.K', 'identifier': 'K11111111C'}
+   - Period: {'month': 'Janar', 'year': 2026, 'display': 'Janar 2026'}
+   - Available businesses: 3 businesses found
+
+2. **✅ GET /api/excel/download?user_id=accountant-user-001**
+   - Content-Disposition header has correct filename format: ✅ PASS
+   - Filename: `DEMO_BIZNES_SHPK_Janar_2026_FinWise.xlsx`
+   - Format matches expected: `{BUSINESS_NAME}_{PERIOD}_FinWise.xlsx`
+
+3. **✅ GET /api/excel/download?user_id=accountant-user-001&business_id=demo-business-001**
+   - Works with explicit business_id parameter: ✅ PASS
+   - File size: 7004 bytes
+   - Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+
+4. **✅ Excel File Content Verification**
+   - First 5 rows contain business metadata: ✅ PASS
+   - Row 1: Biznesi: Demo Biznes SH.P.K
+   - Row 2: NIPT/ID: K11111111C  
+   - Row 3: Periudha: Janar 2026
+   - Row 4: Eksportuar nga: Kontabilist
+   - Row 5: Eksportuar me: FinWise
+
+5. **✅ GET /api/notifications?user_id=accountant-user-001**
+   - EXPORT_READY notifications have metadata with business info: ✅ PASS
+   - Metadata includes: businessId, businessName, businessIdentifier, period, fileName
+   - Sample metadata: {'businessId': 'demo-business-001', 'businessName': 'Demo Biznes SH.P.K', 'businessIdentifier': 'K11111111C', 'period': 'Janar 2026', 'fileName': 'DEMO_BIZNES_SHPK_Janar_2026_FinWise.xlsx'}
+
+#### Backend Implementation Status
+- ✅ Business metadata properly included in Excel headers
+- ✅ Filename sanitization working correctly  
+- ✅ Business selector data available for accountants
+- ✅ Notification metadata includes all required business fields
+- ✅ All API endpoints responding correctly
+- ✅ Excel file generation with business identity working
+
+#### Next Steps
+- Backend implementation is complete and fully functional
+- All API endpoints tested and working as expected
+- Ready for frontend integration testing if needed
+
+**Status:** ✅ BACKEND TESTS COMPLETED SUCCESSFULLY
