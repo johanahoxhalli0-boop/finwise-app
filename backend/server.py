@@ -2583,6 +2583,26 @@ async def download_excel(user_id: str, business_id: str = None):
     file_path = EXPORTS_DIR / file_name
     wb.save(file_path)
     
+    # Calculate total for audit log
+    total_amount = sum(inv.get("amount", 0) for inv in invoices)
+    
+    # Create audit log entry (WRITE-ONLY)
+    effective_role = get_user_effective_role(user)
+    await create_export_audit_log(
+        user_id=user_id,
+        user_role=effective_role,
+        action_type=AuditActionType.DOWNLOAD_EXCEL,
+        business_id=target_business_id,
+        business_name=business_name,
+        metadata={
+            "month": month_name,
+            "year": year,
+            "invoice_count": len(invoices),
+            "total_amount": round(total_amount, 2),
+            "file_name": file_name,
+        }
+    )
+    
     logger.info(f"📥 Excel downloaded by user {user_id} for business {target_business_id} ({business_name})")
     
     return FileResponse(
