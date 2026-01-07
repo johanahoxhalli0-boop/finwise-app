@@ -7797,6 +7797,595 @@ async def review_work_item(work_item_id: str, request: ReviewWorkItemRequest, us
     }
 
 
+# ============================================
+# FIRM WORK ITEMS ENDPOINTS (WITH STRICT RBAC)
+# Path: /api/firm/work-items/*
+# ============================================
+
+class FirmWorkItemCreate(BaseModel):
+    """Request model for creating work item in firm workflow"""
+    business_id: str
+    business_name: Optional[str] = None
+    export_job_id: Optional[str] = None
+    period: str  # YYYY-MM format
+    summary: Optional[dict] = None
+    description: Optional[str] = None
+
+
+@api_router.get("/firm/membership")
+async def get_firm_membership(user_id: str):
+    """
+    Check if user is a member of any Kontabilist PRO firm.
+    This is the authorization check for showing "Dërgo te Kontabilist PRO" button.
+    """
+    await ensure_demo_data()
+    
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        return {
+            "is_firm_member": False,
+            "firm_id": None,
+            "role_in_firm": None,
+            "firm_name": None,
+            "can_submit_for_review": False
+        }
+    
+    # Check firm_id directly on user
+    firm_id = user.get("firm_id")
+    
+    # If not on user, check firm_members collection
+    membership = None
+    if firm_id:
+        membership = await db.firm_members.find_one(
+            {"firm_id": firm_id, "user_id": user_id},
+            {"_id": 0}
+        )
+    else:
+        membership = await db.firm_members.find_one({"user_id": user_id}, {"_id": 0})
+        if membership:
+            firm_id = membership.get("firm_id")
+    
+    if not firm_id or not membership:
+        return {
+            "is_firm_member": False,
+            "firm_id": None,
+            "role_in_firm": None,
+            "firm_name": None,
+            "can_submit_for_review": False
+        }
+    
+    # Get firm details
+    firm = await db.firms.find_one({"id": firm_id}, {"_id": 0})
+    firm_name = firm.get("name") if firm else None
+    
+    role_in_firm = membership.get("role_in_firm", "STAFF")
+    
+    # PRO_STAFF can submit for review
+    can_submit = role_in_firm == "STAFF"
+    # PRO_OWNER and PRO_MANAGER can review
+    can_review = role_in_firm in ["OWNER", "ADMIN", "PARTNER"]
+    
+    return {
+        "is_firm_member": True,
+        "firm_id": firm_id,
+        "role_in_firm": role_in_firm,
+        "firm_name": firm_name,
+        "can_submit_for_review": can_submit,
+        "can_review": can_review
+    }
+
+
+@api_router.post("/firm/work-items")
+async def create_firm_work_item(request: FirmWorkItemCreate, user_id: str):
+    """
+    Create a new work item for firm review workflow.
+    AUTHORIZATION: PRO_STAFF only (must be member of a firm with STAFF role)
+    """
+    await ensure_demo_data()
+    
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    # Get firm membership
+    firm_id = user.get("firm_id")
+    membership = None
+    
+    if firm_id:
+        membership = await db.firm_members.find_one(
+            {"firm_id": firm_id, "user_id": user_id},
+            {"_id": 0}
+        )
+    else:
+        membership = await db.firm_members.find_one({"user_id": user_id}, {"_id": 0})
+        if membership:
+            firm_id = membership.get("firm_id")
+    
+    if not firm_id or not membership:
+        raise HTTPException(
+            status_code=403, 
+            detail="Nuk jeni anëtar i ndonjë zyre Kontabilist PRO"
+        )
+    
+    role_in_firm = membership.get("role_in_firm", "STAFF")
+    
+    # RBAC: Only STAFF can create work items for review
+    if role_in_firm != "STAFF":
+        raise HTTPException(
+            status_code=403,
+            detail="Vetëm kontabilistët (STAFF) mund të krijojnë punë për kontroll"
+        )
+    
+    now = datetime.now(timezone.utc)
+    work_item_id = str(uuid.uuid4())
+    
+    work_doc = {
+        "id": work_item_id,
+        "firm_id": firm_id,
+        "business_id": request.business_id,
+        "business_name": request.business_name or "",
+        "export_job_id": request.export_job_id,
+        "period": request.period,
+        "type": "MONTHLY_EXPORT",
+        "created_by_user_id": user_id,
+        "created_by_name": user.get("name", ""),
+        "status": "DRAFT",
+        "files": [],
+        "summary": request.summary or {},
+        "description": request.description or f"Eksport {request.period}",
+        "created_at": now.isoformat(),
+        "updated_at": now.isoformat()
+    }
+    
+    await db.work_items.insert_one(work_doc)
+    
+    # Create audit log
+    await db.unified_audit_logs.insert_one({
+        "id": str(uuid.uuid4()),
+        "entity_type": "WORK_ITEM",
+        "entity_id": work_item_id,
+        "firm_id": firm_id,
+        "business_id": request.business_id,
+        "period": request.period,
+        "export_job_id": request.export_job_id,
+        "actor_user_id": user_id,
+        "actor_role": user.get("role"),
+        "role_in_firm": role_in_firm,
+        "action_type": "WORKITEM_CREATED",
+        "changes": [],
+        "metadata": {
+            "period": request.period,
+            "business_name": request.business_name,
+            "export_job_id": request.export_job_id
+        },
+        "source": "api",
+        "created_at": now.isoformat()
+    })
+    
+    logger.info(f"✅ Firm work item created: {work_item_id} by STAFF {user_id}")
+    
+    return {
+        "ok": True,
+        "work_item_id": work_item_id,
+        "status": "DRAFT"
+    }
+
+
+@api_router.post("/firm/work-items/{work_item_id}/submit")
+async def submit_firm_work_item(work_item_id: str, user_id: str):
+    """
+    Submit work item for review by PRO managers.
+    AUTHORIZATION: PRO_STAFF only (must be creator and STAFF role)
+    """
+    await ensure_demo_data()
+    
+    work_item = await db.work_items.find_one({"id": work_item_id}, {"_id": 0})
+    if not work_item:
+        raise HTTPException(status_code=404, detail="Puna nuk u gjet")
+    
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    firm_id = work_item.get("firm_id")
+    
+    # Check membership
+    membership = await db.firm_members.find_one(
+        {"firm_id": firm_id, "user_id": user_id},
+        {"_id": 0}
+    )
+    
+    if not membership:
+        raise HTTPException(status_code=403, detail="Nuk jeni anëtar i kësaj zyre")
+    
+    role_in_firm = membership.get("role_in_firm", "STAFF")
+    
+    # RBAC: Only STAFF can submit, and only their own work
+    if role_in_firm != "STAFF":
+        raise HTTPException(
+            status_code=403,
+            detail="Vetëm kontabilistët (STAFF) mund të dërgojnë punë për kontroll"
+        )
+    
+    if work_item.get("created_by_user_id") != user_id:
+        raise HTTPException(
+            status_code=403,
+            detail="Vetëm krijuesi mund ta dërgojë për kontroll"
+        )
+    
+    if work_item.get("status") != "DRAFT":
+        raise HTTPException(
+            status_code=400,
+            detail="Vetëm punët DRAFT mund të dërgohen për kontroll"
+        )
+    
+    now = datetime.now(timezone.utc)
+    
+    # Update status
+    await db.work_items.update_one(
+        {"id": work_item_id},
+        {"$set": {
+            "status": "SUBMITTED",
+            "submitted_at": now.isoformat(),
+            "updated_at": now.isoformat()
+        }}
+    )
+    
+    # Create audit log
+    audit_id = str(uuid.uuid4())
+    await db.unified_audit_logs.insert_one({
+        "id": audit_id,
+        "entity_type": "WORK_ITEM",
+        "entity_id": work_item_id,
+        "firm_id": firm_id,
+        "business_id": work_item.get("business_id"),
+        "period": work_item.get("period"),
+        "export_job_id": work_item.get("export_job_id"),
+        "actor_user_id": user_id,
+        "actor_role": user.get("role"),
+        "role_in_firm": role_in_firm,
+        "action_type": "WORKITEM_SUBMITTED",
+        "changes": [{"field": "status", "from": "DRAFT", "to": "SUBMITTED"}],
+        "metadata": {
+            "period": work_item.get("period"),
+            "business_name": work_item.get("business_name"),
+            "submitted_by": user.get("name")
+        },
+        "source": "api",
+        "created_at": now.isoformat()
+    })
+    
+    # Notify PRO_OWNER and PRO_MANAGER (not STAFF)
+    pro_members = await db.firm_members.find(
+        {"firm_id": firm_id, "role_in_firm": {"$in": ["OWNER", "ADMIN", "PARTNER"]}},
+        {"_id": 0}
+    ).to_list(50)
+    
+    for member in pro_members:
+        await create_notification_with_audit(
+            notification_type="WORKITEM_SUBMITTED",
+            target_role="ACCOUNTANT_PRO",
+            recipient_user_id=member.get("user_id"),
+            title="📋 Punë e re për kontroll",
+            message=f"{user.get('name', 'Kontabilisti')} dërgoi punën e {work_item.get('period')} ({work_item.get('business_name')}) për kontroll.",
+            firm_id=firm_id,
+            business_id=work_item.get("business_id"),
+            business_name=work_item.get("business_name"),
+            cta={
+                "label": "Shiko Punën",
+                "action": "review_work_item",
+                "work_item_id": work_item_id
+            },
+            meta={
+                "work_item_id": work_item_id,
+                "period": work_item.get("period"),
+                "export_job_id": work_item.get("export_job_id"),
+                "staff_user_id": user_id,
+                "staff_name": user.get("name")
+            },
+            actor_user_id=user_id,
+            scope="ACCOUNTANT_PRO"
+        )
+    
+    logger.info(f"✅ Firm work item {work_item_id} submitted for review by STAFF {user_id}")
+    
+    return {
+        "ok": True,
+        "message": "U dorëzua për kontroll te Kontabilist PRO"
+    }
+
+
+@api_router.get("/firm/work-items/submitted")
+async def get_firm_submitted_items(user_id: str):
+    """
+    Get all SUBMITTED work items for review.
+    AUTHORIZATION: PRO_OWNER + PRO_MANAGER only
+    """
+    await ensure_demo_data()
+    
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    # Get firm membership
+    firm_id = user.get("firm_id")
+    membership = None
+    
+    if firm_id:
+        membership = await db.firm_members.find_one(
+            {"firm_id": firm_id, "user_id": user_id},
+            {"_id": 0}
+        )
+    else:
+        membership = await db.firm_members.find_one({"user_id": user_id}, {"_id": 0})
+        if membership:
+            firm_id = membership.get("firm_id")
+    
+    if not firm_id or not membership:
+        raise HTTPException(status_code=403, detail="Nuk jeni anëtar i ndonjë zyre")
+    
+    role_in_firm = membership.get("role_in_firm", "STAFF")
+    
+    # RBAC: Only OWNER/ADMIN/PARTNER can see submitted items for review
+    if role_in_firm == "STAFF":
+        raise HTTPException(
+            status_code=403,
+            detail="Vetëm menaxherët PRO kanë akses në punët për kontroll"
+        )
+    
+    # Get submitted items for this firm
+    work_items = await db.work_items.find(
+        {"firm_id": firm_id, "status": "SUBMITTED"},
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(100)
+    
+    return {
+        "work_items": work_items,
+        "count": len(work_items),
+        "firm_id": firm_id
+    }
+
+
+@api_router.post("/firm/work-items/{work_item_id}/approve")
+async def approve_firm_work_item(work_item_id: str, user_id: str, comment: Optional[str] = None):
+    """
+    Approve a work item.
+    AUTHORIZATION: PRO_OWNER + PRO_MANAGER only
+    """
+    await ensure_demo_data()
+    
+    work_item = await db.work_items.find_one({"id": work_item_id}, {"_id": 0})
+    if not work_item:
+        raise HTTPException(status_code=404, detail="Puna nuk u gjet")
+    
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    firm_id = work_item.get("firm_id")
+    
+    # Check membership
+    membership = await db.firm_members.find_one(
+        {"firm_id": firm_id, "user_id": user_id},
+        {"_id": 0}
+    )
+    
+    if not membership:
+        raise HTTPException(status_code=403, detail="Nuk jeni anëtar i kësaj zyre")
+    
+    role_in_firm = membership.get("role_in_firm", "STAFF")
+    
+    # RBAC: Only OWNER/ADMIN/PARTNER can approve
+    if role_in_firm == "STAFF":
+        raise HTTPException(
+            status_code=403,
+            detail="Vetëm menaxherët PRO mund të aprovuojnë punë"
+        )
+    
+    if work_item.get("status") != "SUBMITTED":
+        raise HTTPException(
+            status_code=400,
+            detail="Vetëm punët SUBMITTED mund të aprovohen"
+        )
+    
+    now = datetime.now(timezone.utc)
+    
+    # Update status
+    await db.work_items.update_one(
+        {"id": work_item_id},
+        {"$set": {
+            "status": "APPROVED",
+            "reviewed_by_user_id": user_id,
+            "reviewed_by_name": user.get("name", ""),
+            "reviewed_at": now.isoformat(),
+            "review_comment": comment,
+            "updated_at": now.isoformat()
+        }}
+    )
+    
+    # Create audit log
+    await db.unified_audit_logs.insert_one({
+        "id": str(uuid.uuid4()),
+        "entity_type": "WORK_ITEM",
+        "entity_id": work_item_id,
+        "firm_id": firm_id,
+        "business_id": work_item.get("business_id"),
+        "period": work_item.get("period"),
+        "export_job_id": work_item.get("export_job_id"),
+        "actor_user_id": user_id,
+        "actor_role": user.get("role"),
+        "role_in_firm": role_in_firm,
+        "action_type": "WORKITEM_APPROVED",
+        "changes": [{"field": "status", "from": "SUBMITTED", "to": "APPROVED"}],
+        "metadata": {
+            "period": work_item.get("period"),
+            "business_name": work_item.get("business_name"),
+            "approved_by": user.get("name"),
+            "comment": comment
+        },
+        "source": "api",
+        "created_at": now.isoformat()
+    })
+    
+    # Notify the STAFF who created the work item
+    submitter_id = work_item.get("created_by_user_id")
+    if submitter_id:
+        await create_notification_with_audit(
+            notification_type="WORKITEM_APPROVED",
+            target_role="ACCOUNTANT",
+            recipient_user_id=submitter_id,
+            title="✅ Puna u aprovua",
+            message=f"Puna juaj për {work_item.get('period')} ({work_item.get('business_name')}) u aprovua nga {user.get('name', 'menaxheri')}.",
+            firm_id=firm_id,
+            business_id=work_item.get("business_id"),
+            business_name=work_item.get("business_name"),
+            cta={
+                "label": "Shiko Detajet",
+                "action": "view_work_item",
+                "work_item_id": work_item_id
+            },
+            meta={
+                "work_item_id": work_item_id,
+                "period": work_item.get("period"),
+                "approved_by": user.get("name"),
+                "comment": comment
+            },
+            actor_user_id=user_id,
+            scope="ACCOUNTANT"
+        )
+    
+    logger.info(f"✅ Firm work item {work_item_id} APPROVED by {user_id}")
+    
+    return {
+        "ok": True,
+        "status": "APPROVED",
+        "message": "Puna u aprovua me sukses"
+    }
+
+
+@api_router.post("/firm/work-items/{work_item_id}/reject")
+async def reject_firm_work_item(work_item_id: str, user_id: str, comment: str):
+    """
+    Reject a work item with required reason.
+    AUTHORIZATION: PRO_OWNER + PRO_MANAGER only
+    """
+    await ensure_demo_data()
+    
+    if not comment or not comment.strip():
+        raise HTTPException(
+            status_code=400,
+            detail="Arsyeja e refuzimit është e detyrueshme"
+        )
+    
+    work_item = await db.work_items.find_one({"id": work_item_id}, {"_id": 0})
+    if not work_item:
+        raise HTTPException(status_code=404, detail="Puna nuk u gjet")
+    
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    firm_id = work_item.get("firm_id")
+    
+    # Check membership
+    membership = await db.firm_members.find_one(
+        {"firm_id": firm_id, "user_id": user_id},
+        {"_id": 0}
+    )
+    
+    if not membership:
+        raise HTTPException(status_code=403, detail="Nuk jeni anëtar i kësaj zyre")
+    
+    role_in_firm = membership.get("role_in_firm", "STAFF")
+    
+    # RBAC: Only OWNER/ADMIN/PARTNER can reject
+    if role_in_firm == "STAFF":
+        raise HTTPException(
+            status_code=403,
+            detail="Vetëm menaxherët PRO mund të refuzojnë punë"
+        )
+    
+    if work_item.get("status") != "SUBMITTED":
+        raise HTTPException(
+            status_code=400,
+            detail="Vetëm punët SUBMITTED mund të refuzohen"
+        )
+    
+    now = datetime.now(timezone.utc)
+    
+    # Update status
+    await db.work_items.update_one(
+        {"id": work_item_id},
+        {"$set": {
+            "status": "REJECTED",
+            "reviewed_by_user_id": user_id,
+            "reviewed_by_name": user.get("name", ""),
+            "reviewed_at": now.isoformat(),
+            "rejection_comment": comment,
+            "updated_at": now.isoformat()
+        }}
+    )
+    
+    # Create audit log
+    await db.unified_audit_logs.insert_one({
+        "id": str(uuid.uuid4()),
+        "entity_type": "WORK_ITEM",
+        "entity_id": work_item_id,
+        "firm_id": firm_id,
+        "business_id": work_item.get("business_id"),
+        "period": work_item.get("period"),
+        "export_job_id": work_item.get("export_job_id"),
+        "actor_user_id": user_id,
+        "actor_role": user.get("role"),
+        "role_in_firm": role_in_firm,
+        "action_type": "WORKITEM_REJECTED",
+        "changes": [{"field": "status", "from": "SUBMITTED", "to": "REJECTED"}],
+        "metadata": {
+            "period": work_item.get("period"),
+            "business_name": work_item.get("business_name"),
+            "rejected_by": user.get("name"),
+            "reason": comment
+        },
+        "source": "api",
+        "created_at": now.isoformat()
+    })
+    
+    # Notify the STAFF who created the work item
+    submitter_id = work_item.get("created_by_user_id")
+    if submitter_id:
+        await create_notification_with_audit(
+            notification_type="WORKITEM_REJECTED",
+            target_role="ACCOUNTANT",
+            recipient_user_id=submitter_id,
+            title="❌ Puna u refuzua",
+            message=f"Puna juaj për {work_item.get('period')} ({work_item.get('business_name')}) u refuzua: {comment}",
+            firm_id=firm_id,
+            business_id=work_item.get("business_id"),
+            business_name=work_item.get("business_name"),
+            cta={
+                "label": "Shiko Arsyen",
+                "action": "view_work_item",
+                "work_item_id": work_item_id
+            },
+            meta={
+                "work_item_id": work_item_id,
+                "period": work_item.get("period"),
+                "rejected_by": user.get("name"),
+                "reason": comment
+            },
+            actor_user_id=user_id,
+            scope="ACCOUNTANT"
+        )
+    
+    logger.info(f"✅ Firm work item {work_item_id} REJECTED by {user_id}: {comment}")
+    
+    return {
+        "ok": True,
+        "status": "REJECTED",
+        "message": "Puna u refuzua"
+    }
+
+
 # Include the router in the main app
 app.include_router(api_router)
 
