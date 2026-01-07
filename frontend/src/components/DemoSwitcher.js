@@ -68,8 +68,12 @@ const DemoSwitcher = ({ userId, currentRole, currentPlan, onSwitch }) => {
   const handleSwitch = async (demoConfig) => {
     if (loading) return;
     
-    // Don't switch if already on this plan
-    if (currentPlan?.toUpperCase() === demoConfig.plan && currentRole === demoConfig.role) {
+    // Use URL params for switching (simpler and works with mock auth)
+    const currentUrl = new URL(window.location.href);
+    const currentUserParam = currentUrl.searchParams.get('user');
+    
+    // Don't switch if already on this user type
+    if (currentUserParam === demoConfig.urlParam) {
       toast({
         title: "Tashmë në këtë plan",
         description: `Ju jeni tashmë në planin ${demoConfig.name}`,
@@ -80,35 +84,9 @@ const DemoSwitcher = ({ userId, currentRole, currentPlan, onSwitch }) => {
     setLoading(true);
     setSwitchingTo(demoConfig.id);
 
-    try {
-      const response = await axios.post(`${API}/demo/switch`, {
-        user_id: userId,
-        role: demoConfig.role,
-        plan: demoConfig.plan,
-      });
-
-      if (response.data.ok) {
-        toast({
-          title: "✅ Plani u ndryshua",
-          description: `Tani jeni në planin ${demoConfig.name} (${demoConfig.description})`,
-        });
-
-        // Callback to refresh data in parent
-        if (onSwitch) {
-          await onSwitch(response.data);
-        }
-      }
-    } catch (err) {
-      console.error('Demo switch error:', err);
-      toast({
-        title: "Gabim",
-        description: err.response?.data?.detail || "Ndodhi një gabim. Provo përsëri.",
-        variant: "destructive",
-      });
-    } finally {
-      setLoading(false);
-      setSwitchingTo(null);
-    }
+    // Navigate using URL params
+    currentUrl.searchParams.set('user', demoConfig.urlParam);
+    window.location.href = currentUrl.toString();
   };
 
   // Get current plan config for display
