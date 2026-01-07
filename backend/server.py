@@ -2892,15 +2892,16 @@ async def get_current_user(user_id: str):
     role = user.get("role", "")
     if role in ["accountant", UserRole.ACCOUNTANT]:
         eligibility = await compute_accountant_eligibility(user_id)
-        response["active_business_count"] = eligibility["active_business_count"]
+        response["qualifying_business_count"] = eligibility["qualifying_business_count"]
+        response["total_linked_count"] = eligibility["total_linked_count"]
         response["free_eligible"] = eligibility["free_eligible"]
         response["effective_plan_status"] = eligibility["effective_plan_status"]
         
         # If eligible for free, update plan status
         if eligibility["free_eligible"]:
-            response["plan_status_message"] = f"FALAS - Keni {eligibility['active_business_count']} biznese aktive"
+            response["plan_status_message"] = f"FALAS - Keni {eligibility['qualifying_business_count']} biznese të kualifikuara"
         elif eligibility["effective_plan_status"] == "PAID_REQUIRED":
-            response["plan_status_message"] = "Kërkohet abonim 49€/muaj ose 10 biznese aktive"
+            response["plan_status_message"] = f"Kërkohet abonim 49€/muaj ose {ACCOUNTANT_FREE_THRESHOLD} biznese të kualifikuara (me NIPT të verifikuar)"
         elif eligibility["effective_plan_status"] == "TRIAL":
             response["plan_status_message"] = "Trial aktiv"
         elif eligibility["effective_plan_status"] == "ACTIVE":
