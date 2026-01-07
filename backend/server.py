@@ -5372,27 +5372,30 @@ async def create_excel_export(request: CreateExportRequest):
         
         logger.info(f"✅ Export job completed: {export_job.id}")
         
-        # Create notification for accountant
+        # Create notification for accountant with proper CTA and metadata
         # P0 SECURITY: Use ACCOUNTANT scope
         if business.get("accountant_id"):
-            notification = Notification(
-                scope=NotificationScope.ACCOUNTANT,
+            # Determine period from export job or default
+            period_display = doc.get("period", datetime.now().strftime("%B %Y"))
+            
+            await create_notification_with_audit(
+                notification_type=NotificationType.EXPORT_READY.value,
+                recipient_role="accountant",
                 recipient_user_id=business["accountant_id"],
-                accountant_id=business["accountant_id"],
-                to_user_id=business["accountant_id"],  # Legacy
+                title=f"📊 Excel export gati - {business['name']}",
+                message=f"Excel export gati për Biznesin {business['name']}. Kliko për ta shkarkuar.",
                 business_id=business["id"],
                 business_name=business["name"],
-                type=NotificationType.EXPORT_READY,
-                title="Excel export gati",
-                message=f"Excel export gati për Biznesin {business['name']}",
-                export_job_id=export_job.id,
-                is_read=False,
-                created_at=datetime.now(timezone.utc)
+                accountant_id=business["accountant_id"],
+                cta=build_export_cta(export_job.id, business["id"]),
+                meta=build_export_meta(
+                    period=period_display,
+                    invoice_count=3,
+                    file_name=str(file_path),
+                    business_identifier=business.get("business_identifier", business.get("nipt"))
+                ),
+                scope=NotificationScope.ACCOUNTANT
             )
-            
-            notif_doc = notification.model_dump()
-            notif_doc["created_at"] = notif_doc["created_at"].isoformat()
-            await db.notifications.insert_one(notif_doc)
             
             logger.info(f"🔔 Notification created for accountant {business['accountant_id']}")
         
