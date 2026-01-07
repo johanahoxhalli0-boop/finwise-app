@@ -180,6 +180,10 @@ class NotificationType(str, Enum):
     STAFF_TASK_COMPLETED = "STAFF_TASK_COMPLETED"   # Staff completed task
     STAFF_TASK_FAILED = "STAFF_TASK_FAILED"         # Staff task failed
     AUDIT_SUMMARY = "AUDIT_SUMMARY"                 # Audit summary event
+    # WorkItem notifications (NEW - for Firm workflow)
+    STAFF_WORK_SUBMITTED = "STAFF_WORK_SUBMITTED"   # Staff submitted work for review
+    WORK_APPROVED = "WORK_APPROVED"                 # Work approved by PRO
+    WORK_REJECTED = "WORK_REJECTED"                 # Work rejected by PRO
     # Legacy
     PRO_SUBSCRIPTION_WARNING = "PRO_SUBSCRIPTION_WARNING"
     PRO_SUBSCRIPTION_EXPIRED = "PRO_SUBSCRIPTION_EXPIRED"
