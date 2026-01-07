@@ -976,24 +976,49 @@ const DashboardPage = () => {
               <CardContent className="space-y-4">
                 {/* Shkarko Excel */}
                 <div className="space-y-1">
-                  <FeatureButton
-                    feature={FEATURES.DOWNLOAD_EXCEL}
-                    icon={Download}
-                    onClick={handleDownloadExcel}
-                    variant="outline"
-                    loading={downloadLoading}
-                    canAccessFeature={canAccessFeature}
-                    disabled={isAccountant && !currentBusinessInfo?.id}
-                    data-testid="btn-download-excel"
-                  >
-                    {isAccountant && currentBusinessInfo?.name 
-                      ? `Shkarko Excel – ${currentBusinessInfo.name}`
-                      : 'Shkarko Excel'
-                    }
-                  </FeatureButton>
+                  {/* Accountant without selected business - disabled with tooltip */}
+                  {isAccountant && !selectedBusinessId ? (
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <div>
+                            <Button
+                              variant="outline"
+                              disabled
+                              className="w-full justify-start opacity-60 cursor-not-allowed"
+                              data-testid="btn-download-excel-disabled"
+                            >
+                              <Download className="w-4 h-4 mr-2" />
+                              Shkarko Excel
+                            </Button>
+                          </div>
+                        </TooltipTrigger>
+                        <TooltipContent side="top" className="max-w-xs">
+                          <p>⚠️ Zgjidhni një biznes nga lista "Bizneset e mia" për të shkarkuar Excel</p>
+                        </TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
+                  ) : (
+                    <FeatureButton
+                      feature={FEATURES.DOWNLOAD_EXCEL}
+                      icon={Download}
+                      onClick={handleDownloadExcel}
+                      variant="outline"
+                      loading={downloadLoading}
+                      canAccessFeature={canAccessFeature}
+                      data-testid="btn-download-excel"
+                    >
+                      {isAccountant && currentBusinessInfo?.name 
+                        ? `Shkarko Excel – ${currentBusinessInfo.name}`
+                        : 'Shkarko Excel'
+                      }
+                    </FeatureButton>
+                  )}
                   <p className="text-xs text-muted-foreground px-1">
                     {isAccountant 
-                      ? `Shkarko Excel-in për ${currentBusinessInfo?.name || 'biznesin e zgjedhur'}.`
+                      ? (selectedBusinessId 
+                          ? `Shkarko Excel-in për ${currentBusinessInfo?.name || 'biznesin e zgjedhur'}.`
+                          : 'Zgjidhni një biznes nga lista më sipër.')
                       : 'Shkarko Excel-in për përdorim personal/arkivim. Nuk dërgohet te kontabilisti.'
                     }
                   </p>
