@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -12,7 +12,7 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { 
   FileSpreadsheet, Send, Calendar, Receipt, Calculator, Loader2, 
   AlertTriangle, UserCircle, Table2, CheckCircle2, Clock, Check,
-  Flag, Edit3, X, Save, Lock
+  Flag, Edit3, X, Save, Lock, Crown, Building2
 } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import axios from 'axios';
@@ -29,9 +29,12 @@ const SendExcelModal = ({
   onInvoicesChange,
   onInvoiceAction,
   businessName = "Demo Biznes SH.P.K",
+  businessId = "demo-business-001",
   businessUserId = "demo-user-123",
   userRole = "business",
-  excelPreview = null
+  userId = null,
+  excelPreview = null,
+  onSubmitToPro = null  // Callback for submitting to Kontabilist PRO
 }) => {
   const [invoices, setInvoices] = useState(initialInvoices);
   const [editingInvoice, setEditingInvoice] = useState(null);
@@ -39,8 +42,15 @@ const SendExcelModal = ({
   const [actionLoading, setActionLoading] = useState(null);
   const [editForm, setEditForm] = useState({});
   const [flagComment, setFlagComment] = useState('');
+  
+  // Firm membership state
+  const [firmMembership, setFirmMembership] = useState(null);
+  const [loadingMembership, setLoadingMembership] = useState(false);
+  const [submittingToPro, setSubmittingToPro] = useState(false);
+  const [submittedToPro, setSubmittedToPro] = useState(false);
 
   const isAccountant = userRole === 'accountant';
+  const actualUserId = userId || businessUserId;
 
   // Sync invoices when prop changes
   React.useEffect(() => {
