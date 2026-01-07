@@ -3533,15 +3533,99 @@ async def get_nipt_status(business_id: str):
             "nipt": None,
             "nipt_verified": False,
             "nipt_verified_at": None,
+            "nipt_verification_requested": False,
             "message": "Biznesi nuk u gjet"
         }
     
     return {
         "business_id": business_id,
+        "name": business.get("name"),
         "nipt": business.get("nipt"),
         "nipt_verified": business.get("nipt_verified", False),
         "nipt_verified_at": business.get("nipt_verified_at"),
-        "nipt_verified_by": business.get("nipt_verified_by")
+        "nipt_verified_by": business.get("nipt_verified_by"),
+        "nipt_verification_requested": business.get("nipt_verification_requested", False),
+        "nipt_verification_requested_at": business.get("nipt_verification_requested_at")
+    }
+
+
+@api_router.get("/accountant/linked-businesses")
+async def get_linked_businesses(user_id: str):
+    """Get all businesses linked to an accountant with their NIPT status"""
+    
+    # Get accountant user
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    if user.get("role") not in ["accountant", UserRole.ACCOUNTANT]:
+        raise HTTPException(status_code=400, detail="Ky endpoint është vetëm për kontabilistët")
+    
+    linked_business_ids = user.get("linked_business_ids", [])
+    
+    if not linked_business_ids:
+        return {
+            "user_id": user_id,
+            "total_count": 0,
+            "businesses": [],
+            "message": "Nuk keni biznese të lidhura"
+        }
+    
+    # Get all linked businesses
+    businesses = await db.businesses.find(
+        {"id": {"$in": linked_business_ids}},
+        {"_id": 0}
+    ).to_list(1000)
+    
+    # Enrich with subscription status for each business owner
+    enriched_businesses = []
+    qualifying_count = 0
+    
+    for biz in businesses:
+        owner_id = biz.get("owner_user_id")
+        
+        # Get owner's subscription status
+        sub = await db.subscriptions.find_one({"user_id": owner_id}, {"_id": 0})
+        
+        is_paid_active = False
+        subscription_status = "none"
+        subscription_plan = "none"
+        
+        if sub:
+            subscription_status = sub.get("status", "none")
+            subscription_plan = sub.get("plan_id", "none")
+            # Check if it's a PAID ACTIVE Business subscription (not trial)
+            if (subscription_status in ["active", SubscriptionStatus.ACTIVE] and 
+                subscription_plan.lower() in ["business", "biznes"]):
+                is_paid_active = True
+        
+        # Check if this business qualifies for the free accountant plan
+        is_nipt_verified = biz.get("nipt_verified", False)
+        is_qualifying = is_nipt_verified and is_paid_active
+        
+        if is_qualifying:
+            qualifying_count += 1
+        
+        enriched_businesses.append({
+            "id": biz.get("id"),
+            "name": biz.get("name"),
+            "nipt": biz.get("nipt"),
+            "nipt_verified": is_nipt_verified,
+            "nipt_verified_at": biz.get("nipt_verified_at"),
+            "nipt_verification_requested": biz.get("nipt_verification_requested", False),
+            "owner_subscription_status": subscription_status,
+            "owner_subscription_plan": subscription_plan,
+            "is_paid_active": is_paid_active,
+            "is_qualifying": is_qualifying
+        })
+    
+    return {
+        "user_id": user_id,
+        "total_count": len(enriched_businesses),
+        "qualifying_count": qualifying_count,
+        "required_for_free": ACCOUNTANT_FREE_THRESHOLD,
+        "is_free_eligible": qualifying_count >= ACCOUNTANT_FREE_THRESHOLD,
+        "businesses": enriched_businesses
     }
 
 
