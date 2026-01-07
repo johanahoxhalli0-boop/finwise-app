@@ -5066,10 +5066,74 @@ async def create_excel_export(request: CreateExportRequest):
 
 @api_router.get("/notifications", response_model=List[NotificationResponse])
 async def get_notifications(user_id: str):
-    """Get notifications for a user (newest first)"""
+    """
+    Get notifications for a user (newest first).
+    
+    Filtering by role:
+    - BUSINESS: Only notifications for own business + user-specific notifications
+    - ACCOUNTANT/KONTABILIST_PRO: Notifications for all linked businesses
+    - ADMIN: All notifications
+    """
+    
+    # Get user info for role-based filtering
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        return []
+    
+    user_role = user.get("role", "business")
+    user_business_id = user.get("business_id")
+    linked_business_ids = user.get("linked_business_ids", [])
+    is_admin = user.get("is_admin", False) or user_role == "admin"
+    
+    # Build query based on role
+    if is_admin:
+        # Admin sees all notifications targeted to them or global admin notifications
+        query = {
+            "$or": [
+                {"to_user_id": user_id},
+                {"target_role": "admin"}
+            ]
+        }
+    elif user_role in ["accountant", "kontabilist_pro"]:
+        # Accountant/PRO sees:
+        # - Notifications directly to them
+        # - Notifications for any of their linked businesses
+        query = {
+            "$or": [
+                {"to_user_id": user_id},
+                {"business_id": {"$in": linked_business_ids}} if linked_business_ids else {"to_user_id": user_id}
+            ]
+        }
+    else:
+        # Business user sees ONLY:
+        # - Notifications directly to them
+        # - Notifications for their own business
+        # - User-specific notifications (trial, subscription, etc.)
+        business_specific_types = [
+            "EXPORT_READY", "INVOICE_FLAG", "INVOICE_APPROVED",
+            "TRIAL_WARNING", "TRIAL_EXPIRED", "SUBSCRIPTION_UPDATED",
+            "BUSINESS_ID_VERIFIED", "BUSINESS_ID_REJECTED"
+        ]
+        
+        query = {
+            "$or": [
+                # Direct notifications to this user
+                {"to_user_id": user_id},
+                # Notifications for their business that are business-relevant
+                {
+                    "$and": [
+                        {"business_id": user_business_id},
+                        {"type": {"$in": business_specific_types}}
+                    ]
+                } if user_business_id else {"to_user_id": user_id}
+            ]
+        }
+        
+        # Exclude notifications meant for accountants/admins
+        query["target_role"] = {"$nin": ["admin", "accountant"]}
     
     notifications = await db.notifications.find(
-        {"to_user_id": user_id},
+        query,
         {"_id": 0}
     ).sort("created_at", -1).to_list(100)
     
