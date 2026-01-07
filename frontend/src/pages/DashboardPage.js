@@ -877,12 +877,19 @@ const DashboardPage = () => {
                     variant="outline"
                     loading={downloadLoading}
                     canAccessFeature={canAccessFeature}
+                    disabled={isAccountant && !currentBusinessInfo?.id}
                     data-testid="btn-download-excel"
                   >
-                    Shkarko Excel
+                    {isAccountant && currentBusinessInfo?.name 
+                      ? `Shkarko Excel – ${currentBusinessInfo.name}`
+                      : 'Shkarko Excel'
+                    }
                   </FeatureButton>
                   <p className="text-xs text-muted-foreground px-1">
-                    Shkarko Excel-in për përdorim personal/arkivim. Nuk dërgohet te kontabilisti.
+                    {isAccountant 
+                      ? `Shkarko Excel-in për ${currentBusinessInfo?.name || 'biznesin e zgjedhur'}. Nuk dërgohet te kontabilisti.`
+                      : 'Shkarko Excel-in për përdorim personal/arkivim. Nuk dërgohet te kontabilisti.'
+                    }
                   </p>
                 </div>
 
