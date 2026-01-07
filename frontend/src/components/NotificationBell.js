@@ -202,6 +202,14 @@ const NotificationBell = () => {
           ctaIcon: CreditCard,
           ctaColor: 'bg-red-600 hover:bg-red-700',
         };
+      case 'VERIFICATION_REQUEST':
+        return {
+          icon: Shield,
+          bgColor: 'bg-violet-100 text-violet-600',
+          ctaText: 'Hap Verifikimet',
+          ctaIcon: Shield,
+          ctaColor: 'bg-violet-600 hover:bg-violet-700',
+        };
       case 'EXPORT_READY':
       default:
         return {
