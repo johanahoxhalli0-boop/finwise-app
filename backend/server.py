@@ -3436,12 +3436,51 @@ async def request_nipt_verification(business_id: str, user_id: str):
         }}
     )
     
+    # Create notification for all admin users
+    business_name = business.get("name", "Biznes pa emër")
+    nipt_value = business.get("nipt", "")
+    
+    # Mask NIPT - show only last 4 characters
+    if len(nipt_value) > 4:
+        nipt_masked = "****" + nipt_value[-4:]
+    else:
+        nipt_masked = nipt_value
+    
+    # Find all admin users
+    admin_users = await db.users.find(
+        {"$or": [{"is_admin": True}, {"role": "admin"}]},
+        {"_id": 0, "id": 1}
+    ).to_list(100)
+    
+    # Create notification for each admin
+    for admin in admin_users:
+        notification = {
+            "id": str(uuid.uuid4()),
+            "to_user_id": admin["id"],
+            "business_id": business_id,
+            "business_name": business_name,
+            "type": NotificationType.VERIFICATION_REQUEST,
+            "title": "Kërkesë e re verifikimi",
+            "message": f"{business_name} dërgoi NIPT për verifikim (AL: {nipt_masked}).",
+            "target_role": "ADMIN",
+            "metadata": {
+                "businessId": business_id,
+                "country": "AL",
+                "type": "NIPT",
+                "requested_by": user_id
+            },
+            "is_read": False,
+            "created_at": now.isoformat()
+        }
+        await db.notifications.insert_one(notification)
+    
     return {
         "ok": True,
         "business_id": business_id,
         "nipt": business.get("nipt"),
         "status": "pending_verification",
-        "message": "Kërkesa për verifikim u dërgua. Administratori do ta verifikojë."
+        "message": "Kërkesa për verifikim u dërgua. Administratori do ta verifikojë.",
+        "admins_notified": len(admin_users)
     }
 
 
