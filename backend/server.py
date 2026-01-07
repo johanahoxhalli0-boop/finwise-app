@@ -49,6 +49,18 @@ TRIAL_DURATION_DAYS = 7
 # Accountant free eligibility threshold (>=10 active businesses = FREE accountant plan)
 ACCOUNTANT_FREE_THRESHOLD = 10
 
+# Progress Tier Thresholds for Accountant
+ACCOUNTANT_TIERS = [
+    {"label": "Plani Falas", "min": 0, "max": 9, "target": 10},
+    {"label": "Rritje", "min": 10, "max": 49, "target": 50},
+    {"label": "Shkallë", "min": 50, "max": 99, "target": 100},
+    {"label": "100+", "min": 100, "max": None, "target": None},
+]
+
+# Rate Limits for Anti-Fake Protection
+MAX_PENDING_INVITES_PER_ACCOUNTANT = 20
+INVITE_TOKEN_EXPIRY_DAYS = 7
+
 # Plan Pricing (Single Source of Truth)
 PLAN_PRICES = {
     "BUSINESS": 19.99,
