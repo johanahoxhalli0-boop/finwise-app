@@ -15,10 +15,10 @@ const PLAN_HIERARCHY = {
   business: 2,  // New plan name
   kontabilist: 3,
   accountant: 3,  // New plan name
-  enterprise: 4,  // New Enterprise plan
+  kontabilist_pro: 4,  // New Kontabilist PRO plan
   BUSINESS: 2,    // Uppercase version
   ACCOUNTANT: 3,  // Uppercase version
-  ENTERPRISE: 4,  // Uppercase version
+  KONTABILIST_PRO: 4,  // Uppercase version
 };
 
 // Feature definitions with required plan
@@ -51,19 +51,19 @@ export const FEATURES = {
     description: 'Analiza dhe raporte vizuale për performancën e biznesit',
   },
   
-  // Enterprise-only features
+  // Kontabilist PRO-only features
   API_ACCESS: {
     id: 'api_access',
     name: 'API Akses',
-    requiredPlan: 'enterprise',  // Now requires Enterprise plan
-    description: 'Lidhje teknike për integrim direkt me sisteme të jashtme (ERP, programe kontabiliteti ose sisteme financiare). Vetëm për planin Enterprise.',
+    requiredPlan: 'kontabilist_pro',  // Now requires Kontabilist PRO plan
+    description: 'Lidhje teknike për integrim direkt me sisteme të jashtme (ERP, programe kontabiliteti ose sisteme financiare). Vetëm për planin Kontabilist PRO.',
   },
   
   // Kontabilist/Accountant features
   MULTI_BUSINESS: {
     id: 'multi_business',
     name: 'Multi-Biznes',
-    requiredPlan: 'enterprise',  // Now requires Enterprise plan
+    requiredPlan: 'kontabilist_pro',  // Now requires Kontabilist PRO plan
     description: 'Menaxhoni shumë biznese në një llogari',
   },
   PRIORITY_SUPPORT: {
@@ -89,7 +89,7 @@ export const getPlanDisplayName = (planId) => {
     case 'business': return 'Biznes';
     case 'kontabilist':
     case 'accountant': return 'Kontabilist';
-    case 'enterprise': return 'Enterprise';
+    case 'kontabilist_pro': return 'Kontabilist PRO';
     default: return planId;
   }
 };
@@ -102,7 +102,7 @@ export const getPlanPrice = (planId, yearly = false) => {
     business: { monthly: 25, yearly: 250 },
     kontabilist: { monthly: 49, yearly: 490 },
     accountant: { monthly: 49, yearly: 490 },
-    enterprise: { monthly: 99, yearly: 990 },
+    kontabilist_pro: { monthly: 99, yearly: 990 },
   };
   const plan = prices[planId?.toLowerCase()] || { monthly: 0, yearly: 0 };
   return yearly ? plan.yearly : plan.monthly;
