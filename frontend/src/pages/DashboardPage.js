@@ -1437,6 +1437,18 @@ const DashboardPage = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* NIPT Management Modal */}
+      <NIPTManagementModal
+        isOpen={showNIPTModal}
+        onClose={() => setShowNIPTModal(false)}
+        userId={CURRENT_USER_ID}
+        userRole={userRole}
+        onUpdate={() => {
+          fetchEligibility();
+          fetchUserInfo();
+        }}
+      />
       
       {/* Toast notifications */}
       <Toaster />
