@@ -1,149 +1,156 @@
 <analysis>**original_problem_statement:**
-The user wants to implement a comprehensive set of features:
-1.  **Business Onboarding Flow:** Create a secure, mandatory onboarding process for new  users. After their first login, they must be redirected to a setup form to provide their , , and a one-time-set  (like NIPT, NUI, etc.). This identifier must be verified by an . The  plan price must be updated to **€19.99/month**. CRITICALLY, this entire flow must not interfere with the existing 7-day free trial logic.
-2.  **Audit Logging:** Implement a write-only audit log for all export-related actions (, ). The logs should be visible only to  and  roles. No UI is required for viewing logs at this stage.
-3.  **Role-Based Access Control (RBAC):** Formalize a server-side permission system based on roles (, , , ). The frontend UI should hide or disable actions the user is not permitted to perform.
-4.  **Enterprise Cross-Company Reporting:** Create an MVP of a read-only, aggregated report view, strictly gated for  users, showing combined data from all their linked businesses.
+The user's primary goal for this session was to introduce a multi-business management capability for the  role. This involved several smaller, dependent tasks.
+
+**PRODUCT REQUIREMENTS:**
+1.  **Multi-Business for Accountant (P0):** Create a My Businesses dashboard for the  role, seeded with 10 demo businesses. The UI should feature a searchable list. Selecting a business must make the Download Excel action specific to that selected business, with the modal clearly showing the business's name, ID, and country. The download button should be disabled if no business is selected.
+2.  **Download Modal UX Improvment:** Refine the Download Excel modal to be more compact, use vertical scrolling for the invoice table, and display role-aware text (e.g., hide certain messages for the  role).
+3.  **UI Permission Cleanup:** Ensure the NIPT Verification card and its related functionality are hidden from the  role and are only visible to  and  roles. The user's role should be sourced reliably from the  endpoint.
+4.  **Add Business Flow:** Implement a flow for  and  users to add new businesses by providing a name, country, and a unique identifier. These new businesses require  verification. The flow should include sending email invites.
+5.  **Accountant Free Plan Logic:** Implement a progress counter for accountants () that tracks verified businesses. Upon reaching 10, the accountant's plan should automatically become free. The counter should continue to track progress through higher tiers (e.g., 10-49, 50-99).
+6.  **Unified Audit Log:** Implement a comprehensive, write-only audit log for all sensitive actions (invoice edits, approvals, status changes, Excel exports).
+7.  **Rebrand Enterprise Plan:** Rename the Enterprise plan to Kontabilist PRO throughout the application, including pricing pages, UI copy, and backend logic.
+8.  **Filter Notifications:** The current task is to filter notifications so that  users only see alerts relevant to their own business, while accountants see notifications for all their linked businesses.
 
 **User's preferred language**: Albanian. The next agent MUST respond in Albanian.
 
 **what currently exists?**
-The application is a full-stack project (React/FastAPI/MongoDB) featuring a complete subscription, trial, and demo system. The agent has recently completed a robust NIPT verification flow for accountants and made significant UX/safety improvements to the Excel export feature.
-
-Backend models and endpoints have been created for the new tasks (Audit Logging, RBAC, Business Onboarding, Enterprise Reporting), but the implementation is only partially complete and not fully integrated with the frontend.
+The application is a full-stack project (React/FastAPI/MongoDB). In this session, the agent successfully implemented a multi-business dashboard for accountants, including a per-business Excel export function. A complete Add Business flow with admin verification and progress tiers for the accountant's free plan was also built. The Enterprise plan was successfully rebranded to Kontabilist PRO. A comprehensive backend for a new unified audit logging system has been put in place. The agent has just started working on filtering notifications by user role.
 
 **Last working item**:
--   **Last item agent was working**: The agent had just started implementing the **Business Onboarding Flow**. The backend was prepared by adding new data models (, , ), updating the  model, and creating the necessary API endpoints (, ).
+-   **Last item agent was working**: Fixing a bug in the notification system. The  endpoint was returning notifications for other businesses to  users, which is incorrect. The agent attempted to fix this by adding a more specific MongoDB query filter in .
 -   **Status**: IN PROGRESS
--   **Agent Testing Done**: N
--   **Which testing method agent to use?**: both
+-   **Agent Testing Done**: N (Agent's  test confirmed the bug still exists).
+-   **Which testing method agent to use?**: backend testing agent
 -   **User Testing Done**: N
 
 **All Pending/In progress Issue list**:
--   **Issue 1: Enterprise Dashboard UI Failure (P0)**
-    -   **Attempted fixes**: The agent correctly set up the backend API to return the right permissions () for the enterprise user. However, the frontend  fails to display the Cross-Company Overview card because it incorrectly identifies the user's role, showing Biznes or Kontabilist instead of Enterprise.
+-   **Issue 1: Incorrect Notification Filtering for Business Role (P0)**
+    -   **Attempted fixes**: The agent modified the  endpoint in  to include an  clause in the MongoDB query, intending to fetch notifications specific to the business user's  or user-specific notification types. However, testing showed that business users are still seeing notifications for other businesses (e.g., verification events).
     -   **Next debug checklist**:
-        1.  In , investigate how the  state is being set. It seems to be conflicting with the more detailed flags coming from the  endpoint.
-        2.  Ensure that the React context and  hooks correctly process the  flag from the permissions API and trigger a re-render to show the enterprise-specific components.
-        3.  The source of truth for UI rendering should be the  object, not just the basic  string.
-    -   **Why fix this issue and what will be achieved with the fix?**: This is a blocker for the Enterprise Cross-Company Reporting feature. Fixing it will make the feature visible as intended.
+        1.  In , review the logic inside the  endpoint. The query logic for the  role is likely too broad.
+        2.  The query should strictly filter by the user's . The condition should be structured to ensure notifications without a  (like ) are still fetched if they are user-specific, but global or other-business notifications are excluded.
+        3.  Refine the MongoDB query to be more restrictive. It should look something like this for a business user: .
+        4.  Verify the fix by running a  command for a business user () and ensuring only relevant notifications are returned.
+    -   **Why fix this issue and what will be achieved with the fix?**: This is a data privacy and UX issue. Fixing it will ensure users only see notifications relevant to them, completing the user's latest request.
     -   **Status**: IN PROGRESS
-    -   **Is recurring issue?**: Y
-    -   **Should Test frontend/backend/both after fix?**: frontend
+    -   **Is recurring issue?**: N
+    -   **Should Test frontend/backend/both after fix?**: backend
     -   **Blocked on other issue**: No.
 
 **In progress Task List**:
--   **Task 1: Complete Business Onboarding Flow (P0)**
-    -   **Where to resume**: The backend is ready. The next steps are on the frontend:
-        1.  **Pricing Page ():** Update the Business plan card to show the new price of **€19.99/month**.
-        2.  **Create Setup UI:** Build a new page or modal for the Business Setup form ().
-        3.  **Forced Redirect:** In  or , implement logic to check if a  user has completed their profile. If  is false, force a redirect to the new setup UI and disable dashboard actions.
-        4.  **Update Dashboard ():** Add a read-only card to display the  and its verification status (/).
-    -   **What will be achieved with this?**: A complete, secure onboarding flow for new business users.
+-   **Task 1: Complete Notification Filtering (P0)**
+    -   **Where to resume**: Debugging the MongoDB query in the  and  endpoints in .
+    -   **What will be achieved with this?**: A correctly functioning notification system where users see role-appropriate alerts.
     -   **Status**: IN PROGRESS
-    -   **Should Test frontend/backend/both after fix?**: both
-    -   **Blocked on something**: No.
-
--   **Task 2: Finalize RBAC & Audit Logging Integration (P1)**
-    -   **Where to resume**: The backend foundation for both features is in place (endpoints, models, logging calls).
-        1.  **RBAC Frontend Integration:** The frontend needs to be systematically updated to use the new permission flags from  to conditionally render/disable UI elements (e.g., buttons, cards). Currently, it relies on a simpler  flag.
-        2.  **Audit Logging Testing:** The backend logging needs to be tested to ensure records are created for all specified export actions without fail.
-    -   **What will be achieved with this?**: A secure application where user actions are governed by server-side permissions and critical operations are logged for auditing.
-    -   **Status**: IN PROGRESS
-    -   **Should Test frontend/backend/both after fix?**: both
-    -   **Blocked on something**: No.
+    -   **Should Test frontend/backend/both after fix?**: backend
+    -   **Blocked on something**: Blocked on fixing Issue #1.
 
 **Upcoming and Future Tasks**
 -   **Upcoming Tasks:**
-    -   **(P1) Real User Authentication**: Replace the mock  header with a secure JWT-based system.
+    -   **(P1) Frontend for Audit Log**: Implement the Historia (History) tab in the Invoice Modal in . This UI will fetch and display data from the  endpoint.
+    -   **(P1) Admin Verification UI**: Create a new admin page to display pending business verifications from  and allow approval/rejection via .
+    -   **(P1) Business Invite Acceptance Flow**: Create a frontend page at  to handle user signup/login for invited businesses.
 -   **Future Tasks:**
-    -   **(P2) Full API Akses Implementation**: Build the actual API functionality gated by the Enterprise plan.
-    -   **(P2) Real-time Notifications**: Upgrade the notification system from HTTP polling to WebSockets.
+    -   **(P2) Complete Business Onboarding Flow**: Force new  users to a setup form after their first login (backend is partially ready).
+    -   **(P2) Real User Authentication**: Replace the mock authentication system with a secure JWT-based implementation.
+    -   **(P2) Full API Akses Implementation**: Build out the API features promised in the Kontabilist PRO plan.
+    -   **(P2) Code Refactoring**: Modularize the monolithic  and .
 
 **Completed work in this session**
--   **NIPT Verification System:** Fully implemented the backend logic and frontend UI for accountants to manage and verify business NIPTs, securing the free plan.
--   **Admin In-App Notifications:** Created a new notification flow and admin page () for handling new NIPT verification requests.
--   **Excel Export UX & Safety:** Enhanced the Excel export feature by adding business identity metadata to the file content and dynamically generating the filename (e.g., ).
--   **Refined Shkarko Excel Modal:** Redesigned the download modal for Accountants to be more compact, clear, and context-aware, while preserving the original UI for Business users.
--   **Critical Bug Fixes:** Resolved multiple bugs related to role detection and access permissions that were causing UI inconsistencies and blocking features.
+-   **Multi-Business Dashboard**: Implemented the Bizneset e mia UI for accountants with search, selection, and context-aware Excel exports.
+-   **Add Business & Invite System**: Built the complete backend/frontend flow for accountants to add new businesses, which then await admin verification. This included progress tiers for the free plan.
+-   **Unified Audit Log (Backend)**: Created and integrated a new, unified audit logging system for all major invoice and export actions. Created new endpoints (, ) to access this data.
+-   **Rebranded Enterprise to Kontabilist PRO**: Systematically replaced all instances of Enterprise with Kontabilist PRO in the UI, backend logic, and database models.
+-   **NIPT UI Cleanup**: Successfully restricted the NIPT verification UI to  and  roles, hiding it from  users.
 
 **Earlier issues found/mentioned but not fixed**
--   **Issue 1: Linting Errors**: Present in  and . User explicitly requested to ignore these for now.
--   **Issue 2: Code Refactoring**: Both  (now >3,500 lines) and  (contains the entire pricing page) are prime candidates for refactoring. The user has explicitly forbidden this to prioritize feature delivery.
+-   **Issue 1: Demo User Role Instability**: The  (business user) has its role incorrectly reset to  intermittently, likely due to flawed logic in the  function in . This caused multiple test failures that required manual database corrections.
+-   **Issue 2: Code Refactoring**: User has explicitly deferred refactoring of  and .
+-   **Issue 3: Linting Errors**: User has asked to ignore linting errors for now.
+
+**Known issue recurrence from previous fork**
+-   **Issue recurrence**: Role-based rendering bugs. The previous fork had an issue with the Enterprise dashboard UI. This session saw a similar pattern where the  role was consistently misidentified, causing the wrong UI to be rendered.
+-   **Recurrence count**: This type of bug appeared at least 4 times in this session.
+-   **Status**: RESOLVED on a case-by-case basis, but the underlying fragility in role management and seed data logic remains a risk.
 
 **Code Architecture**
 
 
 **Key Technical Concepts**
--   **Backend**: FastAPI, Pydantic, MongoDB (motor), . New concepts include models for RBAC (), Audit Logging (), and Business Onboarding ().
--   **Frontend**: React (Hooks, Context), , , conditional rendering based on roles and permission flags.
+-   **Backend**: FastAPI, Pydantic, MongoDB (motor).
+-   **Frontend**: React (Hooks, Context), , .
+-   **Core Logic**: Heavy reliance on Role-Based Access Control (RBAC) to conditionally render UI and protect API endpoints. The roles are , , , .
+-   **Data Seeding**: A startup function  in  creates demo users and data, but has a recurring bug that corrupts user roles.
 
 **key DB schema**
 -   **users**: 
--   **businesses**:  (new onboarding fields)
--   **audit_logs**: (New collection) 
--   **notifications**: Updated to support  and new types: , .
+-   **businesses**: 
+-   **unified_audit_logs**: (New Collection) 
+-   **notifications**: 
+
+**changes in tech stack**
+-   None.
 
 **All files of reference**
--   : The monolithic backend file, containing all new logic.
--   : The central hub for most frontend UI changes and logic.
--   : Contains the main router and is responsible for initial user context.
--   : Updated to handle new notification types.
--   : New page for admin actions.
+-   : The single source of all backend logic. All new features from this session are in this file.
+-   : The central component for all frontend changes, including the multi-business UI and new modals.
+-   : Contains the pricing page, which was updated for the Kontabilist PRO rebrand.
+-   : Contains test plans and results used for invoking testing sub-agents.
 
 **Areas that need refactoring**:
--   **/app/backend/server.py**: Critically needs to be modularized. Its size and complexity are becoming unsustainable.
--   **/app/frontend/src/pages/DashboardPage.js**: Over 1,600 lines long and handles too many responsibilities. Logic should be extracted into custom hooks and smaller components.
--   **/app/frontend/src/App.js**: Still contains the entire pricing page implementation, which should be its own component.
+-   : This monolithic file is now over 5,000 lines and is extremely difficult to maintain. It needs to be broken down into multiple files by feature (e.g., , , ).
+-   : This component is over 2,000 lines and handles logic for all user roles. It should be broken down into smaller, role-specific components and custom hooks.
 
 **key api endpoints**
--   : Submits the business onboarding form.
--   : Allows an admin to verify a business ID.
--   : Fetches detailed action permissions for the current user.
--   : Retrieves audit logs (Admin/Enterprise only).
--   : Retrieves cross-company aggregated data (Enterprise only).
+-   : Creates a new business invite.
+-   : Allows an admin to verify a new business.
+-   : Fetches unified audit logs with filters.
+-   : Fetches the audit history for a single invoice.
+-   : (Currently being fixed) Fetches notifications for a user.
+-   : Fetches linked businesses and progress stats for accountants.
 
 **Critical Info for New Agent**
--   **Follow Instructions Precisely:** The user gives very specific requirements and has explicitly forbidden refactoring and linting fixes for now. Prioritize the requested features over code cleanup.
--   **RBAC is the New Source of Truth:** The application is moving towards using the detailed flags from the  endpoint to control the UI. The frontend is only partially converted; this is a key area to focus on for bug-free feature implementation.
--   **Do Not Touch Trial Logic:** The user has been adamant that the new Business Onboarding flow must not alter, reset, or interfere with the existing 7-day trial system in any way.
--   **Multiple Large Tasks In Progress:** The agent was working on Business Onboarding, Audit Logging, and RBAC simultaneously. These features are intertwined, especially on the backend.
+-   **Language**: Respond in Albanian.
+-   **Priority**: Follow the user's explicit instructions. The current priority is fixing the notification filtering bug.
+-   **Demo User Bug**: Be aware that the  (for ) is unstable. Its role often incorrectly flips to  after a server restart. If you see unexpected UI for the business user, the first step is to manually check and correct this user's role in the database.
+-   **No Refactoring**: The user has strictly forbidden refactoring. You must work within the existing monolithic file structure.
 
 **documents and test reports created in this job**
 -   
 
 **Last 10 User Messages and any pending HUMAN messages**
-1.  **[LATEST - IN PROGRESS]** User requested the implementation of the **Business Onboarding Flow** with a new price of €19.99 for the Business plan.
-2.  **[COMPLETE]** Agent successfully implemented the refined Shkarko Excel modal UI for accountants.
-3.  **[USER]** User requested to refine the Shkarko Excel modal UI.
-4.  **[IN PROGRESS]** Agent is working on the implementation of Audit Logging, RBAC, and Enterprise reporting features.
-5.  **[USER]** User requested the implementation of **Audit Logging, RBAC, and Enterprise cross-company reporting**.
-6.  **[COMPLETE]** Agent successfully debugged and fixed user role detection, making the Enterprise dashboard visible.
-7.  **[COMPLETE]** Agent fixed a critical bug where the Business plan was incorrectly blocked from using features.
-8.  **[COMPLETE]** Agent completed the UX/Safety improvements for Excel exports (file naming, metadata headers).
-9.  **[COMPLETE]** Agent implemented admin notifications for NIPT verification requests.
-10. **[COMPLETE]** Agent finished the implementation of the NIPT verification system for accountants.
+1.  **[LATEST - PENDING]** User requested to filter notifications by context:  users should only see their own notifications.
+2.  **[COMPLETE]** Agent finished renaming Enterprise to Kontabilist PRO.
+3.  **[USER]** User requested to replace Enterprise plan with Kontabilist PRO, providing detailed requirements for the new plan's features and UI copy.
+4.  **[COMPLETE]** Agent finished implementing the unified audit log system (backend part).
+5.  **[USER]** User requested a unified audit log for all sensitive actions, providing a detailed data model and list of actions to log.
+6.  **[COMPLETE]** Agent finished the Add Business invite system.
+7.  **[USER]** User requested the full Add Business flow, including admin verification, accountant progress tiers, and email invites.
+8.  **[COMPLETE]** Agent finished the NIPT UI cleanup task.
+9.  **[USER]** User requested to hide the NIPT UI from the  role, making it an accountant-only feature.
+10. **[COMPLETE]** Agent finished the multi-business dashboard for accountants.
 
 **Project Health Check:**
--   **Broken**: The Enterprise dashboard UI is not consistently rendering the correct role ().
--   **Mocked**: User authentication is still mocked via URL parameters and headers.
+-   **Broken**: Notification filtering by user role.
+-   **Mocked**: User authentication is still done via URL parameters.
+-   **Technical Debt**: A recurring bug in the  function causes the  role to be unstable, leading to repeated test failures and manual fixes.
 
 **3rd Party Integrations**
 -   **Stripe**: Used in Test Mode for subscriptions.
 -   **openpyxl**: Used for generating Excel files.
--   **apscheduler**: Used for background jobs (trial checks).
+-   **apscheduler**: Used for background jobs.
 
 **Testing status**
--   **Testing agent used after significant changes**: YES. It was used multiple times and successfully identified a critical regression that the main agent then fixed.
+-   **Testing agent used after significant changes**: YES. Backend and frontend testing agents were used to validate the multi-business dashboard, NIPT cleanup, Add Business flow, and audit log features.
 -   **Troubleshoot agent used after agent stuck in loop**: NO
--   **Test files created**:  has been consistently updated.
--   **Known regressions**: None currently active, but the UI for the Enterprise role is buggy.
+-   **Test files created**:  was updated before each testing agent invocation.
+-   **Known regressions**: None active, but the demo user role instability is a high risk for future regressions.
 
 **Credentials to test flow:**
+-   Business: 
 -   Accountant: 
--   Business:  (or no parameter)
--   Enterprise: 
+-   Kontabilist PRO: 
 -   Admin: 
 
 **What agent forgot to execute**
-The agent has followed the user's instructions and priorities closely. The main forgotten items are technical debt (refactoring, linting) that the user explicitly deferred. The next logical step, which was just started, is the full frontend implementation of the Business Onboarding flow.</analysis>
+-   The agent did not implement a permanent fix for the recurring  role instability. The issue was patched manually each time it appeared, but the root cause in the  startup script was never addressed, leaving a significant source of potential bugs.</analysis>
