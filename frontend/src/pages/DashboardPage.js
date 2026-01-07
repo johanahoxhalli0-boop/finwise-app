@@ -316,28 +316,61 @@ const DashboardPage = () => {
     }
   };
 
+  // Handle business selection change for accountants
+  const handleBusinessChange = async (businessId) => {
+    setSelectedBusinessId(businessId);
+    await fetchExcelPreview(businessId);
+  };
+
   // Handle "Shkarko Excel" button click - opens preview modal first
   const handleDownloadExcel = async () => {
+    // Guard: Check if accountant has selected a business
+    if (isAccountant && !currentBusinessInfo?.id) {
+      toast({
+        title: "⚠️ Zgjidhni një biznes",
+        description: "Ju lutem zgjidhni një biznes përpara eksportimit.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
     if (checkAccess(FEATURES.DOWNLOAD_EXCEL)) {
       // Refresh preview data before showing modal
-      await fetchExcelPreview();
+      await fetchExcelPreview(selectedBusinessId);
       setShowDownloadModal(true);
     }
   };
 
   // Actually download the Excel file
   const handleConfirmDownload = async () => {
+    // Guard: Check if accountant has selected a business
+    if (isAccountant && !currentBusinessInfo?.id) {
+      toast({
+        title: "⚠️ Zgjidhni një biznes",
+        description: "Ju lutem zgjidhni një biznes përpara eksportimit.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
     setDownloadLoading(true);
     
     try {
+      const params = { user_id: CURRENT_USER_ID };
+      if (selectedBusinessId) {
+        params.business_id = selectedBusinessId;
+      }
+      
       const response = await axios.get(`${API}/excel/download`, {
-        params: { user_id: CURRENT_USER_ID },
+        params,
         responseType: 'blob'
       });
       
       // Get filename from header or use default
       const contentDisposition = response.headers['content-disposition'];
-      let filename = 'faturat.xlsx';
+      let filename = currentBusinessInfo?.name 
+        ? `${currentBusinessInfo.name.replace(/\s+/g, '_')}_FinWise.xlsx`
+        : 'faturat.xlsx';
       if (contentDisposition) {
         const match = contentDisposition.match(/filename="?([^"]+)"?/);
         if (match) filename = match[1];
@@ -356,7 +389,7 @@ const DashboardPage = () => {
       setShowDownloadModal(false);
       toast({
         title: "✅ Excel u shkarkua",
-        description: "Skedari u ruajt në pajisjen tuaj.",
+        description: `Skedari "${filename}" u ruajt në pajisjen tuaj.`,
       });
     } catch (err) {
       toast({
