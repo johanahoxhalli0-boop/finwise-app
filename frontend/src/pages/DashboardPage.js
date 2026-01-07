@@ -1021,38 +1021,139 @@ const DashboardPage = () => {
               </CardContent>
             </Card>
 
-            {/* NIPT Management Card - for Accountants */}
+            {/* Bizneset e mia Card - for Accountants */}
             {isAccountant && (
-              <Card className={eligibilityData?.is_free_eligible ? 'border-emerald-200 bg-emerald-50/30' : 'border-violet-200 bg-violet-50/30'}>
+              <Card className="border-violet-200 bg-violet-50/30">
                 <CardHeader className="pb-3">
                   <CardTitle className="text-lg flex items-center gap-2">
-                    <Shield className="w-5 h-5 text-violet-600" />
+                    <Building2 className="w-5 h-5 text-violet-600" />
+                    Bizneset e mia
+                  </CardTitle>
+                  <CardDescription>
+                    {myBusinesses.length} biznese të lidhura
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {/* Search Box */}
+                  <div className="relative">
+                    <Input
+                      type="text"
+                      placeholder="Kërko sipas emrit ose NIPT..."
+                      value={businessSearch}
+                      onChange={(e) => setBusinessSearch(e.target.value)}
+                      className="pl-3 pr-8 h-9 text-sm border-violet-200 focus:border-violet-400"
+                      data-testid="business-search-input"
+                    />
+                    {myBusinessesLoading && (
+                      <Loader2 className="absolute right-2 top-2 w-4 h-4 animate-spin text-violet-500" />
+                    )}
+                  </div>
+                  
+                  {/* Business List with Vertical Scroll */}
+                  <div className="max-h-[240px] overflow-y-auto space-y-1.5 pr-1" data-testid="my-businesses-list">
+                    {myBusinesses.length === 0 && !myBusinessesLoading ? (
+                      <p className="text-sm text-muted-foreground text-center py-4">
+                        {businessSearch ? 'Asnjë biznes nuk u gjet' : 'Nuk keni biznese të lidhura'}
+                      </p>
+                    ) : (
+                      myBusinesses.map((biz) => (
+                        <div
+                          key={biz.id}
+                          onClick={() => handleSelectBusiness(biz)}
+                          className={`p-2.5 rounded-lg border cursor-pointer transition-all ${
+                            selectedBusinessId === biz.id
+                              ? 'bg-violet-100 border-violet-400 ring-1 ring-violet-300'
+                              : 'bg-white hover:bg-violet-50 border-slate-200 hover:border-violet-300'
+                          }`}
+                          data-testid={`business-item-${biz.id}`}
+                        >
+                          <div className="flex items-start justify-between">
+                            <div className="flex-1 min-w-0">
+                              <p className={`font-medium text-sm truncate ${selectedBusinessId === biz.id ? 'text-violet-900' : 'text-slate-800'}`}>
+                                {biz.name}
+                              </p>
+                              <div className="flex items-center gap-2 mt-0.5">
+                                <code className="text-xs font-mono bg-slate-100 text-slate-600 px-1 py-0.5 rounded">
+                                  {biz.nipt}
+                                </code>
+                                <span className="text-xs text-slate-500">{biz.country_label}</span>
+                              </div>
+                            </div>
+                            {selectedBusinessId === biz.id && (
+                              <CheckCircle2 className="w-4 h-4 text-violet-600 flex-shrink-0 mt-0.5" />
+                            )}
+                          </div>
+                          {/* Invoice Stats Mini */}
+                          <div className="flex items-center gap-3 mt-2 text-xs">
+                            <span className="text-slate-500">
+                              {biz.invoice_count} fat.
+                            </span>
+                            <span className="text-slate-600 font-medium">
+                              €{biz.total_amount?.toLocaleString('sq-AL', { minimumFractionDigits: 0, maximumFractionDigits: 0 }) || '0'}
+                            </span>
+                            {biz.nipt_verified && (
+                              <Badge className="text-xs py-0 px-1.5 bg-emerald-100 text-emerald-700 border-0">
+                                ✓ NIPT
+                              </Badge>
+                            )}
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  {/* Selected Business Info Bar */}
+                  {selectedBusinessId && currentBusinessInfo && (
+                    <div className="bg-violet-100 border border-violet-200 rounded-lg p-2.5">
+                      <div className="flex items-center gap-2">
+                        <Building2 className="w-4 h-4 text-violet-600" />
+                        <span className="text-sm font-medium text-violet-900 truncate">
+                          {currentBusinessInfo.name}
+                        </span>
+                      </div>
+                      <p className="text-xs text-violet-600 mt-1">
+                        Biznes aktiv për export
+                      </p>
+                    </div>
+                  )}
+                  
+                  {/* No selection warning */}
+                  {!selectedBusinessId && myBusinesses.length > 0 && (
+                    <div className="bg-amber-50 border border-amber-200 rounded-lg p-2.5">
+                      <p className="text-xs text-amber-700">
+                        ⚠️ Zgjidhni një biznes për të shkarkuar Excel
+                      </p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
+
+            {/* NIPT Verification Card - for Accountants (moved from above, now smaller) */}
+            {isAccountant && (
+              <Card className={eligibilityData?.is_free_eligible ? 'border-emerald-200 bg-emerald-50/30' : 'border-slate-200'}>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Shield className="w-4 h-4 text-violet-600" />
                     Verifikimi NIPT
                   </CardTitle>
-                  <CardDescription>Bizneset e lidhura dhe plani falas</CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-4">
-                  {/* Eligibility Counter */}
+                <CardContent className="space-y-2">
+                  {/* Eligibility Counter - Compact */}
                   {eligibilityData && (
-                    <div className={`p-3 rounded-lg ${eligibilityData.is_free_eligible ? 'bg-emerald-100' : 'bg-amber-100'}`}>
-                      <div className="flex items-center justify-between mb-1">
-                        <span className={`text-sm font-medium ${eligibilityData.is_free_eligible ? 'text-emerald-700' : 'text-amber-700'}`}>
-                          Biznese të Kualifikuara
+                    <div className={`p-2 rounded-lg ${eligibilityData.is_free_eligible ? 'bg-emerald-100' : 'bg-slate-100'}`}>
+                      <div className="flex items-center justify-between">
+                        <span className={`text-xs ${eligibilityData.is_free_eligible ? 'text-emerald-700' : 'text-slate-600'}`}>
+                          Biznese të kualifikuara
                         </span>
-                        <span className={`text-xl font-bold ${eligibilityData.is_free_eligible ? 'text-emerald-600' : 'text-amber-600'}`}>
+                        <span className={`text-sm font-bold ${eligibilityData.is_free_eligible ? 'text-emerald-600' : 'text-slate-700'}`}>
                           {eligibilityData.qualifying_business_count}/{eligibilityData.required_for_free}
                         </span>
                       </div>
-                      <div className="w-full bg-white/50 rounded-full h-2 overflow-hidden">
-                        <div 
-                          className={`h-full rounded-full transition-all ${eligibilityData.is_free_eligible ? 'bg-emerald-500' : 'bg-amber-500'}`}
-                          style={{ width: `${Math.min(100, (eligibilityData.qualifying_business_count / eligibilityData.required_for_free) * 100)}%` }}
-                        />
-                      </div>
-                      <p className={`text-xs mt-2 ${eligibilityData.is_free_eligible ? 'text-emerald-600' : 'text-amber-600'}`}>
+                      <p className={`text-xs mt-1 ${eligibilityData.is_free_eligible ? 'text-emerald-600' : 'text-slate-500'}`}>
                         {eligibilityData.is_free_eligible 
-                          ? '✅ Plani Kontabilist është FALAS!'
-                          : `⚠️ ${eligibilityData.required_for_free - eligibilityData.qualifying_business_count} biznese të tjera për planin falas`
+                          ? '✅ Plani FALAS aktiv!'
+                          : `${eligibilityData.required_for_free - eligibilityData.qualifying_business_count} biznese të tjera për planin falas`
                         }
                       </p>
                     </div>
@@ -1060,16 +1161,14 @@ const DashboardPage = () => {
                   
                   <Button
                     variant="outline"
-                    className="w-full justify-start border-violet-200 hover:bg-violet-50"
+                    size="sm"
+                    className="w-full justify-start border-violet-200 hover:bg-violet-50 text-sm"
                     onClick={() => setShowNIPTModal(true)}
                     data-testid="btn-nipt-management"
                   >
-                    <Building2 className="w-4 h-4 mr-2 text-violet-600" />
-                    Menaxho Bizneset & NIPT
+                    <Shield className="w-3.5 h-3.5 mr-2 text-violet-600" />
+                    Menaxho NIPT
                   </Button>
-                  <p className="text-xs text-muted-foreground px-1">
-                    Shiko dhe verifiko NIPT-in e bizneseve të lidhura.
-                  </p>
                 </CardContent>
               </Card>
             )}
