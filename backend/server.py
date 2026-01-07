@@ -2821,6 +2821,45 @@ async def send_excel_to_accountant(request: SendExcelRequest):
     }
     await db.notifications.insert_one(notification)
     
+    # Calculate total for audit log
+    total_amount = sum(inv.get("amount", 0) for inv in invoices)
+    
+    # Create audit log entry for SEND_TO_ACCOUNTANT (WRITE-ONLY)
+    effective_role = get_user_effective_role(user)
+    await create_export_audit_log(
+        user_id=user_id,
+        user_role=effective_role,
+        action_type=AuditActionType.SEND_TO_ACCOUNTANT,
+        business_id=business["id"],
+        business_name=business_name,
+        metadata={
+            "month": month_name,
+            "year": year,
+            "invoice_count": len(invoices),
+            "total_amount": round(total_amount, 2),
+            "accountant_id": business["accountant_id"],
+            "export_job_id": export_job_id,
+            "file_name": file_name,
+        }
+    )
+    
+    # Also create EXPORT_GENERATED audit log
+    await create_export_audit_log(
+        user_id=user_id,
+        user_role=effective_role,
+        action_type=AuditActionType.EXPORT_GENERATED,
+        business_id=business["id"],
+        business_name=business_name,
+        metadata={
+            "month": month_name,
+            "year": year,
+            "invoice_count": len(invoices),
+            "total_amount": round(total_amount, 2),
+            "export_job_id": export_job_id,
+            "triggered_by": "SEND_TO_ACCOUNTANT",
+        }
+    )
+    
     logger.info(f"📤 Excel sent to accountant {business['accountant_id']} by {user_id} for {business_name}")
     
     return {
