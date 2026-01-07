@@ -4556,6 +4556,99 @@ def _get_action_summary_new(action_type: str, changes: list) -> str:
     return summaries.get(action_type, action_type)
 
 
+@api_router.get("/audit/logs")
+async def get_audit_logs(
+    user_id: str,
+    business_id: Optional[str] = None,
+    entity_type: Optional[str] = None,
+    action_type: Optional[str] = None,
+    period: Optional[str] = None,
+    page: int = 1,
+    page_size: int = 50
+):
+    """
+    Get audit logs with filters.
+    
+    Permissions:
+    - BUSINESS: Only own business (limited view)
+    - ACCOUNTANT: Linked businesses (full view)
+    - ADMIN: All logs
+    """
+    await ensure_demo_data()
+    user = await get_user_with_role(user_id)
+    role = user.get("role", UserRole.BUSINESS)
+    is_admin = user.get("is_admin", False) or role == "admin"
+    
+    # Build query with permission constraints
+    query = {}
+    
+    if not is_admin:
+        if role == UserRole.BUSINESS or role == "business":
+            # Business can only see own business logs
+            user_business_id = user.get("business_id")
+            if not user_business_id:
+                raise HTTPException(status_code=403, detail="Nuk keni biznes të lidhur")
+            query["business_id"] = user_business_id
+        elif role == UserRole.ACCOUNTANT or role == "accountant":
+            # Accountant can see linked businesses
+            linked_ids = user.get("linked_business_ids", [])
+            if business_id:
+                if business_id not in linked_ids:
+                    raise HTTPException(status_code=403, detail="Nuk keni akses në këtë biznes")
+                query["business_id"] = business_id
+            else:
+                query["business_id"] = {"$in": linked_ids}
+    else:
+        # Admin can filter by business_id if provided
+        if business_id:
+            query["business_id"] = business_id
+    
+    # Add filters
+    if entity_type:
+        query["entity_type"] = entity_type
+    if action_type:
+        query["action_type"] = action_type
+    if period:
+        query["period"] = period
+    
+    # Count total
+    total = await db.unified_audit_logs.count_documents(query)
+    
+    # Get paginated logs
+    skip = (page - 1) * page_size
+    logs = await db.unified_audit_logs.find(
+        query, {"_id": 0}
+    ).sort("created_at", -1).skip(skip).limit(page_size).to_list(page_size)
+    
+    # Transform for frontend
+    result_logs = []
+    for log in logs:
+        log_entry = {
+            "id": log.get("id"),
+            "entity_type": log.get("entity_type"),
+            "entity_id": log.get("entity_id"),
+            "business_id": log.get("business_id"),
+            "business_name": log.get("business_name"),
+            "actor_role": log.get("actor_role"),
+            "actor_name": log.get("actor_name"),
+            "action_type": log.get("action_type"),
+            "changes": log.get("changes", []),
+            "period": log.get("period"),
+            "source": log.get("source"),
+            "created_at": log.get("created_at"),
+            "summary": _get_action_summary_new(log.get("action_type"), log.get("changes", []))
+        }
+        result_logs.append(log_entry)
+    
+    return {
+        "logs": result_logs,
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+        "total_pages": (total + page_size - 1) // page_size
+    }
+
+
 # ============================================
 # User Info Endpoint
 # ============================================
