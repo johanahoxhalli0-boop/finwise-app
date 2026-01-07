@@ -2096,6 +2096,27 @@ async def check_biznes_access(user_id: str):
     return subscription
 
 
+def sanitize_filename(name: str) -> str:
+    """Sanitize business name for use in filename.
+    
+    - Replace spaces with underscores
+    - Remove special characters except alphanumeric and underscore
+    - Convert to uppercase for consistency
+    """
+    import re
+    if not name:
+        return "UNKNOWN"
+    # Replace spaces with underscores
+    name = name.replace(" ", "_")
+    # Remove any character that's not alphanumeric or underscore
+    name = re.sub(r'[^a-zA-Z0-9_]', '', name)
+    # Remove consecutive underscores
+    name = re.sub(r'_+', '_', name)
+    # Strip leading/trailing underscores
+    name = name.strip('_')
+    return name.upper() or "BUSINESS"
+
+
 async def generate_excel_file(invoices: list, month_name: str, year: int, 
                              business_name: str = None, business_identifier: str = None,
                              exported_by_role: str = None):
