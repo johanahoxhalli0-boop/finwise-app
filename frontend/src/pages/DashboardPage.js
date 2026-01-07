@@ -24,6 +24,7 @@ import TrialExpiredBlocker from '@/components/TrialExpiredBlocker';
 import SendExcelModal from '@/components/SendExcelModal';
 import NotificationBell from '@/components/NotificationBell';
 import DemoSwitcher from '@/components/DemoSwitcher';
+import NIPTManagementModal from '@/components/NIPTManagementModal';
 import { useNotifications } from '@/context/NotificationContext';
 import axios from 'axios';
 
