@@ -333,8 +333,20 @@ const DashboardPage = () => {
   useEffect(() => {
     if (userRole === 'accountant') {
       fetchEligibility();
+      fetchMyBusinesses();
     }
-  }, [userRole, fetchEligibility]);
+  }, [userRole, fetchEligibility, fetchMyBusinesses]);
+
+  // Debounced search for businesses
+  useEffect(() => {
+    if (userRole !== 'accountant') return;
+    
+    const debounceTimer = setTimeout(() => {
+      fetchMyBusinesses(businessSearch);
+    }, 300);
+    
+    return () => clearTimeout(debounceTimer);
+  }, [businessSearch, userRole, fetchMyBusinesses]);
 
   // Fetch cross-company report for enterprise users
   useEffect(() => {
