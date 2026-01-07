@@ -5658,29 +5658,6 @@ async def get_unread_count(user_id: str):
     count = await db.notifications.count_documents(query)
     
     return {"unread_count": count}
-                "$and": [
-                    {"scope": {"$exists": False}},
-                    {"business_id": user_business_id},
-                    {"target_role": {"$nin": ["admin", "ADMIN", "accountant", "ACCOUNTANT"]}}
-                ]
-            })
-        
-        query = {
-            "$and": [
-                {"$or": or_conditions},
-                {"type": {"$in": BUSINESS_NOTIFICATION_TYPES}},
-                {"scope": {"$nin": [
-                    NotificationScope.GLOBAL_ADMIN, 
-                    NotificationScope.ACCOUNTANT, 
-                    NotificationScope.ACCOUNTANT_PRO
-                ]}}
-            ],
-            "is_read": False
-        }
-    
-    count = await db.notifications.count_documents(query)
-    
-    return {"unread_count": count}
 
 
 @api_router.post("/notifications/{notification_id}/read")
