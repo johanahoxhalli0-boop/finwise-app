@@ -2203,11 +2203,37 @@ async def generate_excel_file(invoices: list, month_name: str, year: int,
     # ============================================
     ws2 = wb.create_sheet(title="Problematikat")
     
+    # Add metadata header rows for Sheet 2 as well
+    metadata_start_row_s2 = 1
+    if business_name or business_identifier:
+        # Row 1: Business Name
+        ws2.cell(row=1, column=1, value="Biznesi:").font = metadata_font
+        ws2.cell(row=1, column=2, value=business_name or "N/A").font = metadata_value_font
+        
+        # Row 2: Business Identifier
+        ws2.cell(row=2, column=1, value="NIPT/ID:").font = metadata_font
+        ws2.cell(row=2, column=2, value=business_identifier or "N/A").font = metadata_value_font
+        
+        # Row 3: Period
+        ws2.cell(row=3, column=1, value="Periudha:").font = metadata_font
+        ws2.cell(row=3, column=2, value=f"{month_name} {year}").font = metadata_value_font
+        
+        # Row 4: Exported by role
+        role_display = "Kontabilist" if exported_by_role == "accountant" else "Biznes"
+        ws2.cell(row=4, column=1, value="Eksportuar nga:").font = metadata_font
+        ws2.cell(row=4, column=2, value=role_display).font = metadata_value_font
+        
+        # Row 5: Exported with
+        ws2.cell(row=5, column=1, value="Eksportuar me:").font = metadata_font
+        ws2.cell(row=5, column=2, value="FinWise").font = metadata_value_font
+        
+        metadata_start_row_s2 = 7
+    
     # Headers for Sheet 2 (same + Prioritet)
     headers_problems = ["Nr/ID", "Data", "Furnitori", "Përshkrimi", "Shuma", "TVSH", "Status", "IssueHint", "Shënim Kontabilisti", "Prioritet"]
     
     for col, header in enumerate(headers_problems, 1):
-        cell = ws2.cell(row=1, column=col, value=header)
+        cell = ws2.cell(row=metadata_start_row_s2, column=col, value=header)
         cell.fill = PatternFill(start_color="DC2626", end_color="DC2626", fill_type="solid")
         cell.font = header_font
         cell.alignment = Alignment(horizontal="center", vertical="center")
@@ -2217,21 +2243,21 @@ async def generate_excel_file(invoices: list, month_name: str, year: int,
     problematic = [inv for inv in invoices if inv.get("status") == "Me Probleme"]
     
     # Data rows for Sheet 2
-    for row, invoice in enumerate(problematic, 2):
-        ws2.cell(row=row, column=1, value=invoice.get("id", row - 1)).border = thin_border
-        ws2.cell(row=row, column=2, value=invoice.get("date", "")).border = thin_border
-        ws2.cell(row=row, column=3, value=invoice.get("furnitori", "")).border = thin_border
-        ws2.cell(row=row, column=4, value=invoice.get("pershkrimi", "")).border = thin_border
-        ws2.cell(row=row, column=5, value=invoice.get("amount", "")).border = thin_border
-        ws2.cell(row=row, column=6, value=invoice.get("tvsh", "")).border = thin_border
-        ws2.cell(row=row, column=7, value=invoice.get("status", "")).border = thin_border
-        ws2.cell(row=row, column=8, value=invoice.get("issue_hint", "")).border = thin_border
-        ws2.cell(row=row, column=9, value="").border = thin_border  # Empty for accountant notes
-        ws2.cell(row=row, column=10, value="").border = thin_border  # Empty for priority (Low/Med/High)
+    for row_idx, invoice in enumerate(problematic, metadata_start_row_s2 + 1):
+        ws2.cell(row=row_idx, column=1, value=invoice.get("id", row_idx - metadata_start_row_s2)).border = thin_border
+        ws2.cell(row=row_idx, column=2, value=invoice.get("date", "")).border = thin_border
+        ws2.cell(row=row_idx, column=3, value=invoice.get("furnitori", "")).border = thin_border
+        ws2.cell(row=row_idx, column=4, value=invoice.get("pershkrimi", "")).border = thin_border
+        ws2.cell(row=row_idx, column=5, value=invoice.get("amount", "")).border = thin_border
+        ws2.cell(row=row_idx, column=6, value=invoice.get("tvsh", "")).border = thin_border
+        ws2.cell(row=row_idx, column=7, value=invoice.get("status", "")).border = thin_border
+        ws2.cell(row=row_idx, column=8, value=invoice.get("issue_hint", "")).border = thin_border
+        ws2.cell(row=row_idx, column=9, value="").border = thin_border  # Empty for accountant notes
+        ws2.cell(row=row_idx, column=10, value="").border = thin_border  # Empty for priority (Low/Med/High)
         
         # Highlight all rows in problem sheet
         for c in range(1, 11):
-            ws2.cell(row=row, column=c).fill = problem_fill
+            ws2.cell(row=row_idx, column=c).fill = problem_fill
     
     # Adjust column widths for Sheet 2
     ws2.column_dimensions['A'].width = 8
