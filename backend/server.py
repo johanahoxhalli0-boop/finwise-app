@@ -100,7 +100,7 @@ class PlanType(str, Enum):
     BUSINESS = "business"
     KONTABILIST = "kontabilist"
     ACCOUNTANT = "accountant"
-    ENTERPRISE = "enterprise"
+    KONTABILIST_PRO = "kontabilist_pro"
 
 # Subscription status enum
 class SubscriptionStatus(str, Enum):
