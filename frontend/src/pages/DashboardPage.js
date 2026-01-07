@@ -1036,6 +1036,66 @@ const DashboardPage = () => {
               </Card>
             )}
 
+            {/* Enterprise Cross-Company Overview */}
+            {userPermissions?.feature_flags?.can_view_cross_company_reports && crossCompanyReport && (
+              <Card className="border-indigo-200 bg-gradient-to-br from-indigo-50 to-purple-50">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <TrendingUp className="w-5 h-5 text-indigo-600" />
+                    Cross-Company Overview
+                  </CardTitle>
+                  <CardDescription>Përmbledhje e të gjitha bizneseve</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {/* Summary Stats */}
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="bg-white/70 rounded-lg p-3 border border-indigo-100">
+                      <p className="text-xs text-indigo-600 font-medium">Të ardhura totale</p>
+                      <p className="text-xl font-bold text-indigo-900">{formatAmount(crossCompanyReport.summary?.total_revenue || 0)}</p>
+                    </div>
+                    <div className="bg-white/70 rounded-lg p-3 border border-indigo-100">
+                      <p className="text-xs text-indigo-600 font-medium">TVSH total</p>
+                      <p className="text-xl font-bold text-indigo-900">{formatAmount(crossCompanyReport.summary?.total_vat || 0)}</p>
+                    </div>
+                    <div className="bg-white/70 rounded-lg p-3 border border-indigo-100">
+                      <p className="text-xs text-indigo-600 font-medium">Fatura totale</p>
+                      <p className="text-xl font-bold text-indigo-900">{crossCompanyReport.summary?.total_invoices || 0}</p>
+                    </div>
+                    <div className="bg-white/70 rounded-lg p-3 border border-indigo-100">
+                      <p className="text-xs text-indigo-600 font-medium">Biznese</p>
+                      <p className="text-xl font-bold text-indigo-900">{crossCompanyReport.summary?.business_count || 0}</p>
+                    </div>
+                  </div>
+                  
+                  {/* Per-Business Breakdown */}
+                  {crossCompanyReport.businesses && crossCompanyReport.businesses.length > 0 && (
+                    <div className="space-y-2">
+                      <p className="text-xs text-indigo-600 font-medium">Sipas biznesit:</p>
+                      <div className="max-h-[200px] overflow-y-auto space-y-1">
+                        {crossCompanyReport.businesses.map((biz) => (
+                          <div key={biz.id} className="flex items-center justify-between bg-white/50 rounded p-2 text-xs">
+                            <div className="flex-1 truncate">
+                              <span className="font-medium">{biz.name}</span>
+                              {biz.nipt && <span className="text-muted-foreground ml-1">({biz.nipt})</span>}
+                            </div>
+                            <div className="text-right">
+                              <span className="font-medium text-indigo-700">{formatAmount(biz.revenue)}</span>
+                              <span className="text-muted-foreground ml-2">({biz.invoice_count} fat.)</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  
+                  <p className="text-xs text-indigo-600 flex items-center gap-1">
+                    <Sparkles className="w-3 h-3" />
+                    Vetëm për Enterprise
+                  </p>
+                </CardContent>
+              </Card>
+            )}
+
             {/* Advanced Features */}
             <Card>
               <CardHeader>
