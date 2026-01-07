@@ -3150,23 +3150,26 @@ async def get_excel_preview(user_id: str, business_id: str = None):
         "user_role": user_role,
     }
     
-    # Create unified audit log for Excel preview
-    await create_unified_audit_log(
-        actor_user_id=user_id,
-        actor_role=user_role,
-        action_type="EXCEL_PREVIEW",
-        entity_type="EXCEL_EXPORT",
-        entity_id=None,
-        business_id=target_business_id,
-        changes=[],
-        period=f"{year}-{now.month:02d}",
-        source="dashboard",
-        metadata={
-            "invoice_count": len(invoices),
-            "total_amount": total_amount,
-            "total_tvsh": total_tvsh
-        }
-    )
+    # Create unified audit log for Excel preview BEFORE returning
+    try:
+        await create_unified_audit_log(
+            actor_user_id=user_id,
+            actor_role=str(user_role),
+            action_type="EXCEL_PREVIEW",
+            entity_type="EXCEL_EXPORT",
+            entity_id=None,
+            business_id=target_business_id,
+            changes=[],
+            period=f"{year}-{now.month:02d}",
+            source="dashboard",
+            metadata={
+                "invoice_count": len(invoices),
+                "total_amount": total_amount,
+                "total_tvsh": total_tvsh
+            }
+        )
+    except Exception as e:
+        logger.error(f"Failed to create audit log: {e}")
     
     return result
 
