@@ -5152,7 +5152,8 @@ async def get_accountant_businesses(user_id: str, search: Optional[str] = None):
     Returns list of businesses with:
     - id, name, nipt, country
     - invoice_count, total_amount (for current month)
-    - nipt_verified status
+    - verification status
+    - progress tier info
     """
     
     # Verify user is an accountant
@@ -5161,7 +5162,7 @@ async def get_accountant_businesses(user_id: str, search: Optional[str] = None):
         raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
     
     user_role = user.get("role", "")
-    if user_role not in ["accountant", UserRole.ACCOUNTANT, "admin"]:
+    if user_role not in ["accountant", UserRole.ACCOUNTANT, "enterprise", UserRole.ENTERPRISE, "admin"]:
         raise HTTPException(
             status_code=403, 
             detail="Ky endpoint është vetëm për kontabilistët"
@@ -5169,10 +5170,38 @@ async def get_accountant_businesses(user_id: str, search: Optional[str] = None):
     
     linked_ids = user.get("linked_business_ids", [])
     
+    # Calculate stats even if no businesses
+    verified_count = 0
+    pending_count = 0
+    rejected_count = 0
+    
+    if linked_ids:
+        verified_count = await db.businesses.count_documents({
+            "id": {"$in": linked_ids},
+            "$or": [
+                {"business_identifier_status": "VERIFIED"},
+                {"nipt_verified": True}
+            ]
+        })
+        pending_count = await db.businesses.count_documents({
+            "id": {"$in": linked_ids},
+            "business_identifier_status": "PENDING_VERIFICATION"
+        })
+        rejected_count = await db.businesses.count_documents({
+            "id": {"$in": linked_ids},
+            "business_identifier_status": "REJECTED"
+        })
+    
+    progress_tier = get_progress_tier(verified_count)
+    
     if not linked_ids:
         return {
             "businesses": [],
             "total_count": 0,
+            "verified_count": 0,
+            "pending_count": 0,
+            "rejected_count": 0,
+            "progress_tier": progress_tier,
             "message": "Nuk keni biznese të lidhura"
         }
     
@@ -5228,17 +5257,34 @@ async def get_accountant_businesses(user_id: str, search: Optional[str] = None):
             "MONTENEGRO": "Mali i Zi"
         }
         
+        # Determine verification status
+        biz_status = biz.get("business_identifier_status", "NOT_SET")
+        is_verified = biz.get("nipt_verified", False) or biz_status == "VERIFIED"
+        
+        # Status labels
+        status_labels = {
+            "NOT_SET": "Pa vendosur",
+            "PENDING_VERIFICATION": "Në pritje",
+            "VERIFIED": "I verifikuar",
+            "REJECTED": "I refuzuar"
+        }
+        
         result_businesses.append({
             "id": biz_id,
             "name": biz.get("name", ""),
             "nipt": biz.get("nipt") or biz.get("business_identifier", ""),
+            "business_identifier": biz.get("business_identifier", ""),
             "country": country,
             "country_label": country_labels.get(country, country),
-            "nipt_verified": biz.get("nipt_verified", False) or biz.get("business_identifier_status") == "VERIFIED",
+            "status": biz_status if not is_verified else "VERIFIED",
+            "status_label": status_labels.get(biz_status, biz_status) if not is_verified else "I verifikuar",
+            "nipt_verified": is_verified,
             "invoice_count": stats.get("count", 0),
             "total_amount": stats.get("total_amount", 0),
             "total_tvsh": stats.get("total_tvsh", 0),
-            "owner_user_id": biz.get("owner_user_id", "")
+            "owner_user_id": biz.get("owner_user_id", ""),
+            "invited_email": biz.get("invited_email", ""),
+            "invite_accepted": biz.get("invite_accepted", False)
         })
     
     # Sort by name
@@ -5247,6 +5293,10 @@ async def get_accountant_businesses(user_id: str, search: Optional[str] = None):
     return {
         "businesses": result_businesses,
         "total_count": len(result_businesses),
+        "verified_count": verified_count,
+        "pending_count": pending_count,
+        "rejected_count": rejected_count,
+        "progress_tier": progress_tier,
         "current_period": {
             "month": current_month,
             "year": current_year,
