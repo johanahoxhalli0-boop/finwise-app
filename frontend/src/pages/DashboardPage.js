@@ -1397,7 +1397,7 @@ const DashboardPage = () => {
       {/* Download Excel Preview Modal */}
       <Dialog open={showDownloadModal} onOpenChange={setShowDownloadModal}>
         <DialogContent 
-          className={isAccountant ? "sm:max-w-[580px]" : "sm:max-w-[600px]"} 
+          className={isAccountant ? "sm:max-w-[520px]" : "sm:max-w-[560px]"} 
           data-testid="download-excel-modal"
         >
           {/* Compact Header for Accountant */}
@@ -1408,18 +1408,21 @@ const DashboardPage = () => {
                   <Download className="w-5 h-5 text-white" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <DialogTitle className="text-lg text-left truncate">
-                    Shkarko Excel – {currentBusinessInfo?.name || 'Biznes'}
+                  <DialogTitle className="text-base text-left truncate">
+                    {currentBusinessInfo?.name || 'Biznes'}
                   </DialogTitle>
-                  <div className="flex items-center gap-2 mt-0.5">
-                    <span className="text-xs text-muted-foreground">NIPT:</span>
+                  <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                     <code className="text-xs font-mono bg-violet-100 text-violet-700 px-1.5 py-0.5 rounded">
                       {currentBusinessInfo?.identifier || 'N/A'}
                     </code>
-                    <span className="text-xs text-muted-foreground">•</span>
-                    <span className="text-xs text-violet-600 font-medium">
-                      {excelPreview?.period?.display || 'Janar 2026'}
-                    </span>
+                    {currentBusinessInfo?.country_label && (
+                      <>
+                        <span className="text-xs text-muted-foreground">•</span>
+                        <span className="text-xs text-slate-500">
+                          {currentBusinessInfo.country_label}
+                        </span>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>
@@ -1436,21 +1439,24 @@ const DashboardPage = () => {
             </DialogHeader>
           )}
 
-          <div className={isAccountant ? "py-2 space-y-3" : "py-3 space-y-3"}>
+          <div className={isAccountant ? "py-1 space-y-2" : "py-3 space-y-3"}>
             {/* Business Selector - Only for Accountants with multiple businesses */}
-            {isAccountant && availableBusinesses.length > 1 && (
-              <div className="bg-violet-50/70 border border-violet-100 rounded-lg p-2.5">
+            {isAccountant && myBusinesses.length > 1 && (
+              <div className="bg-violet-50/70 border border-violet-100 rounded-lg p-2">
                 <div className="flex items-center gap-2">
                   <Building2 className="w-4 h-4 text-violet-600 flex-shrink-0" />
                   <select 
                     className="flex-1 p-1.5 rounded border border-violet-200 bg-white text-sm focus:ring-2 focus:ring-violet-300 focus:border-violet-400"
                     value={selectedBusinessId || ''}
-                    onChange={(e) => handleBusinessChange(e.target.value)}
-                    data-testid="business-selector"
+                    onChange={(e) => {
+                      const biz = myBusinesses.find(b => b.id === e.target.value);
+                      if (biz) handleSelectBusiness(biz);
+                    }}
+                    data-testid="modal-business-selector"
                   >
-                    {availableBusinesses.map((biz) => (
+                    {myBusinesses.map((biz) => (
                       <option key={biz.id} value={biz.id}>
-                        {biz.name} {biz.nipt ? `(${biz.nipt})` : ''}
+                        {biz.name} ({biz.nipt})
                       </option>
                     ))}
                   </select>
