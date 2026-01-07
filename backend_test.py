@@ -396,6 +396,543 @@ def main():
     return passed
 
 
+def test_kontabilist_pro_rbac():
+    """Test "Dërgo te Kontabilist PRO" feature with strict RBAC authorization"""
+    print("\n🔒 Testing 'Dërgo te Kontabilist PRO' Feature with RBAC Authorization...")
+    
+    results = TestResults()
+    
+    # Test users for RBAC testing
+    PRO_STAFF_USER = "staff-user-001"           # firm member, STAFF role - can submit
+    PRO_OWNER_USER = "kontabilist-pro-001"      # firm member, OWNER role - can review
+    NORMAL_ACCOUNTANT_USER = "accountant-user-001"  # NOT a firm member
+    BUSINESS_USER = "demo-user-123"             # NOT a firm member
+    
+    # Store work item ID for later tests
+    created_work_item_id = None
+    
+    # Test 1: Firm Membership Authorization Check
+    print("\n1. Testing Firm Membership Authorization Check...")
+    
+    # Test 1.1: PRO_STAFF - should be firm member
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/firm/membership",
+            params={"user_id": PRO_STAFF_USER},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            is_firm_member = data.get("is_firm_member", False)
+            can_submit_for_review = data.get("can_submit_for_review", False)
+            role_in_firm = data.get("role_in_firm")
+            
+            results.add_result(
+                "PRO_STAFF - Firm membership check", 
+                is_firm_member and can_submit_for_review and role_in_firm == "STAFF", 
+                f"is_firm_member: {is_firm_member}, can_submit: {can_submit_for_review}, role: {role_in_firm}"
+            )
+        else:
+            results.add_result(
+                "PRO_STAFF - Firm membership check", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("PRO_STAFF - Firm membership check", False, f"Exception: {str(e)}")
+    
+    # Test 1.2: Normal accountant - should NOT be member
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/firm/membership",
+            params={"user_id": NORMAL_ACCOUNTANT_USER},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            is_firm_member = data.get("is_firm_member", False)
+            can_submit_for_review = data.get("can_submit_for_review", False)
+            
+            results.add_result(
+                "Normal Accountant - NOT firm member", 
+                not is_firm_member and not can_submit_for_review, 
+                f"is_firm_member: {is_firm_member}, can_submit: {can_submit_for_review}"
+            )
+        else:
+            results.add_result(
+                "Normal Accountant - NOT firm member", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Normal Accountant - NOT firm member", False, f"Exception: {str(e)}")
+    
+    # Test 1.3: Business user - should NOT be member
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/firm/membership",
+            params={"user_id": BUSINESS_USER},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            is_firm_member = data.get("is_firm_member", False)
+            
+            results.add_result(
+                "Business User - NOT firm member", 
+                not is_firm_member, 
+                f"is_firm_member: {is_firm_member}"
+            )
+        else:
+            results.add_result(
+                "Business User - NOT firm member", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Business User - NOT firm member", False, f"Exception: {str(e)}")
+    
+    # Test 2: Create Work Item - RBAC
+    print("\n2. Testing Create Work Item - RBAC...")
+    
+    # Test 2.1: PRO_STAFF - should succeed
+    try:
+        work_item_data = {
+            "business_id": "test-biz",
+            "business_name": "Test Business",
+            "period": "2026-06"
+        }
+        
+        response = requests.post(
+            f"{BACKEND_URL}/firm/work-items",
+            params={"user_id": PRO_STAFF_USER},
+            json=work_item_data,
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            ok_status = data.get("ok", False)
+            work_item_id = data.get("work_item_id")
+            
+            # Store for later tests
+            created_work_item_id = work_item_id
+            
+            results.add_result(
+                "PRO_STAFF - Create work item SUCCESS", 
+                ok_status and work_item_id is not None, 
+                f"OK: {ok_status}, work_item_id: {work_item_id}"
+            )
+        else:
+            results.add_result(
+                "PRO_STAFF - Create work item SUCCESS", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("PRO_STAFF - Create work item SUCCESS", False, f"Exception: {str(e)}")
+    
+    # Test 2.2: Normal accountant - should FAIL with 403
+    try:
+        work_item_data = {
+            "business_id": "test-biz-2",
+            "business_name": "Test Business 2",
+            "period": "2026-06"
+        }
+        
+        response = requests.post(
+            f"{BACKEND_URL}/firm/work-items",
+            params={"user_id": NORMAL_ACCOUNTANT_USER},
+            json=work_item_data,
+            timeout=30
+        )
+        
+        if response.status_code == 403:
+            response_text = response.text
+            expected_message = "Nuk jeni anëtar i ndonjë zyre Kontabilist PRO"
+            
+            results.add_result(
+                "Normal Accountant - Create work item BLOCKED (403)", 
+                expected_message in response_text, 
+                f"403 Forbidden with message: {response_text}"
+            )
+        else:
+            results.add_result(
+                "Normal Accountant - Create work item BLOCKED (403)", 
+                False, 
+                f"Expected 403, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Normal Accountant - Create work item BLOCKED (403)", False, f"Exception: {str(e)}")
+    
+    # Test 2.3: PRO_OWNER - should FAIL (only STAFF can create)
+    try:
+        work_item_data = {
+            "business_id": "test-biz-3",
+            "business_name": "Test Business 3",
+            "period": "2026-06"
+        }
+        
+        response = requests.post(
+            f"{BACKEND_URL}/firm/work-items",
+            params={"user_id": PRO_OWNER_USER},
+            json=work_item_data,
+            timeout=30
+        )
+        
+        if response.status_code == 403:
+            response_text = response.text
+            expected_message = "Vetëm kontabilistët (STAFF) mund të krijojnë punë"
+            
+            results.add_result(
+                "PRO_OWNER - Create work item BLOCKED (only STAFF can create)", 
+                expected_message in response_text, 
+                f"403 Forbidden with message: {response_text}"
+            )
+        else:
+            results.add_result(
+                "PRO_OWNER - Create work item BLOCKED (only STAFF can create)", 
+                False, 
+                f"Expected 403, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("PRO_OWNER - Create work item BLOCKED (only STAFF can create)", False, f"Exception: {str(e)}")
+    
+    # Test 3: Submit for Review - RBAC
+    print("\n3. Testing Submit for Review - RBAC...")
+    
+    if created_work_item_id:
+        # Test 3.1: PRO_STAFF - should succeed
+        try:
+            response = requests.post(
+                f"{BACKEND_URL}/firm/work-items/{created_work_item_id}/submit",
+                params={"user_id": PRO_STAFF_USER},
+                timeout=30
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                ok_status = data.get("ok", False)
+                
+                results.add_result(
+                    "PRO_STAFF - Submit work item SUCCESS", 
+                    ok_status, 
+                    f"OK: {ok_status}"
+                )
+            else:
+                results.add_result(
+                    "PRO_STAFF - Submit work item SUCCESS", 
+                    False, 
+                    f"HTTP {response.status_code}: {response.text}",
+                    response.text
+                )
+                
+        except Exception as e:
+            results.add_result("PRO_STAFF - Submit work item SUCCESS", False, f"Exception: {str(e)}")
+        
+        # Test 3.2: Normal accountant trying to submit - should FAIL
+        try:
+            response = requests.post(
+                f"{BACKEND_URL}/firm/work-items/{created_work_item_id}/submit",
+                params={"user_id": NORMAL_ACCOUNTANT_USER},
+                timeout=30
+            )
+            
+            if response.status_code == 403:
+                response_text = response.text
+                
+                results.add_result(
+                    "Normal Accountant - Submit work item BLOCKED (403)", 
+                    True, 
+                    f"403 Forbidden: {response_text}"
+                )
+            else:
+                results.add_result(
+                    "Normal Accountant - Submit work item BLOCKED (403)", 
+                    False, 
+                    f"Expected 403, got {response.status_code}: {response.text}",
+                    response.text
+                )
+                
+        except Exception as e:
+            results.add_result("Normal Accountant - Submit work item BLOCKED (403)", False, f"Exception: {str(e)}")
+    else:
+        results.add_result("PRO_STAFF - Submit work item SUCCESS", False, "No work item ID available from previous test")
+        results.add_result("Normal Accountant - Submit work item BLOCKED (403)", False, "No work item ID available from previous test")
+    
+    # Test 4: Get Submitted Items - RBAC
+    print("\n4. Testing Get Submitted Items - RBAC...")
+    
+    # Test 4.1: PRO_OWNER - should succeed
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/firm/work-items/submitted",
+            params={"user_id": PRO_OWNER_USER},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            work_items = data.get("work_items", [])
+            
+            results.add_result(
+                "PRO_OWNER - Get submitted items SUCCESS", 
+                isinstance(work_items, list), 
+                f"work_items array length: {len(work_items)}"
+            )
+        else:
+            results.add_result(
+                "PRO_OWNER - Get submitted items SUCCESS", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("PRO_OWNER - Get submitted items SUCCESS", False, f"Exception: {str(e)}")
+    
+    # Test 4.2: PRO_STAFF - should FAIL
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/firm/work-items/submitted",
+            params={"user_id": PRO_STAFF_USER},
+            timeout=30
+        )
+        
+        if response.status_code == 403:
+            response_text = response.text
+            expected_message = "Vetëm menaxherët PRO kanë akses"
+            
+            results.add_result(
+                "PRO_STAFF - Get submitted items BLOCKED (403)", 
+                expected_message in response_text, 
+                f"403 Forbidden with message: {response_text}"
+            )
+        else:
+            results.add_result(
+                "PRO_STAFF - Get submitted items BLOCKED (403)", 
+                False, 
+                f"Expected 403, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("PRO_STAFF - Get submitted items BLOCKED (403)", False, f"Exception: {str(e)}")
+    
+    # Test 5: Approve/Reject - RBAC
+    print("\n5. Testing Approve/Reject - RBAC...")
+    
+    if created_work_item_id:
+        # Test 5.1: PRO_OWNER approving - should succeed
+        try:
+            response = requests.post(
+                f"{BACKEND_URL}/firm/work-items/{created_work_item_id}/approve",
+                params={"user_id": PRO_OWNER_USER},
+                timeout=30
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                ok_status = data.get("ok", False)
+                status = data.get("status")
+                
+                results.add_result(
+                    "PRO_OWNER - Approve work item SUCCESS", 
+                    ok_status and status == "APPROVED", 
+                    f"OK: {ok_status}, status: {status}"
+                )
+            else:
+                results.add_result(
+                    "PRO_OWNER - Approve work item SUCCESS", 
+                    False, 
+                    f"HTTP {response.status_code}: {response.text}",
+                    response.text
+                )
+                
+        except Exception as e:
+            results.add_result("PRO_OWNER - Approve work item SUCCESS", False, f"Exception: {str(e)}")
+        
+        # Test 5.2: PRO_STAFF trying to approve - should FAIL
+        try:
+            response = requests.post(
+                f"{BACKEND_URL}/firm/work-items/{created_work_item_id}/approve",
+                params={"user_id": PRO_STAFF_USER},
+                timeout=30
+            )
+            
+            if response.status_code == 403:
+                response_text = response.text
+                expected_message = "Vetëm menaxherët PRO mund të aprovuojnë"
+                
+                results.add_result(
+                    "PRO_STAFF - Approve work item BLOCKED (403)", 
+                    expected_message in response_text, 
+                    f"403 Forbidden with message: {response_text}"
+                )
+            else:
+                results.add_result(
+                    "PRO_STAFF - Approve work item BLOCKED (403)", 
+                    False, 
+                    f"Expected 403, got {response.status_code}: {response.text}",
+                    response.text
+                )
+                
+        except Exception as e:
+            results.add_result("PRO_STAFF - Approve work item BLOCKED (403)", False, f"Exception: {str(e)}")
+        
+        # Test 5.3: Create another work item for reject test
+        try:
+            work_item_data = {
+                "business_id": "test-biz-reject",
+                "business_name": "Test Business Reject",
+                "period": "2026-07"
+            }
+            
+            response = requests.post(
+                f"{BACKEND_URL}/firm/work-items",
+                params={"user_id": PRO_STAFF_USER},
+                json=work_item_data,
+                timeout=30
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                reject_work_item_id = data.get("work_item_id")
+                
+                if reject_work_item_id:
+                    # Submit it first
+                    requests.post(
+                        f"{BACKEND_URL}/firm/work-items/{reject_work_item_id}/submit",
+                        params={"user_id": PRO_STAFF_USER},
+                        timeout=30
+                    )
+                    
+                    # Test 5.4: Reject without comment - should FAIL
+                    try:
+                        response = requests.post(
+                            f"{BACKEND_URL}/firm/work-items/{reject_work_item_id}/reject",
+                            params={"user_id": PRO_OWNER_USER},
+                            timeout=30
+                        )
+                        
+                        if response.status_code == 400:
+                            response_text = response.text
+                            comment_required = "comment" in response_text.lower()
+                            
+                            results.add_result(
+                                "PRO_OWNER - Reject without comment BLOCKED (400)", 
+                                comment_required, 
+                                f"400 Bad Request: {response_text}"
+                            )
+                        else:
+                            results.add_result(
+                                "PRO_OWNER - Reject without comment BLOCKED (400)", 
+                                False, 
+                                f"Expected 400, got {response.status_code}: {response.text}",
+                                response.text
+                            )
+                            
+                    except Exception as e:
+                        results.add_result("PRO_OWNER - Reject without comment BLOCKED (400)", False, f"Exception: {str(e)}")
+                    
+                    # Test 5.5: Reject with comment - should succeed
+                    try:
+                        response = requests.post(
+                            f"{BACKEND_URL}/firm/work-items/{reject_work_item_id}/reject",
+                            params={"user_id": PRO_OWNER_USER, "comment": "Test rejection comment"},
+                            timeout=30
+                        )
+                        
+                        if response.status_code == 200:
+                            data = response.json()
+                            ok_status = data.get("ok", False)
+                            status = data.get("status")
+                            
+                            results.add_result(
+                                "PRO_OWNER - Reject with comment SUCCESS", 
+                                ok_status and status == "REJECTED", 
+                                f"OK: {ok_status}, status: {status}"
+                            )
+                        else:
+                            results.add_result(
+                                "PRO_OWNER - Reject with comment SUCCESS", 
+                                False, 
+                                f"HTTP {response.status_code}: {response.text}",
+                                response.text
+                            )
+                            
+                    except Exception as e:
+                        results.add_result("PRO_OWNER - Reject with comment SUCCESS", False, f"Exception: {str(e)}")
+                        
+        except Exception as e:
+            results.add_result("Create work item for reject test", False, f"Exception: {str(e)}")
+    else:
+        results.add_result("PRO_OWNER - Approve work item SUCCESS", False, "No work item ID available from previous test")
+        results.add_result("PRO_STAFF - Approve work item BLOCKED (403)", False, "No work item ID available from previous test")
+    
+    # Test 6: Audit Log Verification
+    print("\n6. Testing Audit Log Verification...")
+    
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/audit/logs",
+            params={"user_id": "admin", "entity_type": "WORK_ITEM"},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            logs = data.get("logs", [])
+            
+            # Look for work item related actions
+            workitem_actions = [
+                "WORKITEM_CREATED", "WORKITEM_SUBMITTED", 
+                "WORKITEM_APPROVED", "WORKITEM_REJECTED"
+            ]
+            
+            found_actions = []
+            for log in logs:
+                if isinstance(log, dict):
+                    action_type = log.get("action_type")
+                    if action_type in workitem_actions:
+                        found_actions.append(action_type)
+            
+            has_audit_logs = len(found_actions) > 0
+            
+            results.add_result(
+                "Audit Logs - Work item actions logged", 
+                has_audit_logs, 
+                f"Found work item actions: {found_actions}"
+            )
+        else:
+            results.add_result(
+                "Audit Logs - Work item actions logged", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Audit Logs - Work item actions logged", False, f"Exception: {str(e)}")
+    
+    return results.summary()
+
+
 if __name__ == "__main__":
     main()
 
