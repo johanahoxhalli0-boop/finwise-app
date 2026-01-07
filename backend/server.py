@@ -3848,10 +3848,13 @@ async def admin_verify_business_id(request: VerifyBusinessIdRequest, user_id: st
     )
     
     # Send notification to business owner
+    # P0 SECURITY: Use BUSINESS scope - only this business owner should see this
     notification_type = NotificationType.BUSINESS_ID_VERIFIED if request.verified else NotificationType.BUSINESS_ID_REJECTED
     notification = {
         "id": str(uuid.uuid4()),
-        "to_user_id": business.get("owner_user_id"),
+        "scope": NotificationScope.BUSINESS,
+        "recipient_user_id": business.get("owner_user_id"),
+        "to_user_id": business.get("owner_user_id"),  # Legacy compatibility
         "business_id": request.business_id,
         "business_name": business.get("name"),
         "type": notification_type.value,
