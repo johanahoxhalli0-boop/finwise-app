@@ -4395,9 +4395,10 @@ async def notify_business_about_flag(request: FlagNotificationRequest):
 @api_router.get("/invoices/{invoice_id}/audit-log")
 async def get_invoice_audit_log(invoice_id: str, user_id: str):
     """
-    Get audit log for an invoice.
-    - Accountant: Full audit log with all details
-    - Business: Limited view (read-only, no edit details)
+    Get audit log for a specific invoice.
+    - BUSINESS: Limited view (own business only)
+    - ACCOUNTANT: Full view for linked businesses
+    - ADMIN: Full access
     """
     await ensure_demo_data()
     user = await get_user_with_role(user_id)
@@ -4408,24 +4409,79 @@ async def get_invoice_audit_log(invoice_id: str, user_id: str):
     if not invoice:
         raise HTTPException(status_code=404, detail=f"Fatura {invoice_id} nuk u gjet")
     
-    # Get audit logs
-    audit_logs = await db.audit_logs.find(
+    # Get business for permission check
+    business_id = invoice.get("business_id")
+    
+    # Permission check
+    is_admin = user.get("is_admin", False) or role == "admin"
+    if not is_admin:
+        if role == UserRole.BUSINESS or role == "business":
+            # Business can only see own business
+            user_business_id = user.get("business_id")
+            if business_id != user_business_id:
+                raise HTTPException(status_code=403, detail="Nuk keni akses në këtë faturë")
+        elif role == UserRole.ACCOUNTANT or role == "accountant":
+            # Accountant can only see linked businesses
+            linked_ids = user.get("linked_business_ids", [])
+            if business_id not in linked_ids:
+                raise HTTPException(status_code=403, detail="Ky biznes nuk është i lidhur me llogarinë tuaj")
+    
+    # Get audit logs from unified collection
+    audit_logs = await db.unified_audit_logs.find(
+        {"entity_id": invoice_id, "entity_type": "INVOICE"}, 
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(100)
+    
+    # Also check legacy audit_logs collection for backward compatibility
+    legacy_logs = await db.audit_logs.find(
         {"invoice_id": invoice_id}, 
         {"_id": 0}
     ).sort("timestamp", -1).to_list(100)
     
+    # Merge and transform logs for frontend
+    all_logs = []
+    
+    # Process unified logs
+    for log in audit_logs:
+        all_logs.append({
+            "id": log.get("id"),
+            "action_type": log.get("action_type"),
+            "actor_role": log.get("actor_role"),
+            "actor_name": log.get("actor_name"),
+            "changes": log.get("changes", []),
+            "source": log.get("source"),
+            "created_at": log.get("created_at"),
+            "metadata": log.get("metadata", {})
+        })
+    
+    # Process legacy logs
+    for log in legacy_logs:
+        # Transform to unified format
+        all_logs.append({
+            "id": log.get("id"),
+            "action_type": _map_legacy_action(log.get("action")),
+            "actor_role": log.get("user_role"),
+            "actor_name": None,
+            "changes": _transform_legacy_changes(log.get("fields_changed", {})),
+            "source": "api",
+            "created_at": log.get("timestamp"),
+            "metadata": {}
+        })
+    
+    # Sort by date, newest first
+    all_logs.sort(key=lambda x: x.get("created_at", ""), reverse=True)
+    
     # For business users, limit the information shown
-    if role == UserRole.BUSINESS:
-        # Business sees simplified log (no detailed field changes)
+    if role == UserRole.BUSINESS or role == "business":
+        # Business sees simplified log
         simplified_logs = []
-        for log in audit_logs:
+        for log in all_logs:
             simplified_logs.append({
                 "id": log.get("id"),
-                "action": log.get("action"),
-                "timestamp": log.get("timestamp"),
-                "user_role": log.get("user_role"),
-                # Don't show detailed field changes to business
-                "summary": _get_action_summary(log.get("action"), log.get("fields_changed", {}))
+                "action_type": log.get("action_type"),
+                "actor_role": log.get("actor_role"),
+                "created_at": log.get("created_at"),
+                "summary": _get_action_summary_new(log.get("action_type"), log.get("changes", []))
             })
         return {
             "invoice_id": invoice_id,
@@ -4433,10 +4489,10 @@ async def get_invoice_audit_log(invoice_id: str, user_id: str):
             "access_level": "limited"
         }
     
-    # Accountant gets full audit log
+    # Accountant/Admin gets full audit log
     return {
         "invoice_id": invoice_id,
-        "audit_logs": audit_logs,
+        "audit_logs": all_logs,
         "access_level": "full"
     }
 
