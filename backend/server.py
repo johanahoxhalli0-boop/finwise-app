@@ -5202,17 +5202,29 @@ async def get_notifications(user_id: str, all: bool = False):
     """
     Get notifications for a user (newest first).
     
-    P0 SECURITY: Role-based filtering with scope system.
+    P0 SECURITY: Strict role-based filtering at MongoDB query level.
     
-    Filtering rules:
-    - BUSINESS: Only notifications where:
-        - recipient_user_id == user_id (USER scope)
-        - OR (scope == BUSINESS AND business_id == user's business_id)
-    - ACCOUNTANT/KONTABILIST_PRO: Only notifications where:
-        - recipient_user_id == user_id (USER scope)
-        - OR (scope == ACCOUNTANT AND accountant_id == user_id)
-        - OR (scope == BUSINESS AND business_id IN user's linked_business_ids)
-    - ADMIN: Only GLOBAL_ADMIN scope by default, or all if ?all=true
+    BUSINESS role:
+    - Trial/Subscription ending/ended
+    - Accountant invite/request
+    - Business ID (NIPT) verification status
+    - NEVER show notifications from other businesses
+    
+    ACCOUNTANT role:
+    - Business verified
+    - Trial/Subscription warnings for managed businesses
+    - Monthly Excel uploaded by business
+    - NOT staff-related notifications
+    
+    KONTABILIST_PRO role (management-level ONLY):
+    - Office subscription ending/ended
+    - Staff declaration success/failure
+    - Pending/failed staff tasks
+    - NOT business Excel uploads or trial notifications
+    
+    ADMIN role:
+    - Global admin notifications
+    - All notifications if ?all=true
     """
     await ensure_demo_data()
     
@@ -5237,29 +5249,55 @@ async def get_notifications(user_id: str, all: bool = False):
                 "$or": [
                     {"scope": NotificationScope.GLOBAL_ADMIN},
                     {"recipient_user_id": user_id},
-                    # Legacy support
                     {"to_user_id": user_id},
                     {"target_role": {"$in": ["admin", "ADMIN"]}}
                 ]
             }
-    elif user_role in ["accountant", "kontabilist_pro"]:
-        # Accountant/PRO sees:
-        # - Notifications directly to them (USER scope)
-        # - Notifications for accountant (ACCOUNTANT scope with their ID)
-        # - Notifications for linked businesses (BUSINESS scope)
+    
+    elif user_role == "kontabilist_pro":
+        # KONTABILIST_PRO: Management-level notifications ONLY
+        # - Office subscription ending/ended
+        # - Staff declaration success/failure
+        # - Pending/failed staff tasks
+        # - NOT business Excel uploads or trial notifications
+        query = {
+            "$and": [
+                {
+                    "$or": [
+                        # Direct notifications to this user (management level)
+                        {"recipient_user_id": user_id},
+                        {"to_user_id": user_id},
+                        # ACCOUNTANT_PRO scope (office-level)
+                        {"scope": NotificationScope.ACCOUNTANT_PRO},
+                    ]
+                },
+                # STRICT: Only management-level notification types
+                {"type": {"$in": KONTABILIST_PRO_NOTIFICATION_TYPES}},
+                # NEVER show these scopes to PRO
+                {"scope": {"$nin": [NotificationScope.GLOBAL_ADMIN]}}
+            ]
+        }
+    
+    elif user_role == "accountant":
+        # ACCOUNTANT: Operational notifications for managed businesses
+        # - Business verified
+        # - Trial/Subscription warnings (2-3 days before)
+        # - Monthly Excel uploaded by business
+        # - NOT staff-related notifications
         or_conditions = [
-            # USER scope: Direct to this user
+            # Direct notifications to this user
             {"recipient_user_id": user_id},
-            # Legacy: to_user_id
             {"to_user_id": user_id},
-            # ACCOUNTANT scope: Targeted to this accountant
-            {"$and": [
-                {"scope": NotificationScope.ACCOUNTANT},
-                {"accountant_id": user_id}
-            ]}
+            # ACCOUNTANT scope notifications
+            {
+                "$and": [
+                    {"scope": NotificationScope.ACCOUNTANT},
+                    {"accountant_id": user_id}
+                ]
+            }
         ]
         
-        # Add BUSINESS scope for linked businesses
+        # Add BUSINESS scope for linked businesses (operational notifications)
         if linked_business_ids:
             or_conditions.append({
                 "$and": [
@@ -5267,7 +5305,7 @@ async def get_notifications(user_id: str, all: bool = False):
                     {"business_id": {"$in": linked_business_ids}}
                 ]
             })
-            # Legacy: business_id without scope (assume BUSINESS scope)
+            # Legacy support: business_id without scope
             or_conditions.append({
                 "$and": [
                     {"scope": {"$exists": False}},
@@ -5276,30 +5314,39 @@ async def get_notifications(user_id: str, all: bool = False):
                 ]
             })
         
-        query = {"$or": or_conditions}
+        query = {
+            "$and": [
+                {"$or": or_conditions},
+                # STRICT: Only accountant-allowed notification types
+                {"type": {"$in": ACCOUNTANT_NOTIFICATION_TYPES}},
+                # NEVER show these scopes to accountant
+                {"scope": {"$nin": [NotificationScope.GLOBAL_ADMIN, NotificationScope.ACCOUNTANT_PRO]}}
+            ]
+        }
+    
     else:
-        # BUSINESS user - STRICT FILTERING (P0 SECURITY)
-        # Only sees notifications that are:
-        # 1. Directly to them (USER scope or legacy to_user_id)
-        # 2. For their business (BUSINESS scope with their business_id)
-        # MUST NOT see notifications for other businesses or accountants!
+        # BUSINESS user - STRICTEST FILTERING
+        # ONLY notifications related to their own business:
+        # - Trial/Subscription ending/ended
+        # - Accountant invite/request
+        # - Business ID (NIPT) verification status
+        # NEVER show notifications from other businesses
         
         or_conditions = [
-            # USER scope: Direct to this user
+            # Direct notifications to this user only
             {"recipient_user_id": user_id},
-            # Legacy: to_user_id equals this user
             {"to_user_id": user_id}
         ]
         
         if user_business_id:
-            # BUSINESS scope: Only for their own business
+            # BUSINESS scope: Only for their own business, with allowed types
             or_conditions.append({
                 "$and": [
                     {"scope": NotificationScope.BUSINESS},
                     {"business_id": user_business_id}
                 ]
             })
-            # Legacy notifications: Must have matching business_id AND be for business users
+            # Legacy notifications with matching business_id
             or_conditions.append({
                 "$and": [
                     {"scope": {"$exists": False}},
@@ -5311,12 +5358,16 @@ async def get_notifications(user_id: str, all: bool = False):
         query = {
             "$and": [
                 {"$or": or_conditions},
-                # NEVER show GLOBAL_ADMIN or ACCOUNTANT scope to business users
-                {"scope": {"$nin": [NotificationScope.GLOBAL_ADMIN, NotificationScope.ACCOUNTANT]}}
+                # STRICT: Only business-allowed notification types
+                {"type": {"$in": BUSINESS_NOTIFICATION_TYPES}},
+                # NEVER show these scopes to business users
+                {"scope": {"$nin": [
+                    NotificationScope.GLOBAL_ADMIN, 
+                    NotificationScope.ACCOUNTANT, 
+                    NotificationScope.ACCOUNTANT_PRO
+                ]}}
             ]
         }
-        # For legacy notifications without scope, exclude admin-targeted ones
-        query["target_role"] = {"$nin": ["admin", "ADMIN"]}
     
     notifications = await db.notifications.find(
         query,
@@ -5332,7 +5383,6 @@ async def get_notifications(user_id: str, all: bool = False):
             if notif.get("target_role") in ["admin", "ADMIN"]:
                 notif["scope"] = NotificationScope.GLOBAL_ADMIN
             elif notif.get("recipient_user_id") or notif.get("to_user_id"):
-                # Check if it's user-specific (trial, subscription)
                 user_specific_types = ["TRIAL_WARNING", "TRIAL_EXPIRED", "SUBSCRIPTION_UPDATED", "PROFILE_INCOMPLETE"]
                 if notif.get("type") in user_specific_types:
                     notif["scope"] = NotificationScope.USER
