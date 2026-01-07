@@ -3588,31 +3588,29 @@ async def send_excel_to_accountant(request: SendExcelRequest):
     }
     await db.export_jobs.insert_one(export_record)
     
-    # Create notification for accountant with business metadata
+    # Create notification for accountant with proper CTA and metadata
     # P0 SECURITY: Use ACCOUNTANT scope - only the accountant should see this
-    notification = {
-        "id": str(uuid.uuid4()),
-        "scope": NotificationScope.ACCOUNTANT,
-        "recipient_user_id": business["accountant_id"],
-        "accountant_id": business["accountant_id"],
-        "business_id": business["id"],
-        "business_name": business_name,
-        "type": "EXPORT_READY",
-        "title": f"Excel i {month_name} {year} - {business_name}",
-        "message": f"Biznesi {business_name} ka dërguar Excel-in e muajit {month_name} {year}. Kliko për ta shkarkuar.",
-        "export_job_id": export_job_id,
-        "to_user_id": business["accountant_id"],  # Legacy compatibility
-        "metadata": {
-            "businessId": business["id"],
-            "businessName": business_name,
-            "businessIdentifier": business_identifier,
-            "period": f"{month_name} {year}",
-            "fileName": file_name,
-        },
-        "is_read": False,
-        "created_at": now.isoformat(),
-    }
-    await db.notifications.insert_one(notification)
+    period_display = f"{month_name} {year}"
+    await create_notification_with_audit(
+        notification_type=NotificationType.EXPORT_READY.value,
+        recipient_role="accountant",
+        recipient_user_id=business["accountant_id"],
+        title=f"📊 Excel i {period_display} - {business_name}",
+        message=f"Biznesi {business_name} ka dërguar Excel-in e muajit {period_display}. Kliko për ta shkarkuar.",
+        business_id=business["id"],
+        business_name=business_name,
+        accountant_id=business["accountant_id"],
+        cta=build_export_cta(export_job_id, business["id"]),
+        meta=build_export_meta(
+            period=period_display,
+            invoice_count=len(invoices),
+            file_name=file_name,
+            business_identifier=business_identifier
+        ),
+        actor_user_id=user_id,
+        actor_role=get_user_effective_role(user),
+        scope=NotificationScope.ACCOUNTANT
+    )
     
     # Calculate total for audit log
     total_amount = sum(inv.get("amount", 0) for inv in invoices)
