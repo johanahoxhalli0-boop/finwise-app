@@ -135,65 +135,79 @@ class ExportJobStatus(str, Enum):
 class NotificationType(str, Enum):
     """
     Type-safe notification types organized by recipient role.
-    Each type is designed for a specific audience.
+    Each type is designed for a SPECIFIC role and should NEVER cross roles.
     """
-    # ===== BUSINESS ROLE NOTIFICATIONS =====
-    # Trial & Subscription
-    TRIAL_WARNING = "TRIAL_WARNING"              # X days before trial ends
-    TRIAL_EXPIRED = "TRIAL_EXPIRED"              # Trial has ended
-    SUBSCRIPTION_WARNING = "SUBSCRIPTION_WARNING"  # Subscription ending soon
-    SUBSCRIPTION_EXPIRED = "SUBSCRIPTION_EXPIRED"  # Subscription ended
-    SUBSCRIPTION_UPDATED = "SUBSCRIPTION_UPDATED"  # Subscription changed
-    # Invites & Verification
-    INVITE_RECEIVED = "INVITE_RECEIVED"          # Accountant invitation received
-    BUSINESS_ID_VERIFIED = "BUSINESS_ID_VERIFIED"  # NIPT/Business ID verified
-    BUSINESS_ID_REJECTED = "BUSINESS_ID_REJECTED"  # NIPT/Business ID rejected
-    # Invoice notifications
-    INVOICE_FLAG = "INVOICE_FLAG"                # Invoice flagged by accountant
-    INVOICE_CORRECTION = "INVOICE_CORRECTION"    # Invoice needs correction
-    INVOICE_APPROVED = "INVOICE_APPROVED"        # Invoice approved
-    PROFILE_INCOMPLETE = "PROFILE_INCOMPLETE"    # Reminder to complete profile
+    # ===== BUSINESS ROLE NOTIFICATIONS ONLY =====
+    TRIAL_ENDING = "TRIAL_ENDING"                  # Business trial ending
+    TRIAL_ENDED = "TRIAL_ENDED"                    # Business trial ended
+    SUBSCRIPTION_ENDING = "SUBSCRIPTION_ENDING"    # Business subscription ending
+    SUBSCRIPTION_ENDED = "SUBSCRIPTION_ENDED"      # Business subscription ended
+    NIPT_VERIFIED = "NIPT_VERIFIED"               # NIPT/Business ID verified
+    NIPT_REJECTED = "NIPT_REJECTED"               # NIPT/Business ID rejected
+    INVOICE_FLAGGED = "INVOICE_FLAGGED"           # Invoice flagged by accountant
+    ACCOUNTANT_REQUEST = "ACCOUNTANT_REQUEST"     # Accountant wants to manage
+    PROFILE_INCOMPLETE = "PROFILE_INCOMPLETE"     # Reminder to complete profile
     # Legacy (keep for backward compatibility)
-    ACCOUNTANT_INVITE = "ACCOUNTANT_INVITE"      # Deprecated: use INVITE_RECEIVED
-    ACCOUNTANT_REQUEST = "ACCOUNTANT_REQUEST"    # Accountant request to manage
+    TRIAL_WARNING = "TRIAL_WARNING"
+    TRIAL_EXPIRED = "TRIAL_EXPIRED"
+    SUBSCRIPTION_WARNING = "SUBSCRIPTION_WARNING"
+    SUBSCRIPTION_EXPIRED = "SUBSCRIPTION_EXPIRED"
+    BUSINESS_ID_VERIFIED = "BUSINESS_ID_VERIFIED"
+    BUSINESS_ID_REJECTED = "BUSINESS_ID_REJECTED"
+    INVITE_RECEIVED = "INVITE_RECEIVED"
+    ACCOUNTANT_INVITE = "ACCOUNTANT_INVITE"
+    INVOICE_FLAG = "INVOICE_FLAG"
+    INVOICE_CORRECTION = "INVOICE_CORRECTION"
+    SUBSCRIPTION_UPDATED = "SUBSCRIPTION_UPDATED"
     
-    # ===== ACCOUNTANT ROLE NOTIFICATIONS =====
-    # Business operations
-    BUSINESS_VERIFIED = "BUSINESS_VERIFIED"      # A managed business was verified
-    EXPORT_READY = "EXPORT_READY"                # Excel export ready for download
-    MONTHLY_EXCEL_UPLOADED = "MONTHLY_EXCEL_UPLOADED"  # Business sent monthly Excel
-    # Client trial/subscription (prefix CLIENT_ for accountant view)
-    CLIENT_TRIAL_WARNING = "CLIENT_TRIAL_WARNING"  # Client's trial ending
-    CLIENT_TRIAL_EXPIRED = "CLIENT_TRIAL_EXPIRED"  # Client's trial ended
-    CLIENT_SUBSCRIPTION_WARNING = "CLIENT_SUBSCRIPTION_WARNING"  # Client sub ending
-    CLIENT_SUBSCRIPTION_EXPIRED = "CLIENT_SUBSCRIPTION_EXPIRED"  # Client sub ended
+    # ===== ACCOUNTANT ROLE NOTIFICATIONS ONLY =====
+    BUSINESS_VERIFIED = "BUSINESS_VERIFIED"        # A client business was verified
+    BUSINESS_TRIAL_ENDING = "BUSINESS_TRIAL_ENDING"  # Client's trial ending (2-3 days)
+    BUSINESS_SUBSCRIPTION_ENDING = "BUSINESS_SUBSCRIPTION_ENDING"  # Client sub ending
+    EXPORT_READY = "EXPORT_READY"                  # Excel export ready (with CTA)
+    INVOICE_STATUS_CHANGED = "INVOICE_STATUS_CHANGED"  # Invoice status update
+    # Legacy
+    CLIENT_TRIAL_WARNING = "CLIENT_TRIAL_WARNING"
+    CLIENT_TRIAL_EXPIRED = "CLIENT_TRIAL_EXPIRED"
+    CLIENT_SUBSCRIPTION_WARNING = "CLIENT_SUBSCRIPTION_WARNING"
+    CLIENT_SUBSCRIPTION_EXPIRED = "CLIENT_SUBSCRIPTION_EXPIRED"
+    MONTHLY_EXCEL_UPLOADED = "MONTHLY_EXCEL_UPLOADED"
+    INVOICE_APPROVED = "INVOICE_APPROVED"
     
-    # ===== KONTABILIST PRO (MANAGEMENT) NOTIFICATIONS =====
-    # Office subscription
-    PRO_SUBSCRIPTION_WARNING = "PRO_SUBSCRIPTION_WARNING"  # PRO office sub ending
-    PRO_SUBSCRIPTION_EXPIRED = "PRO_SUBSCRIPTION_EXPIRED"  # PRO office sub ended
-    # Staff tasks
-    STAFF_TASK_SUCCESS = "STAFF_TASK_SUCCESS"    # Staff task completed successfully
-    STAFF_TASK_FAILED = "STAFF_TASK_FAILED"      # Staff task failed
-    STAFF_TASK_PENDING = "STAFF_TASK_PENDING"    # Staff task pending attention
-    # Legacy (keep for backward compatibility)
+    # ===== ACCOUNTANT_PRO (FIRM MANAGEMENT) NOTIFICATIONS ONLY =====
+    FIRM_SUBSCRIPTION_ENDING = "FIRM_SUBSCRIPTION_ENDING"  # PRO firm sub ending
+    FIRM_SUBSCRIPTION_ENDED = "FIRM_SUBSCRIPTION_ENDED"    # PRO firm sub ended
+    STAFF_TASK_COMPLETED = "STAFF_TASK_COMPLETED"   # Staff completed task
+    STAFF_TASK_FAILED = "STAFF_TASK_FAILED"         # Staff task failed
+    AUDIT_SUMMARY = "AUDIT_SUMMARY"                 # Audit summary event
+    # Legacy
+    PRO_SUBSCRIPTION_WARNING = "PRO_SUBSCRIPTION_WARNING"
+    PRO_SUBSCRIPTION_EXPIRED = "PRO_SUBSCRIPTION_EXPIRED"
+    STAFF_TASK_SUCCESS = "STAFF_TASK_SUCCESS"
+    STAFF_TASK_PENDING = "STAFF_TASK_PENDING"
     STAFF_DECLARATION_SUCCESS = "STAFF_DECLARATION_SUCCESS"
     STAFF_DECLARATION_FAILED = "STAFF_DECLARATION_FAILED"
     OFFICE_SUBSCRIPTION_WARNING = "OFFICE_SUBSCRIPTION_WARNING"
     OFFICE_SUBSCRIPTION_EXPIRED = "OFFICE_SUBSCRIPTION_EXPIRED"
     
     # ===== ADMIN NOTIFICATIONS =====
-    VERIFICATION_REQUEST = "VERIFICATION_REQUEST"  # NIPT verification request
+    VERIFICATION_REQUEST = "VERIFICATION_REQUEST"
+
+
+class TargetRole(str, Enum):
+    """
+    Strict target role for notifications.
+    Each notification MUST have exactly one target role.
+    """
+    BUSINESS = "BUSINESS"
+    ACCOUNTANT = "ACCOUNTANT"
+    ACCOUNTANT_PRO = "ACCOUNTANT_PRO"
+    ADMIN = "ADMIN"
 
 
 class NotificationScope(str, Enum):
     """
-    Determines who can see a notification:
-    - USER: Only the specific recipient_user_id can see it
-    - BUSINESS: All users of a specific business can see it
-    - ACCOUNTANT: Notifications for an accountant (linked businesses)
-    - ACCOUNTANT_PRO: Management-level notifications for accounting offices
-    - GLOBAL_ADMIN: Only admins can see it
+    Determines the scope/visibility of a notification.
     """
     USER = "USER"
     BUSINESS = "BUSINESS"
@@ -228,37 +242,75 @@ class NotificationMeta(BaseModel):
 
 
 # ============================================
-# Role-Based Notification Type Definitions
+# STRICT Role-Based Notification Type Mapping
 # ============================================
 
-# Types allowed for BUSINESS role ONLY
-BUSINESS_NOTIFICATION_TYPES = [
+# Types EXCLUSIVELY for BUSINESS role - NO OVERLAP
+BUSINESS_ONLY_TYPES = [
+    # Primary types
+    NotificationType.TRIAL_ENDING.value,
+    NotificationType.TRIAL_ENDED.value,
+    NotificationType.SUBSCRIPTION_ENDING.value,
+    NotificationType.SUBSCRIPTION_ENDED.value,
+    NotificationType.NIPT_VERIFIED.value,
+    NotificationType.NIPT_REJECTED.value,
+    NotificationType.INVOICE_FLAGGED.value,
+    NotificationType.ACCOUNTANT_REQUEST.value,
+    NotificationType.PROFILE_INCOMPLETE.value,
+    # Legacy compatibility
     NotificationType.TRIAL_WARNING.value,
     NotificationType.TRIAL_EXPIRED.value,
     NotificationType.SUBSCRIPTION_WARNING.value,
     NotificationType.SUBSCRIPTION_EXPIRED.value,
-    NotificationType.SUBSCRIPTION_UPDATED.value,
-    NotificationType.INVITE_RECEIVED.value,
-    NotificationType.ACCOUNTANT_INVITE.value,  # Legacy
-    NotificationType.ACCOUNTANT_REQUEST.value,
     NotificationType.BUSINESS_ID_VERIFIED.value,
     NotificationType.BUSINESS_ID_REJECTED.value,
-    NotificationType.PROFILE_INCOMPLETE.value,
+    NotificationType.INVITE_RECEIVED.value,
+    NotificationType.ACCOUNTANT_INVITE.value,
     NotificationType.INVOICE_FLAG.value,
     NotificationType.INVOICE_CORRECTION.value,
-    NotificationType.INVOICE_APPROVED.value,
+    NotificationType.SUBSCRIPTION_UPDATED.value,
 ]
 
-# Types allowed for ACCOUNTANT role (operational notifications)
-ACCOUNTANT_NOTIFICATION_TYPES = [
+# Types EXCLUSIVELY for ACCOUNTANT role - NO OVERLAP
+ACCOUNTANT_ONLY_TYPES = [
+    # Primary types
     NotificationType.BUSINESS_VERIFIED.value,
-    NotificationType.BUSINESS_ID_VERIFIED.value,
+    NotificationType.BUSINESS_TRIAL_ENDING.value,
+    NotificationType.BUSINESS_SUBSCRIPTION_ENDING.value,
     NotificationType.EXPORT_READY.value,
-    NotificationType.MONTHLY_EXCEL_UPLOADED.value,
+    NotificationType.INVOICE_STATUS_CHANGED.value,
+    # Legacy compatibility
     NotificationType.CLIENT_TRIAL_WARNING.value,
     NotificationType.CLIENT_TRIAL_EXPIRED.value,
     NotificationType.CLIENT_SUBSCRIPTION_WARNING.value,
     NotificationType.CLIENT_SUBSCRIPTION_EXPIRED.value,
+    NotificationType.MONTHLY_EXCEL_UPLOADED.value,
+    NotificationType.INVOICE_APPROVED.value,
+]
+
+# Types EXCLUSIVELY for ACCOUNTANT_PRO role - NO OVERLAP
+ACCOUNTANT_PRO_ONLY_TYPES = [
+    # Primary types
+    NotificationType.FIRM_SUBSCRIPTION_ENDING.value,
+    NotificationType.FIRM_SUBSCRIPTION_ENDED.value,
+    NotificationType.STAFF_TASK_COMPLETED.value,
+    NotificationType.STAFF_TASK_FAILED.value,
+    NotificationType.AUDIT_SUMMARY.value,
+    # Legacy compatibility
+    NotificationType.PRO_SUBSCRIPTION_WARNING.value,
+    NotificationType.PRO_SUBSCRIPTION_EXPIRED.value,
+    NotificationType.STAFF_TASK_SUCCESS.value,
+    NotificationType.STAFF_TASK_PENDING.value,
+    NotificationType.STAFF_DECLARATION_SUCCESS.value,
+    NotificationType.STAFF_DECLARATION_FAILED.value,
+    NotificationType.OFFICE_SUBSCRIPTION_WARNING.value,
+    NotificationType.OFFICE_SUBSCRIPTION_EXPIRED.value,
+]
+
+# Keep old names for backward compatibility
+BUSINESS_NOTIFICATION_TYPES = BUSINESS_ONLY_TYPES
+ACCOUNTANT_NOTIFICATION_TYPES = ACCOUNTANT_ONLY_TYPES
+KONTABILIST_PRO_NOTIFICATION_TYPES = ACCOUNTANT_PRO_ONLY_TYPES
     NotificationType.INVOICE_APPROVED.value,
     # Legacy types
     NotificationType.TRIAL_WARNING.value,
