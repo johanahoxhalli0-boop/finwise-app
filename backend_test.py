@@ -1232,16 +1232,17 @@ def test_new_invoice_fields_and_rbac():
         
         if response.status_code == 200:
             data = response.json()
-            ok_status = data.get("ok", False)
-            invoice_id = data.get("invoice_id")
+            status = data.get("status")
+            invoice_data = data.get("invoice", {})
+            invoice_id = invoice_data.get("id")
             
             # Store for later tests
             created_invoice_id = invoice_id
             
             results.add_result(
                 "BUSINESS - Create invoice with new fields SUCCESS", 
-                ok_status and invoice_id is not None, 
-                f"OK: {ok_status}, invoice_id: {invoice_id}"
+                status == "success" and invoice_id is not None, 
+                f"Status: {status}, invoice_id: {invoice_id}"
             )
         else:
             results.add_result(
