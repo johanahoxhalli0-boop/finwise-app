@@ -1060,12 +1060,49 @@ const DashboardPage = () => {
                       Vetëm Problematike ({invoiceStats.problems})
                     </Button>
                   )}
-                  {/* Only business can upload invoices */}
+                  {/* Only business can upload invoices - Mobile-safe implementation */}
                   {!isAccountantOrPro && (
-                    <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700">
-                      <Upload className="w-4 h-4 mr-2" />
-                      Ngarko Faturë
-                    </Button>
+                    <>
+                      {/* Hidden file input - positioned off-screen for mobile compatibility */}
+                      <input
+                        id="invoiceUploadInput"
+                        type="file"
+                        accept="image/*,application/pdf"
+                        onChange={handleInvoiceUpload}
+                        disabled={uploadLoading}
+                        style={{
+                          position: 'absolute',
+                          left: '-9999px',
+                          width: '1px',
+                          height: '1px',
+                          opacity: 0
+                        }}
+                        data-testid="invoice-upload-input"
+                      />
+                      {/* Label triggers the file input - works on iOS Safari */}
+                      <label
+                        htmlFor="invoiceUploadInput"
+                        className={`inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 h-9 px-3 cursor-pointer ${
+                          uploadLoading 
+                            ? 'bg-emerald-400 cursor-not-allowed opacity-70' 
+                            : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                        }`}
+                        onClick={() => console.log("[UPLOAD] click fired")}
+                        data-testid="invoice-upload-btn"
+                      >
+                        {uploadLoading ? (
+                          <>
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                            Duke ngarkuar...
+                          </>
+                        ) : (
+                          <>
+                            <Upload className="w-4 h-4" />
+                            Ngarko Faturë
+                          </>
+                        )}
+                      </label>
+                    </>
                   )}
                 </div>
               </CardHeader>
