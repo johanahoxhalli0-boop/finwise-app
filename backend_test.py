@@ -1277,7 +1277,7 @@ def test_new_invoice_fields_and_rbac():
             
             if response.status_code == 200:
                 data = response.json()
-                ok_status = data.get("ok", False)
+                status = data.get("status")
                 
                 # Verify net_amount is calculated (1000-180=820)
                 invoice_data = data.get("invoice", {})
@@ -1286,8 +1286,8 @@ def test_new_invoice_fields_and_rbac():
                 
                 results.add_result(
                     "ACCOUNTANT - Update invoice_type and vat_rate SUCCESS", 
-                    ok_status and net_amount == expected_net_amount, 
-                    f"OK: {ok_status}, net_amount: {net_amount} (expected: {expected_net_amount})"
+                    status == "success" and net_amount == expected_net_amount, 
+                    f"Status: {status}, net_amount: {net_amount} (expected: {expected_net_amount})"
                 )
             else:
                 results.add_result(
