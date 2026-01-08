@@ -5302,7 +5302,17 @@ async def invoice_action(request: InvoiceActionRequest):
         
         # Build update dict and track changes
         update_dict = {"updated_at": now.isoformat()}
-        allowed_fields = ["date", "furnitori", "pershkrimi", "amount", "tvsh"]
+        
+        # Fields BUSINESS can update
+        business_fields = ["date", "furnitori", "pershkrimi", "amount", "tvsh", 
+                          "supplier_tax_id", "supplier_invoice_number", "business_note"]
+        
+        # Fields ACCOUNTANT can update (in addition to basic fields)
+        accountant_fields = ["date", "furnitori", "pershkrimi", "amount", "tvsh",
+                            "supplier_tax_id", "supplier_invoice_number",
+                            "invoice_type", "vat_rate"]
+        
+        allowed_fields = accountant_fields if role == UserRole.ACCOUNTANT else business_fields
         
         for field in allowed_fields:
             if field in updated_data:
@@ -5311,6 +5321,20 @@ async def invoice_action(request: InvoiceActionRequest):
                 if old_val != new_val:
                     fields_changed[field] = {"old": old_val, "new": new_val}
                     update_dict[field] = new_val
+        
+        # ACCOUNTANT cannot edit business_note (read-only for them)
+        if role == UserRole.ACCOUNTANT and "business_note" in updated_data:
+            # Silently ignore - don't update business_note when accountant tries
+            pass
+        
+        # Auto-calculate net_amount when accountant sets vat_rate or updates amounts
+        if role == UserRole.ACCOUNTANT:
+            amount = updated_data.get("amount", invoice.get("amount", 0))
+            tvsh = updated_data.get("tvsh", invoice.get("tvsh", 0))
+            if amount and tvsh is not None:
+                net_amount = amount - tvsh
+                if net_amount >= 0:
+                    update_dict["net_amount"] = net_amount
         
         # If accountant is updating a flagged invoice, optionally resolve it
         if role == UserRole.ACCOUNTANT and request.new_status:
