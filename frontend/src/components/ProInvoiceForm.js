@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -8,7 +8,8 @@ import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import { 
   Building2, Calendar, Receipt, Calculator, CreditCard, 
-  Loader2, AlertTriangle, CheckCircle2, Save, X, Info
+  Loader2, AlertTriangle, CheckCircle2, Save, X, Info,
+  Upload, FileImage, FileText, Trash2
 } from 'lucide-react';
 import axios from 'axios';
 
