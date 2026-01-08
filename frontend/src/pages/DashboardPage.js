@@ -515,8 +515,9 @@ const DashboardPage = () => {
   useEffect(() => {
     if (isKontabilistPro) {
       fetchFirmStaff();
+      fetchFirmActivity();
     }
-  }, [isKontabilistPro, fetchFirmStaff]);
+  }, [isKontabilistPro, fetchFirmStaff, fetchFirmActivity]);
 
   // Fetch work items when staff member is selected
   useEffect(() => {
