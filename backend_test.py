@@ -1172,7 +1172,8 @@ startxref
             for log in logs:
                 if (isinstance(log, dict) and 
                     log.get("action_type") == "INVOICE_UPLOADED" and
-                    log.get("actor_user_id") == BUSINESS_USER):
+                    log.get("actor_role") == "business" and
+                    log.get("source") == "upload"):
                     upload_action_found = True
                     break
             
