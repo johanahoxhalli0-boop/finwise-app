@@ -116,7 +116,7 @@ const InvitePage = () => {
             </div>
             <CardTitle className="text-xl text-emerald-700">Regjistrimi u Kompletua!</CardTitle>
             <CardDescription>
-              Mirësevini në ekipin e "{resultData.firm_name || 'zyrës'}"
+              Mirësevini në ekipin e &ldquo;{resultData.firm_name || 'zyrës'}&rdquo;
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
