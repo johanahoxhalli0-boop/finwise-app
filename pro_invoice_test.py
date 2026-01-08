@@ -18,7 +18,7 @@ import time
 from pathlib import Path
 
 # Backend URL from frontend .env
-BACKEND_URL = "https://kollab-kontabilist.preview.emergentagent.com/api"
+BACKEND_URL = "https://invoice-manager-271.preview.emergentagent.com/api"
 
 # Test users
 BUSINESS_USER_ID = "demo-user-123"

@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 
 # Backend URL from frontend .env
-BACKEND_URL = "https://kollab-kontabilist.preview.emergentagent.com/api"
+BACKEND_URL = "https://invoice-manager-271.preview.emergentagent.com/api"
 
 # Test users for STRICT role-based notification filtering
 BUSINESS_USER_ID = "demo-user-123"           # role: business, business_id: demo-business-001
