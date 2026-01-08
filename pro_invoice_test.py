@@ -415,19 +415,21 @@ def test_pro_invoice_form():
                 )
                 
                 fields_updated = False
+                current_expense_category = None
+                current_deductibility = None
                 if get_response.status_code == 200:
                     invoices = get_response.json().get("invoices", [])
                     for invoice in invoices:
                         if invoice.get("id") == created_invoice_id:
-                            expense_category = invoice.get("expense_category")
-                            deductibility = invoice.get("deductibility")
-                            fields_updated = (expense_category == "FUEL" and deductibility == "PARTIAL")
+                            current_expense_category = invoice.get("expense_category")
+                            current_deductibility = invoice.get("deductibility")
+                            fields_updated = (current_expense_category == "FUEL" and current_deductibility == "PARTIAL")
                             break
                 
                 results.add_result(
                     "ACCOUNTANT - Can update expense_category and deductibility", 
                     update_successful and fields_updated, 
-                    f"OK: {ok_status}, Status: {status}, Fields updated: {fields_updated}"
+                    f"OK: {ok_status}, Status: {status}, Fields updated: {fields_updated}, Current expense_category: {current_expense_category}, Current deductibility: {current_deductibility}"
                 )
             else:
                 results.add_result(
