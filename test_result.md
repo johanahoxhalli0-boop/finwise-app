@@ -565,3 +565,27 @@ Test the "Ngarko Faturë" (Upload Invoice) feature for business users:
   - No security vulnerabilities found
   
   **Recommendation**: Invoice upload feature is production-ready and fully functional.
+
+### Testing Agent Summary (Latest - Upload and Attachment Functionality)
+- **Agent**: testing
+- **Date**: 2026-01-08
+- **Task**: Test Upload endpoint and Invoice creation with attachment info
+- **Status**: ✅ COMPLETED - ALL TESTS PASSED (4/4)
+- **Message**: Successfully tested upload endpoint and attachment functionality. All success criteria met:
+  1. ✅ Upload endpoint still works (used by PRO Invoice Form)
+  2. ✅ Invoice creation with attachment info working correctly
+  3. ✅ Invoice list returns attachment info where present
+  4. ✅ No regression in existing functionality
+  
+  **Key Findings**: 
+  - Upload endpoint functional and preserved
+  - PRO invoice creation properly saves attachment references (original_filename)
+  - Invoice list API includes attachment metadata
+  - Upload metadata correctly stored (source, filename, status)
+  
+  **Technical Issues Resolved**:
+  - Fixed missing original_filename field in CreateInvoiceRequest model
+  - Updated invoice creation logic to handle attachment references
+  - Verified backward compatibility with existing functionality
+  
+  **Recommendation**: Upload endpoint and attachment functionality is production-ready and fully functional.
