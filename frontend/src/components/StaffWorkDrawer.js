@@ -339,12 +339,13 @@ const StaffWorkDrawer = ({
 }) => {
   const [selectedWorkItem, setSelectedWorkItem] = useState(null);
 
-  // Reset selection when drawer closes
-  useEffect(() => {
-    if (!isOpen) {
+  // Handle close with reset - called from onOpenChange
+  const handleClose = useCallback((open) => {
+    if (!open) {
       setSelectedWorkItem(null);
+      onClose();
     }
-  }, [isOpen]);
+  }, [onClose]);
 
   // Calculate stats
   const stats = {
