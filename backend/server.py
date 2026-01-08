@@ -566,17 +566,89 @@ class Business(BaseModel):
 # Invoice Model (stored in MongoDB)
 class InvoiceType(str, Enum):
     """Invoice type for accounting categorization"""
-    EXPENSE = "EXPENSE"      # Shpenzim
-    SERVICE = "SERVICE"      # Shërbim
-    GOODS = "GOODS"          # Mall
-    INVESTMENT = "INVESTMENT" # Investim
+    PURCHASE = "PURCHASE"      # Blerje / Shpenzim (default)
+    SALE = "SALE"              # Shitje / Të ardhura
+    EXPENSE = "EXPENSE"        # Legacy - map to PURCHASE
+    SERVICE = "SERVICE"        # Legacy
+    GOODS = "GOODS"            # Legacy
+    INVESTMENT = "INVESTMENT"  # Legacy
 
 
-class VatRate(int, Enum):
-    """VAT rates in Albania"""
-    ZERO = 0
-    REDUCED = 8
-    STANDARD = 18
+class ExpenseCategory(str, Enum):
+    """Expense categories for classification"""
+    GOODS_INVENTORY = "GOODS_INVENTORY"   # Mallra/Inventar
+    SERVICES = "SERVICES"                 # Shërbime
+    RENT = "RENT"                         # Qira
+    FUEL = "FUEL"                         # Karburant
+    TELECOM = "TELECOM"                   # Telekom/Internet
+    TRAVEL = "TRAVEL"                     # Udhëtime
+    OTHER = "OTHER"                       # Të tjera (default)
+
+
+class Deductibility(str, Enum):
+    """Tax deductibility status"""
+    DEDUCTIBLE = "DEDUCTIBLE"             # E zbritshme (default)
+    PARTIAL = "PARTIAL"                   # Pjesërisht e zbritshme
+    NON_DEDUCTIBLE = "NON_DEDUCTIBLE"     # Jo e zbritshme
+
+
+class PaymentMethod(str, Enum):
+    """Payment method options"""
+    BANK = "BANK"       # Bankë (default)
+    CASH = "CASH"       # Cash
+    CARD = "CARD"       # Kartelë
+
+
+class PaymentStatus(str, Enum):
+    """Payment status"""
+    UNPAID = "UNPAID"   # Pa paguar (default)
+    PAID = "PAID"       # E paguar
+
+
+class SupplierCountry(str, Enum):
+    """Supported countries for suppliers"""
+    AL = "AL"   # Albania
+    XK = "XK"   # Kosovo
+    MK = "MK"   # North Macedonia
+    ME = "ME"   # Montenegro
+
+
+class Currency(str, Enum):
+    """Supported currencies"""
+    EUR = "EUR"   # Euro (default for XK, ME)
+    ALL = "ALL"   # Albanian Lek (default for AL)
+    MKD = "MKD"   # Macedonian Denar (default for MK)
+
+
+# VAT rates by country
+VAT_RATES_BY_COUNTRY = {
+    "AL": [0, 6, 10, 20],      # Default 20%
+    "XK": [0, 8, 18],          # Default 18%
+    "MK": [0, 5, 18],          # Default 18%
+    "ME": [0, 7, 21],          # Default 21%
+}
+
+DEFAULT_VAT_RATE = {
+    "AL": 20,
+    "XK": 18,
+    "MK": 18,
+    "ME": 21,
+}
+
+DEFAULT_CURRENCY = {
+    "AL": "ALL",
+    "XK": "EUR",
+    "MK": "MKD",
+    "ME": "EUR",
+}
+
+# Business ID validation patterns (soft validation - warnings only)
+BUSINESS_ID_PATTERNS = {
+    "AL": r"^[A-Z]\d{8}[A-Z]$",      # NUIS/NIPT: K12345678A
+    "XK": r"^\d{8,9}$",              # NRB: 8-9 digits
+    "MK": r"^\d{13}$",               # EMBS/EDN: 13 digits
+    "ME": r"^\d{8}$",                # PIB: 8 digits
+}
 
 
 class Invoice(BaseModel):
@@ -591,28 +663,56 @@ class Invoice(BaseModel):
     tvsh: float
     status: InvoiceStatus = InvoiceStatus.NE_PRITJE
     issue_hint: str = ""
-    problem_comment: Optional[str] = None  # Comment when flagged "Me Probleme"
-    flagged_by: Optional[str] = None  # User ID who flagged
-    approved_by: Optional[str] = None  # User ID who approved
+    problem_comment: Optional[str] = None
+    flagged_by: Optional[str] = None
+    approved_by: Optional[str] = None
     approved_at: Optional[datetime] = None
     created_by: str
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-    # Audit trail fields (for quick access, detailed log in unified_audit_logs)
     last_modified_at: Optional[datetime] = None
     last_modified_by: Optional[str] = None
     last_modified_role: Optional[str] = None
     
-    # NEW: Declaration-critical fields (backward compatible - all optional)
-    supplier_tax_id: Optional[str] = None      # NIPT i furnitorit
-    supplier_invoice_number: Optional[str] = None  # Nr i faturës së furnitorit
-    vat_rate: Optional[int] = None             # 0, 8, or 18 (set by accountant)
-    net_amount: Optional[float] = None         # Total - VAT (calculated)
-    invoice_type: Optional[str] = None         # EXPENSE, SERVICE, GOODS, INVESTMENT (set by accountant)
-    business_note: Optional[str] = None        # Note from business to accountant (read-only for accountant)
+    # ============ PRO INVOICE FIELDS ============
     
-    # Upload metadata (optional)
-    source: Optional[str] = None               # "manual", "upload"
+    # Block A: Supplier Info
+    supplier_name: Optional[str] = None           # supplierName (maps to furnitori for legacy)
+    supplier_country: Optional[str] = "AL"        # AL, XK, MK, ME
+    supplier_business_id: Optional[str] = None    # NUIS/NIPT/NRB/EMBS/PIB
+    supplier_vat_registered: Optional[bool] = False  # Is supplier VAT registered?
+    supplier_invoice_number: Optional[str] = None # Nr. i Faturës së Furnitorit
+    
+    # Block B: Invoice Details
+    invoice_date: Optional[str] = None            # Maps to date for legacy
+    invoice_type: Optional[str] = "PURCHASE"      # PURCHASE (Blerje) or SALE (Shitje)
+    description_activity: Optional[str] = None    # Maps to pershkrimi for legacy
+    
+    # Block C: Values
+    currency: Optional[str] = "EUR"               # EUR, ALL, MKD
+    net_amount: Optional[float] = None            # Shuma pa TVSH
+    vat_rate: Optional[int] = None                # VAT rate percentage
+    vat_amount: Optional[float] = None            # Auto or manual
+    vat_manual_override: Optional[bool] = False   # Allow manual VAT input
+    total_with_vat: Optional[float] = None        # net_amount + vat_amount
+    
+    # Block D: Classification
+    expense_category: Optional[str] = "OTHER"     # ExpenseCategory
+    deductibility: Optional[str] = "DEDUCTIBLE"   # Deductibility
+    notes_internal: Optional[str] = None          # BUSINESS-only internal note
+    
+    # Block E: Payment
+    payment_method: Optional[str] = "BANK"        # BANK, CASH, CARD
+    payment_status: Optional[str] = "UNPAID"      # PAID, UNPAID
+    payment_date: Optional[str] = None            # Only if PAID
+    payment_ref: Optional[str] = None             # Reference/Transaction ID
+    
+    # Legacy fields for backward compatibility
+    supplier_tax_id: Optional[str] = None         # Legacy - maps to supplier_business_id
+    business_note: Optional[str] = None           # Legacy - maps to notes_internal
+    
+    # Upload metadata
+    source: Optional[str] = None
     original_filename: Optional[str] = None
     file_type: Optional[str] = None
     file_size: Optional[int] = None
