@@ -28,6 +28,7 @@ import DemoSwitcher from '@/components/DemoSwitcher';
 import NIPTManagementModal from '@/components/NIPTManagementModal';
 import WorkHandoffPanel from '@/components/WorkHandoffPanel';
 import ProInvoiceForm from '@/components/ProInvoiceForm';
+import StaffWorkDrawer from '@/components/StaffWorkDrawer';
 import { useNotifications } from '@/context/NotificationContext';
 import axios from 'axios';
 
