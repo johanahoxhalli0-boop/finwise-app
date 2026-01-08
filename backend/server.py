@@ -5232,28 +5232,77 @@ async def create_invoice(request: CreateInvoiceRequest):
     business_id = user.get("business_id") or "demo-business-001"
     now = datetime.now(timezone.utc)
     
-    # Create invoice with new declaration-critical fields
+    # Calculate VAT amount if not provided or auto-calculate
+    vat_amount = request.vat_amount
+    if not request.vat_manual_override or vat_amount is None:
+        vat_amount = round(request.net_amount * (request.vat_rate / 100), 2)
+    
+    # Calculate total with VAT
+    total_with_vat = round(request.net_amount + vat_amount, 2)
+    
+    # Legacy field mappings
+    furnitori = request.supplier_name or request.furnitori or ""
+    pershkrimi = request.description_activity or request.pershkrimi or ""
+    date = request.invoice_date or request.date or now.strftime("%Y-%m-%d")
+    amount = total_with_vat if request.amount is None else request.amount
+    tvsh = vat_amount if request.tvsh is None else request.tvsh
+    
+    # Create PRO invoice with all fields
     invoice = {
         "id": str(uuid.uuid4()),
         "business_id": business_id,
-        "date": request.date,
-        "furnitori": request.furnitori,
-        "pershkrimi": request.pershkrimi,
-        "amount": request.amount,
-        "tvsh": request.tvsh,
+        "created_by": request.user_id,
+        "created_at": now.isoformat(),
+        "updated_at": now.isoformat(),
         "status": InvoiceStatus.NE_PRITJE,
         "issue_hint": "Pret aprovimin",
         "problem_comment": None,
         "flagged_by": None,
         "approved_by": None,
         "approved_at": None,
-        "created_by": request.user_id,
-        "created_at": now.isoformat(),
-        "updated_at": now.isoformat(),
-        # NEW: Declaration-critical fields
-        "supplier_tax_id": request.supplier_tax_id,
+        
+        # Legacy fields (for backward compatibility)
+        "date": date,
+        "furnitori": furnitori,
+        "pershkrimi": pershkrimi,
+        "amount": amount,
+        "tvsh": tvsh,
+        
+        # Block A: Supplier Info
+        "supplier_name": request.supplier_name,
+        "supplier_country": request.supplier_country,
+        "supplier_business_id": request.supplier_business_id or request.supplier_tax_id,
+        "supplier_vat_registered": request.supplier_vat_registered,
         "supplier_invoice_number": request.supplier_invoice_number,
-        "business_note": request.business_note,
+        
+        # Block B: Invoice Details
+        "invoice_date": request.invoice_date,
+        "invoice_type": request.invoice_type,
+        "description_activity": request.description_activity,
+        
+        # Block C: Values
+        "currency": request.currency,
+        "net_amount": request.net_amount,
+        "vat_rate": request.vat_rate,
+        "vat_amount": vat_amount,
+        "vat_manual_override": request.vat_manual_override,
+        "total_with_vat": total_with_vat,
+        
+        # Block D: Classification
+        "expense_category": request.expense_category,
+        "deductibility": request.deductibility,
+        "notes_internal": request.notes_internal or request.business_note,
+        
+        # Block E: Payment
+        "payment_method": request.payment_method,
+        "payment_status": request.payment_status,
+        "payment_date": request.payment_date if request.payment_status == "PAID" else None,
+        "payment_ref": request.payment_ref,
+        
+        # Legacy mappings
+        "supplier_tax_id": request.supplier_business_id or request.supplier_tax_id,
+        "business_note": request.notes_internal or request.business_note,
+        
         "source": "manual",
     }
     
@@ -5270,11 +5319,11 @@ async def create_invoice(request: CreateInvoiceRequest):
         fields_changed={"new_invoice": invoice}
     )
     
-    logger.info(f"📄 Invoice created: {invoice['id']} by {request.user_id}")
+    logger.info(f"📄 PRO Invoice created: {invoice['id']} by {request.user_id}")
     
     return {
         "status": "success",
-        "invoice": invoice,  # Return original invoice without MongoDB _id
+        "invoice": invoice,
         "message": "Fatura u krijua me sukses"
     }
 
