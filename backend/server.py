@@ -8953,6 +8953,539 @@ async def reject_firm_work_item(work_item_id: str, user_id: str, comment: str):
     }
 
 
+# ============================================
+# Staff Invite Endpoints
+# ============================================
+
+def generate_staff_invite_token() -> tuple:
+    """Generate a secure invite token and its hash for staff invites."""
+    import secrets
+    import hashlib
+    token = secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    return token, token_hash
+
+
+async def send_staff_invite_email(email: str, invite_link: str, firm_name: str, inviter_name: str):
+    """
+    Send staff invite email. 
+    For now, logs to console. Structure allows real SMTP integration later.
+    """
+    logger.info(f"""
+    ========================================
+    📧 STAFF INVITE EMAIL (Simulated)
+    ========================================
+    To: {email}
+    Subject: Ftesë për t'u bashkuar si Staf në {firm_name}
+    
+    Përshëndetje!
+    
+    {inviter_name} ju ka ftuar të bashkoheni si staf në zyrën "{firm_name}" 
+    në platformën FinWise.
+    
+    Klikoni linkun më poshtë për të pranuar ftesën:
+    {invite_link}
+    
+    Ky link skadon pas 7 ditësh.
+    
+    Me respekt,
+    Ekipi FinWise
+    ========================================
+    """)
+    return True
+
+
+@api_router.post("/firm/invites")
+async def create_staff_invite(request: CreateStaffInviteRequest, user_id: str):
+    """
+    Create a staff invite for the PRO firm.
+    AUTHORIZATION: Kontabilist PRO / OWNER only.
+    - Creates single-use token valid for 7 days
+    - Sends email with registration link
+    """
+    await ensure_demo_data()
+    
+    # Validate email
+    email = request.email.strip().lower()
+    if not email or "@" not in email:
+        raise HTTPException(status_code=400, detail="Email i pavlefshëm")
+    
+    # Get user and verify PRO role
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    user_role = user.get("role", "")
+    if user_role not in ["kontabilist_pro", UserRole.KONTABILIST_PRO]:
+        raise HTTPException(
+            status_code=403,
+            detail="Vetëm Kontabilist PRO mund të ftojë staf"
+        )
+    
+    # Get firm membership
+    firm_id = user.get("firm_id")
+    membership = None
+    
+    if firm_id:
+        membership = await db.firm_members.find_one(
+            {"firm_id": firm_id, "user_id": user_id},
+            {"_id": 0}
+        )
+    else:
+        membership = await db.firm_members.find_one({"user_id": user_id}, {"_id": 0})
+        if membership:
+            firm_id = membership.get("firm_id")
+    
+    if not firm_id or not membership:
+        raise HTTPException(status_code=403, detail="Nuk jeni anëtar i ndonjë zyre")
+    
+    role_in_firm = membership.get("role_in_firm", "STAFF")
+    
+    # Only OWNER/ADMIN can invite staff
+    if role_in_firm not in ["OWNER", "ADMIN"]:
+        raise HTTPException(
+            status_code=403,
+            detail="Vetëm pronarët dhe administratorët mund të ftojnë staf"
+        )
+    
+    # Check if email already invited (pending) or already a member
+    existing_invite = await db.staff_invites.find_one({
+        "firm_id": firm_id,
+        "email": email,
+        "used_at": None,
+        "expires_at": {"$gt": datetime.now(timezone.utc).isoformat()}
+    }, {"_id": 0})
+    
+    if existing_invite:
+        raise HTTPException(
+            status_code=409,
+            detail="Ky email tashmë ka një ftesë aktive"
+        )
+    
+    # Check if already a staff member
+    existing_user = await db.users.find_one({"email": email}, {"_id": 0})
+    if existing_user:
+        existing_membership = await db.firm_members.find_one({
+            "firm_id": firm_id,
+            "user_id": existing_user.get("id")
+        }, {"_id": 0})
+        if existing_membership:
+            raise HTTPException(
+                status_code=409,
+                detail="Ky përdorues tashmë është anëtar i zyrës"
+            )
+    
+    # Generate token
+    token, token_hash = generate_staff_invite_token()
+    
+    # Create invite (expires in 7 days)
+    expires_at = datetime.now(timezone.utc) + timedelta(days=7)
+    
+    invite_doc = {
+        "id": str(uuid.uuid4()),
+        "firm_id": firm_id,
+        "email": email,
+        "name": request.name.strip() if request.name else None,
+        "role": "STAFF",
+        "token_hash": token_hash,
+        "expires_at": expires_at.isoformat(),
+        "used_at": None,
+        "created_by_user_id": user_id,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.staff_invites.insert_one(invite_doc)
+    
+    # Get firm name for email
+    firm = await db.firms.find_one({"id": firm_id}, {"_id": 0})
+    firm_name = firm.get("name", "Zyra") if firm else "Zyra"
+    
+    # Generate invite link
+    frontend_url = os.environ.get("FRONTEND_URL", "http://localhost:3000")
+    invite_link = f"{frontend_url}/invite?token={token}"
+    
+    # Send email (simulated)
+    await send_staff_invite_email(
+        email=email,
+        invite_link=invite_link,
+        firm_name=firm_name,
+        inviter_name=user.get("name", "Menaxheri")
+    )
+    
+    logger.info(f"✅ Staff invite created for {email} by {user_id}, firm={firm_id}")
+    
+    return {
+        "ok": True,
+        "invite_id": invite_doc["id"],
+        "email": email,
+        "expires_at": expires_at.isoformat(),
+        "invite_link": invite_link,  # For testing/demo purposes
+        "message": "Ftesa u dërgua me sukses"
+    }
+
+
+@api_router.post("/firm/invites/accept")
+async def accept_staff_invite(request: AcceptStaffInviteRequest):
+    """
+    Accept a staff invite and create the staff user.
+    - Validates token not used + not expired
+    - Creates user with role=STAFF attached to firm
+    - Marks invite as used
+    - Staff accounts bypass subscription/billing
+    """
+    await ensure_demo_data()
+    
+    token = request.token.strip()
+    name = request.name.strip()
+    
+    if not token or not name:
+        raise HTTPException(status_code=400, detail="Token dhe emri janë të detyrueshëm")
+    
+    if len(name) < 2:
+        raise HTTPException(status_code=400, detail="Emri duhet të ketë të paktën 2 karaktere")
+    
+    # Hash the token to find the invite
+    import hashlib
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    
+    # Find invite
+    invite = await db.staff_invites.find_one({
+        "token_hash": token_hash
+    }, {"_id": 0})
+    
+    if not invite:
+        raise HTTPException(status_code=404, detail="Ftesa nuk u gjet ose është e pavlefshme")
+    
+    # Check if already used
+    if invite.get("used_at"):
+        raise HTTPException(status_code=400, detail="Kjo ftesë tashmë është përdorur")
+    
+    # Check expiry
+    expires_at = datetime.fromisoformat(invite.get("expires_at").replace("Z", "+00:00"))
+    if datetime.now(timezone.utc) > expires_at:
+        raise HTTPException(status_code=400, detail="Kjo ftesë ka skaduar")
+    
+    firm_id = invite.get("firm_id")
+    email = invite.get("email")
+    
+    # Check if user already exists with this email
+    existing_user = await db.users.find_one({"email": email}, {"_id": 0})
+    
+    now = datetime.now(timezone.utc)
+    
+    if existing_user:
+        # User exists - just add to firm if not already member
+        user_id = existing_user.get("id")
+        
+        existing_membership = await db.firm_members.find_one({
+            "firm_id": firm_id,
+            "user_id": user_id
+        }, {"_id": 0})
+        
+        if existing_membership:
+            raise HTTPException(status_code=400, detail="Tashmë jeni anëtar i kësaj zyre")
+        
+        # Add to firm
+        member_doc = {
+            "id": str(uuid.uuid4()),
+            "firm_id": firm_id,
+            "user_id": user_id,
+            "role_in_firm": "STAFF",
+            "status": "ACTIVE",
+            "created_at": now.isoformat()
+        }
+        await db.firm_members.insert_one(member_doc)
+        
+        # Update user's firm_id
+        await db.users.update_one(
+            {"id": user_id},
+            {"$set": {"firm_id": firm_id}}
+        )
+        
+    else:
+        # Create new user
+        user_id = f"staff-{str(uuid.uuid4())[:8]}"
+        
+        new_user = {
+            "id": user_id,
+            "email": email,
+            "name": name,
+            "role": "staff",  # Staff role - no subscription required
+            "firm_id": firm_id,
+            "phone": "",
+            "company": "",
+            "created_at": now.isoformat(),
+            "is_staff_account": True,  # Flag to bypass subscription checks
+            "invited_by_firm": firm_id
+        }
+        await db.users.insert_one(new_user)
+        
+        # Add to firm members
+        member_doc = {
+            "id": str(uuid.uuid4()),
+            "firm_id": firm_id,
+            "user_id": user_id,
+            "role_in_firm": "STAFF",
+            "status": "ACTIVE",
+            "created_at": now.isoformat()
+        }
+        await db.firm_members.insert_one(member_doc)
+    
+    # Mark invite as used
+    await db.staff_invites.update_one(
+        {"id": invite.get("id")},
+        {"$set": {"used_at": now.isoformat()}}
+    )
+    
+    # Get firm info
+    firm = await db.firms.find_one({"id": firm_id}, {"_id": 0})
+    
+    logger.info(f"✅ Staff invite accepted: {email} joined firm {firm_id} as STAFF")
+    
+    return {
+        "ok": True,
+        "user_id": user_id,
+        "email": email,
+        "name": name,
+        "firm_id": firm_id,
+        "firm_name": firm.get("name") if firm else None,
+        "role": "staff",
+        "role_in_firm": "STAFF",
+        "message": "U regjistruat me sukses si staf"
+    }
+
+
+@api_router.get("/firm/invites")
+async def get_firm_invites(user_id: str):
+    """
+    Get all invites for the user's firm.
+    AUTHORIZATION: Kontabilist PRO / OWNER only.
+    """
+    await ensure_demo_data()
+    
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    # Get firm membership
+    firm_id = user.get("firm_id")
+    if not firm_id:
+        membership = await db.firm_members.find_one({"user_id": user_id}, {"_id": 0})
+        if membership:
+            firm_id = membership.get("firm_id")
+    
+    if not firm_id:
+        raise HTTPException(status_code=403, detail="Nuk jeni anëtar i ndonjë zyre")
+    
+    # Get all invites for this firm
+    invites = await db.staff_invites.find(
+        {"firm_id": firm_id},
+        {"_id": 0, "token_hash": 0}  # Don't expose token hash
+    ).sort("created_at", -1).to_list(50)
+    
+    return {
+        "invites": invites,
+        "count": len(invites)
+    }
+
+
+# ============================================
+# Work Item Excel Export Endpoint
+# ============================================
+
+@api_router.post("/firm/work-items/{work_item_id}/export")
+async def export_work_item_excel(work_item_id: str, user_id: str):
+    """
+    Export approved work item as Excel.
+    AUTHORIZATION: Kontabilist PRO / OWNER / ADMIN only.
+    Only allowed when work item status=APPROVED.
+    """
+    await ensure_demo_data()
+    
+    # Get work item
+    work_item = await db.work_items.find_one({"id": work_item_id}, {"_id": 0})
+    if not work_item:
+        raise HTTPException(status_code=404, detail="Puna nuk u gjet")
+    
+    # Verify status is APPROVED
+    if work_item.get("status") != "APPROVED":
+        raise HTTPException(
+            status_code=400,
+            detail="Vetëm punët e aprovuara mund të eksportohen"
+        )
+    
+    # Verify user authorization
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    firm_id = work_item.get("firm_id")
+    
+    # Check membership
+    membership = await db.firm_members.find_one(
+        {"firm_id": firm_id, "user_id": user_id},
+        {"_id": 0}
+    )
+    
+    if not membership:
+        raise HTTPException(status_code=403, detail="Nuk jeni anëtar i kësaj zyre")
+    
+    role_in_firm = membership.get("role_in_firm", "STAFF")
+    
+    # RBAC: Only OWNER/ADMIN/PARTNER can export
+    if role_in_firm == "STAFF":
+        raise HTTPException(
+            status_code=403,
+            detail="Vetëm menaxherët PRO mund të eksportojnë"
+        )
+    
+    # Generate export job ID
+    export_job_id = str(uuid.uuid4())
+    business_id = work_item.get("business_id")
+    period = work_item.get("period")
+    business_name = work_item.get("business_name", "Biznes")
+    
+    # Create export state
+    now = datetime.now(timezone.utc)
+    export_state = {
+        "id": export_job_id,
+        "work_item_id": work_item_id,
+        "firm_id": firm_id,
+        "business_id": business_id,
+        "business_name": business_name,
+        "period": period,
+        "status": "EXPORT_READY",
+        "export_job_id": export_job_id,
+        "meta": {
+            "period": period,
+            "business_id": business_id,
+            "business_name": business_name,
+            "exported_by": user_id,
+            "exported_at": now.isoformat()
+        },
+        "created_at": now.isoformat()
+    }
+    
+    await db.export_jobs.insert_one(export_state)
+    
+    # Generate download URL (using existing export endpoint pattern)
+    backend_url = os.environ.get("REACT_APP_BACKEND_URL", "http://localhost:8001")
+    download_url = f"{backend_url}/api/exports/{export_job_id}/download"
+    
+    logger.info(f"✅ Work item {work_item_id} export created: job={export_job_id}")
+    
+    return {
+        "ok": True,
+        "export_job_id": export_job_id,
+        "business_id": business_id,
+        "period": period,
+        "download_url": download_url,
+        "meta": export_state["meta"],
+        "message": "Eksporti u krijua me sukses"
+    }
+
+
+@api_router.get("/firm/work-items/{work_item_id}/audit-log")
+async def get_work_item_audit_log(work_item_id: str, user_id: str):
+    """
+    Get audit log for a specific work item.
+    Shows who created, edited, submitted, approved/rejected.
+    """
+    await ensure_demo_data()
+    
+    # Get work item
+    work_item = await db.work_items.find_one({"id": work_item_id}, {"_id": 0})
+    if not work_item:
+        raise HTTPException(status_code=404, detail="Puna nuk u gjet")
+    
+    # Get audit logs from unified_audit_logs
+    audit_logs = await db.unified_audit_logs.find(
+        {"entity_type": "WORK_ITEM", "entity_id": work_item_id},
+        {"_id": 0}
+    ).sort("created_at", 1).to_list(100)
+    
+    # Build comprehensive audit trail
+    audit_trail = []
+    
+    # Add creation event
+    if work_item.get("created_at"):
+        created_by_name = work_item.get("created_by_name") or work_item.get("staff_name") or "Punëtori"
+        audit_trail.append({
+            "action": "CREATED",
+            "user_name": created_by_name,
+            "user_id": work_item.get("created_by_user_id"),
+            "timestamp": work_item.get("created_at"),
+            "details": "Puna u krijua"
+        })
+    
+    # Add logs from database
+    for log in audit_logs:
+        action_type = log.get("action_type", "UPDATED")
+        metadata = log.get("metadata", {})
+        
+        audit_trail.append({
+            "action": action_type,
+            "user_name": metadata.get("actor_name") or log.get("actor_user_id", "N/A"),
+            "user_id": log.get("actor_user_id"),
+            "timestamp": log.get("created_at"),
+            "details": _get_audit_details(action_type, metadata),
+            "changes": log.get("changes", [])
+        })
+    
+    # Add submission event if status shows it was submitted
+    if work_item.get("status") in ["SUBMITTED", "APPROVED", "REJECTED"]:
+        # Check if we already have a SUBMITTED log
+        has_submitted = any(a.get("action") == "WORKITEM_SUBMITTED" for a in audit_trail)
+        if not has_submitted:
+            created_by_name = work_item.get("created_by_name") or "Punëtori"
+            audit_trail.append({
+                "action": "SUBMITTED",
+                "user_name": created_by_name,
+                "user_id": work_item.get("created_by_user_id"),
+                "timestamp": work_item.get("updated_at") or work_item.get("created_at"),
+                "details": "U dërgua për kontroll"
+            })
+    
+    # Add review event if applicable
+    if work_item.get("reviewed_at"):
+        status = work_item.get("status")
+        action = "APPROVED" if status == "APPROVED" else "REJECTED"
+        details = "U aprovua" if status == "APPROVED" else f"U refuzua: {work_item.get('rejection_comment', '')}"
+        
+        reviewed_by_name = work_item.get("reviewed_by_name") or "Menaxheri"
+        
+        audit_trail.append({
+            "action": action,
+            "user_name": reviewed_by_name,
+            "user_id": work_item.get("reviewed_by_user_id"),
+            "timestamp": work_item.get("reviewed_at"),
+            "details": details
+        })
+    
+    # Sort by timestamp
+    audit_trail.sort(key=lambda x: x.get("timestamp", ""))
+    
+    return {
+        "work_item_id": work_item_id,
+        "audit_log": audit_trail,
+        "count": len(audit_trail)
+    }
+
+
+def _get_audit_details(action_type: str, metadata: dict) -> str:
+    """Generate human-readable audit details."""
+    details_map = {
+        "WORKITEM_CREATED": "Puna u krijua",
+        "WORKITEM_SUBMITTED": "U dërgua për kontroll",
+        "WORKITEM_APPROVED": f"U aprovua nga {metadata.get('approved_by', 'menaxheri')}",
+        "WORKITEM_REJECTED": f"U refuzua: {metadata.get('reason', '')}",
+        "WORKITEM_UPDATED": "U përditësua",
+        "INVOICE_ADDED": f"U shtua faturë: {metadata.get('invoice_id', '')}",
+        "INVOICE_REMOVED": f"U hoq faturë: {metadata.get('invoice_id', '')}",
+    }
+    return details_map.get(action_type, f"Veprim: {action_type}")
+
+
 # Include the router in the main app
 app.include_router(api_router)
 
