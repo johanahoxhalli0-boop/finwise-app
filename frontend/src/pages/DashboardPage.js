@@ -1280,55 +1280,54 @@ const DashboardPage = () => {
 
           {/* Actions Panel */}
           <div className="space-y-6">
-            {/* Export Actions */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Eksport & Dërgim</CardTitle>
-                <CardDescription>Veprime për faturat</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {/* Shkarko Excel */}
-                <div className="space-y-1">
-                  {/* Accountant without selected business - disabled with tooltip */}
-                  {isAccountant && !selectedBusinessId ? (
-                    <TooltipProvider>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <div>
-                            <Button
-                              variant="outline"
-                              disabled
-                              className="w-full justify-start opacity-60 cursor-not-allowed"
-                              data-testid="btn-download-excel-disabled"
-                            >
-                              <Download className="w-4 h-4 mr-2" />
-                              Shkarko Excel
-                            </Button>
-                          </div>
-                        </TooltipTrigger>
-                        <TooltipContent side="top" className="max-w-xs">
-                          <p>⚠️ Zgjidhni një biznes nga lista &ldquo;Bizneset e mia&rdquo; për të shkarkuar Excel</p>
-                        </TooltipContent>
-                      </Tooltip>
-                    </TooltipProvider>
-                  ) : !isKontabilistPro ? (
-                    <FeatureButton
-                      feature={FEATURES.DOWNLOAD_EXCEL}
-                      icon={Download}
-                      onClick={handleDownloadExcel}
-                      variant="outline"
-                      loading={downloadLoading}
-                      canAccessFeature={canAccessFeature}
-                      data-testid="btn-download-excel"
-                    >
-                      {isAccountant && currentBusinessInfo?.name 
-                        ? `Shkarko Excel – ${currentBusinessInfo.name}`
-                        : 'Shkarko Excel'
-                      }
-                    </FeatureButton>
-                  ) : null}
-                  {/* Description text - hide for PRO */}
-                  {!isKontabilistPro && (
+            {/* Export Actions - Hide for PRO (they use Work Handoff instead) */}
+            {!isKontabilistPro && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg">Eksport & Dërgim</CardTitle>
+                  <CardDescription>Veprime për faturat</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {/* Shkarko Excel */}
+                  <div className="space-y-1">
+                    {/* Accountant without selected business - disabled with tooltip */}
+                    {isAccountant && !selectedBusinessId ? (
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <div>
+                              <Button
+                                variant="outline"
+                                disabled
+                                className="w-full justify-start opacity-60 cursor-not-allowed"
+                                data-testid="btn-download-excel-disabled"
+                              >
+                                <Download className="w-4 h-4 mr-2" />
+                                Shkarko Excel
+                              </Button>
+                            </div>
+                          </TooltipTrigger>
+                          <TooltipContent side="top" className="max-w-xs">
+                            <p>⚠️ Zgjidhni një biznes nga lista &ldquo;Bizneset e mia&rdquo; për të shkarkuar Excel</p>
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                    ) : (
+                      <FeatureButton
+                        feature={FEATURES.DOWNLOAD_EXCEL}
+                        icon={Download}
+                        onClick={handleDownloadExcel}
+                        variant="outline"
+                        loading={downloadLoading}
+                        canAccessFeature={canAccessFeature}
+                        data-testid="btn-download-excel"
+                      >
+                        {isAccountant && currentBusinessInfo?.name 
+                          ? `Shkarko Excel – ${currentBusinessInfo.name}`
+                          : 'Shkarko Excel'
+                        }
+                      </FeatureButton>
+                    )}
                     <p className="text-xs text-muted-foreground px-1">
                       {isAccountant 
                         ? (selectedBusinessId 
@@ -1337,30 +1336,30 @@ const DashboardPage = () => {
                         : 'Shkarko Excel-in për përdorim personal/arkivim. Nuk dërgohet te kontabilisti.'
                       }
                     </p>
-                  )}
-                </div>
-
-                {/* Dërgo te Kontabilisti - Only for Business role */}
-                {!isAccountantOrPro && (
-                  <div className="space-y-1">
-                    <FeatureButton
-                      feature={FEATURES.SEND_EXCEL_TO_ACCOUNTANT}
-                      icon={Send}
-                      onClick={handleSendToAccountant}
-                      variant="default"
-                      className="bg-emerald-600 hover:bg-emerald-700 text-white"
-                      canAccessFeature={canAccessFeature}
-                      data-testid="btn-send-to-accountant"
-                    >
-                      Dërgo te Kontabilisti
-                    </FeatureButton>
-                    <p className="text-xs text-muted-foreground px-1">
-                      Gjenero dhe dërgo Excel-in e muajit aktual te kontabilisti brenda app-it.
-                    </p>
                   </div>
-                )}
-              </CardContent>
-            </Card>
+
+                  {/* Dërgo te Kontabilisti - Only for Business role */}
+                  {!isAccountant && (
+                    <div className="space-y-1">
+                      <FeatureButton
+                        feature={FEATURES.SEND_EXCEL_TO_ACCOUNTANT}
+                        icon={Send}
+                        onClick={handleSendToAccountant}
+                        variant="default"
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                        canAccessFeature={canAccessFeature}
+                        data-testid="btn-send-to-accountant"
+                      >
+                        Dërgo te Kontabilisti
+                      </FeatureButton>
+                      <p className="text-xs text-muted-foreground px-1">
+                        Gjenero dhe dërgo Excel-in e muajit aktual te kontabilisti brenda app-it.
+                      </p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
 
             {/* Bizneset e mia Card - for Accountants ONLY (not PRO) */}
             {isAccountant && (
