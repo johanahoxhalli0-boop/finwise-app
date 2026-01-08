@@ -1499,7 +1499,7 @@ startxref
     print("\n6. Testing Export Preview (Regression)...")
     try:
         response = requests.get(
-            f"{BACKEND_URL}/export/excel/preview",
+            f"{BACKEND_URL}/excel/preview",
             params={"user_id": BUSINESS_USER},
             timeout=30
         )
