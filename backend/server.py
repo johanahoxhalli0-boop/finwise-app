@@ -5022,17 +5022,129 @@ class InvoiceActionRequest(BaseModel):
     comment: Optional[str] = None
     updated_data: Optional[dict] = None
 
+
 class CreateInvoiceRequest(BaseModel):
+    """PRO Invoice creation request with all declaration fields"""
     user_id: str
-    date: str
-    furnitori: str
-    pershkrimi: str
-    amount: float
-    tvsh: float
-    # NEW: Declaration-critical fields for BUSINESS
-    supplier_tax_id: Optional[str] = None      # NIPT i furnitorit (required for new invoices)
-    supplier_invoice_number: Optional[str] = None  # Nr i faturës së furnitorit (required)
-    business_note: Optional[str] = None        # Shënim për kontabilistin (optional)
+    
+    # Block A: Supplier Info
+    supplier_name: str                            # Required
+    supplier_country: str = "AL"                  # Required: AL, XK, MK, ME
+    supplier_business_id: str                     # Required: NUIS/NIPT/NRB/etc
+    supplier_vat_registered: bool = False         # Optional toggle
+    supplier_invoice_number: str                  # Required
+    
+    # Block B: Invoice Details
+    invoice_date: str                             # Required
+    invoice_type: str = "PURCHASE"                # Required: PURCHASE or SALE
+    description_activity: Optional[str] = None    # Optional
+    
+    # Block C: Values
+    currency: str = "EUR"                         # Required: EUR, ALL, MKD
+    net_amount: float                             # Required: > 0
+    vat_rate: int                                 # Required: from VAT_RATES_BY_COUNTRY
+    vat_amount: Optional[float] = None            # Auto-calculated or manual
+    vat_manual_override: bool = False             # Manual VAT toggle
+    
+    # Block D: Classification
+    expense_category: str = "OTHER"               # Required
+    deductibility: str = "DEDUCTIBLE"             # Required
+    notes_internal: Optional[str] = None          # BUSINESS-only
+    
+    # Block E: Payment
+    payment_method: str = "BANK"                  # Required
+    payment_status: str = "UNPAID"                # Required
+    payment_date: Optional[str] = None            # Conditional: if PAID
+    payment_ref: Optional[str] = None             # Optional
+    
+    # Legacy compatibility
+    date: Optional[str] = None
+    furnitori: Optional[str] = None
+    pershkrimi: Optional[str] = None
+    amount: Optional[float] = None
+    tvsh: Optional[float] = None
+    supplier_tax_id: Optional[str] = None
+    business_note: Optional[str] = None
+
+
+@api_router.get("/invoice-config")
+async def get_invoice_config(country: str = "AL"):
+    """
+    Get invoice configuration for a specific country.
+    Returns VAT rates, default currency, and validation hints.
+    """
+    country = country.upper()
+    if country not in VAT_RATES_BY_COUNTRY:
+        country = "AL"
+    
+    return {
+        "country": country,
+        "vat_rates": VAT_RATES_BY_COUNTRY[country],
+        "default_vat_rate": DEFAULT_VAT_RATE[country],
+        "default_currency": DEFAULT_CURRENCY[country],
+        "business_id_pattern": BUSINESS_ID_PATTERNS.get(country),
+        "business_id_hint": {
+            "AL": "NUIS/NIPT (psh. K12345678A)",
+            "XK": "NRB (8-9 shifra)",
+            "MK": "EDN/EMBS (13 shifra)",
+            "ME": "PIB/Tax ID (8 shifra)"
+        }.get(country, "Business ID"),
+        "expense_categories": [
+            {"value": "GOODS_INVENTORY", "label": "Mallra/Inventar"},
+            {"value": "SERVICES", "label": "Shërbime"},
+            {"value": "RENT", "label": "Qira"},
+            {"value": "FUEL", "label": "Karburant"},
+            {"value": "TELECOM", "label": "Telekom/Internet"},
+            {"value": "TRAVEL", "label": "Udhëtime"},
+            {"value": "OTHER", "label": "Të tjera"},
+        ],
+        "deductibility_options": [
+            {"value": "DEDUCTIBLE", "label": "E zbritshme"},
+            {"value": "PARTIAL", "label": "Pjesërisht e zbritshme"},
+            {"value": "NON_DEDUCTIBLE", "label": "Jo e zbritshme"},
+        ],
+        "payment_methods": [
+            {"value": "BANK", "label": "Bankë"},
+            {"value": "CASH", "label": "Cash"},
+            {"value": "CARD", "label": "Kartelë"},
+        ],
+        "currencies": [
+            {"value": "EUR", "label": "Euro (€)"},
+            {"value": "ALL", "label": "Lek (L)"},
+            {"value": "MKD", "label": "Denar (ден)"},
+        ],
+    }
+
+
+@api_router.post("/invoice-validate-business-id")
+async def validate_business_id(country: str, business_id: str):
+    """
+    Validate business ID format for a country.
+    Returns warning (not error) if format doesn't match - allows save anyway.
+    """
+    import re
+    
+    country = country.upper()
+    pattern = BUSINESS_ID_PATTERNS.get(country)
+    
+    if not pattern:
+        return {"valid": True, "warning": None}
+    
+    if re.match(pattern, business_id.upper()):
+        return {"valid": True, "warning": None}
+    
+    hints = {
+        "AL": "Formati i pritshëm: shkronjë + 8 shifra + shkronjë (psh. K12345678A)",
+        "XK": "Formati i pritshëm: 8-9 shifra",
+        "MK": "Formati i pritshëm: 13 shifra",
+        "ME": "Formati i pritshëm: 8 shifra",
+    }
+    
+    return {
+        "valid": False,  # Soft validation - warning only
+        "warning": hints.get(country, "Formati mund të mos jetë i saktë"),
+        "allow_save": True  # Always allow save despite warning
+    }
 
 
 class UpdateInvoiceRequest(BaseModel):
