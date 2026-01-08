@@ -5001,6 +5001,93 @@ async def create_invoice(request: CreateInvoiceRequest):
     }
 
 
+@api_router.post("/invoices/upload")
+async def upload_invoice(
+    file: UploadFile = File(...),
+    user_id: str = Form(...)
+):
+    """
+    Upload invoice file (image or PDF) for business users.
+    Creates a new invoice record from the uploaded file.
+    """
+    await ensure_demo_data()
+    
+    # Validate user
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    # Only business users can upload invoices
+    if user.get("role") not in ["business", None]:
+        raise HTTPException(status_code=403, detail="Vetëm bizneset mund të ngarkojnë fatura")
+    
+    # Validate file type
+    allowed_types = ["image/jpeg", "image/png", "image/gif", "image/webp", "application/pdf"]
+    if file.content_type not in allowed_types:
+        raise HTTPException(
+            status_code=400, 
+            detail=f"Tipi i skedarit nuk lejohet: {file.content_type}. Lejohen: JPG, PNG, GIF, WEBP, PDF"
+        )
+    
+    # Validate file size (max 10MB)
+    max_size = 10 * 1024 * 1024  # 10MB
+    file_content = await file.read()
+    if len(file_content) > max_size:
+        raise HTTPException(status_code=400, detail="Skedari është shumë i madh. Maksimumi: 10MB")
+    
+    # Generate invoice data from file
+    now = datetime.now(timezone.utc)
+    invoice_id = str(uuid.uuid4())[:8]
+    
+    # For demo: create a basic invoice from the upload
+    # In production, this would use OCR/AI to extract invoice details
+    invoice = {
+        "id": invoice_id,
+        "user_id": user_id,
+        "business_id": user.get("business_id", "demo-business-001"),
+        "date": now.strftime("%Y-%m-%d"),
+        "furnitori": f"Furnitor (nga skedari {file.filename})",
+        "pershkrimi": f"Faturë e ngarkuar: {file.filename}",
+        "amount": 0.0,  # To be filled by user/accountant
+        "tvsh": 0.0,
+        "status": "Në Pritje",
+        "source": "upload",
+        "original_filename": file.filename,
+        "file_type": file.content_type,
+        "file_size": len(file_content),
+        "created_at": now.isoformat(),
+        "updated_at": now.isoformat()
+    }
+    
+    await db.invoices.insert_one(invoice)
+    
+    # Create audit log
+    await db.unified_audit_logs.insert_one({
+        "id": str(uuid.uuid4()),
+        "entity_type": "INVOICE",
+        "entity_id": invoice_id,
+        "actor_user_id": user_id,
+        "actor_role": user.get("role", "business"),
+        "action_type": "INVOICE_UPLOADED",
+        "changes": [],
+        "metadata": {
+            "filename": file.filename,
+            "file_type": file.content_type,
+            "file_size": len(file_content)
+        },
+        "source": "upload",
+        "created_at": now.isoformat()
+    })
+    
+    logger.info(f"📤 Invoice uploaded: {invoice_id} by {user_id} - {file.filename}")
+    
+    return {
+        "ok": True,
+        "invoice_id": invoice_id,
+        "message": f"Fatura '{file.filename}' u ngarkua me sukses"
+    }
+
+
 @api_router.post("/invoices/action")
 async def invoice_action(request: InvoiceActionRequest):
     """
