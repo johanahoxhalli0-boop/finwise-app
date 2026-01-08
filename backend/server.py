@@ -8540,7 +8540,7 @@ async def submit_firm_work_item(work_item_id: str, user_id: str):
 
 
 @api_router.get("/firm/members")
-async def get_firm_members(user_id: str):
+async def get_my_firm_members(user_id: str):
     """
     Get all members (staff) of the user's firm.
     AUTHORIZATION: PRO_OWNER, PRO_ADMIN, PRO_PARTNER only
