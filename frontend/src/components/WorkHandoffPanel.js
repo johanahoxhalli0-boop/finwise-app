@@ -479,43 +479,7 @@ const WorkHandoffPanel = ({ userId, userRole, firmId }) => {
   
   return (
     <>
-      {/* PRO User: Pending Review Panel */}
-      {isReviewer && pendingReviewItems.length > 0 && (
-        <Card className="border-violet-200 bg-gradient-to-br from-violet-50 to-indigo-50" data-testid="pending-review-panel">
-          <CardHeader className="pb-2">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <ClipboardCheck className="w-5 h-5 text-violet-600" />
-                <CardTitle className="text-base">Puna për Kontroll</CardTitle>
-              </div>
-              <Badge className="bg-amber-500 text-white">
-                {pendingReviewItems.length} për kontroll
-              </Badge>
-            </div>
-            <CardDescription>
-              Kontrolloni punën e stafit para se të dërgohet tek klienti
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {pendingReviewItems.slice(0, 5).map((item) => (
-              <WorkItemCard
-                key={item.id}
-                item={item}
-                onView={handleView}
-                onReview={handleReview}
-                isStaff={false}
-                loading={actionLoading}
-              />
-            ))}
-            {pendingReviewItems.length > 5 && (
-              <Button variant="ghost" className="w-full text-violet-600">
-                Shiko të gjitha ({pendingReviewItems.length})
-                <ChevronRight className="w-4 h-4 ml-1" />
-              </Button>
-            )}
-          </CardContent>
-        </Card>
-      )}
+      {/* NOTE: "Puna për Kontroll" panel REMOVED for PRO users - now handled in DashboardPage "Aktiviteti i Zyrës" */}
       
       {/* STAFF User: My Work Items Panel */}
       {isStaff && (
