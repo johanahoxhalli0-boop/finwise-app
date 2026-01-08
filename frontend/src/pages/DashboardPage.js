@@ -1666,7 +1666,7 @@ const DashboardPage = () => {
               </Card>
             )}
 
-            {/* Stafi (Zyrë) - PRO Staff Management Section */}
+            {/* Stafi (Zyrë) - PRO Staff Management Section with Side Drawer */}
             {isKontabilistPro && firmStaff.length > 0 && (
               <Card className="border-purple-200 bg-gradient-to-br from-purple-50 to-violet-50">
                 <CardHeader className="pb-3">
@@ -1675,7 +1675,7 @@ const DashboardPage = () => {
                     Stafi (Zyrë)
                   </CardTitle>
                   <CardDescription>
-                    {firmStaff.length} anëtarë • Kliko për të parë punën
+                    {firmStaff.length} anëtarë • Kliko për të hapur panelin e punëve
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3">
@@ -1684,125 +1684,186 @@ const DashboardPage = () => {
                       <Loader2 className="w-5 h-5 animate-spin text-purple-500" />
                     </div>
                   ) : (
-                    <>
-                      {/* Staff List */}
-                      <div className="space-y-2 max-h-[200px] overflow-y-auto">
-                        {firmStaff.map((member) => (
+                    <div className="space-y-2">
+                      {firmStaff.map((member) => {
+                        // Calculate stats for this member from their work items
+                        const memberWorkItems = staffWorkItems.filter(w => w.created_by_user_id === member.user_id) || [];
+                        const memberStats = {
+                          total: member.work_item_count || 0,
+                          pending: memberWorkItems.filter(w => w.status === 'SUBMITTED').length,
+                          problems: memberWorkItems.filter(w => w.status === 'REJECTED').length,
+                          approved: memberWorkItems.filter(w => w.status === 'APPROVED').length,
+                        };
+                        
+                        return (
                           <div
                             key={member.user_id}
                             onClick={() => {
-                              if (selectedStaffId === member.user_id) {
-                                setSelectedStaffId(null);
-                                setStaffWorkItems([]);
-                              } else {
-                                setSelectedStaffId(member.user_id);
-                              }
+                              setSelectedStaffId(member.user_id);
+                              setStaffDrawerOpen(true);
                             }}
-                            className={`p-3 rounded-lg border cursor-pointer transition-all ${
-                              selectedStaffId === member.user_id
-                                ? 'bg-purple-100 border-purple-400 ring-1 ring-purple-300'
-                                : 'bg-white hover:bg-purple-50 border-slate-200 hover:border-purple-300'
-                            }`}
+                            className="p-3 rounded-lg border cursor-pointer transition-all bg-white hover:bg-purple-50 border-slate-200 hover:border-purple-300 hover:shadow-sm"
                             data-testid={`staff-member-${member.user_id}`}
                           >
                             <div className="flex items-center justify-between">
                               <div className="flex items-center gap-3">
-                                <div className={`w-9 h-9 rounded-full flex items-center justify-center ${
-                                  selectedStaffId === member.user_id ? 'bg-purple-200' : 'bg-slate-100'
-                                }`}>
-                                  <User className={`w-4 h-4 ${
-                                    selectedStaffId === member.user_id ? 'text-purple-700' : 'text-slate-500'
-                                  }`} />
+                                <div className="w-10 h-10 rounded-full flex items-center justify-center bg-purple-100">
+                                  <User className="w-5 h-5 text-purple-600" />
                                 </div>
                                 <div>
-                                  <p className={`font-medium text-sm ${
-                                    selectedStaffId === member.user_id ? 'text-purple-900' : 'text-slate-800'
-                                  }`}>
-                                    {member.name}
-                                  </p>
+                                  <p className="font-medium text-sm text-slate-800">{member.name}</p>
                                   <p className="text-xs text-slate-500">{member.email}</p>
                                 </div>
                               </div>
                               <div className="flex items-center gap-2">
-                                {member.work_item_count > 0 && (
-                                  <Badge className="text-xs bg-purple-100 text-purple-700 border-0">
-                                    {member.work_item_count} punë
-                                  </Badge>
-                                )}
                                 <Badge variant="outline" className="text-xs">
                                   {member.role_in_firm}
                                 </Badge>
+                                <Badge className="text-xs bg-purple-100 text-purple-700 border-0">
+                                  {member.work_item_count || 0} punë
+                                </Badge>
+                              </div>
+                            </div>
+                            
+                            {/* Stats row */}
+                            <div className="mt-2 pt-2 border-t border-slate-100 grid grid-cols-4 gap-2 text-center">
+                              <div>
+                                <p className="text-sm font-semibold text-slate-700">{memberStats.total}</p>
+                                <p className="text-xs text-slate-400">Totale</p>
+                              </div>
+                              <div>
+                                <p className="text-sm font-semibold text-amber-600">{memberStats.pending}</p>
+                                <p className="text-xs text-amber-500">Për kontroll</p>
+                              </div>
+                              <div>
+                                <p className="text-sm font-semibold text-red-600">{memberStats.problems}</p>
+                                <p className="text-xs text-red-500">Probleme</p>
+                              </div>
+                              <div>
+                                <p className="text-sm font-semibold text-emerald-600">{memberStats.approved}</p>
+                                <p className="text-xs text-emerald-500">Aprovuar</p>
                               </div>
                             </div>
                           </div>
-                        ))}
-                      </div>
-
-                      {/* Selected Staff Work Items */}
-                      {selectedStaffId && (
-                        <div className="mt-3 pt-3 border-t border-purple-200">
-                          <p className="text-sm font-medium text-purple-800 mb-2 flex items-center gap-2">
-                            <FileSpreadsheet className="w-4 h-4" />
-                            Punët e dorëzuara
-                          </p>
-                          {staffWorkItemsLoading ? (
-                            <div className="flex items-center justify-center py-3">
-                              <Loader2 className="w-4 h-4 animate-spin text-purple-500" />
-                            </div>
-                          ) : staffWorkItems.length === 0 ? (
-                            <p className="text-xs text-slate-500 py-2">
-                              Ky anëtar nuk ka punë të dorëzuara për kontroll.
-                            </p>
-                          ) : (
-                            <div className="space-y-2">
-                              {staffWorkItems.map((item) => (
-                                <div
-                                  key={item.id}
-                                  className="p-2 rounded bg-white border border-purple-100"
-                                >
-                                  <div className="flex items-center justify-between">
-                                    <div>
-                                      <p className="text-sm font-medium text-slate-800">
-                                        {item.business_name || 'Biznes'}
-                                      </p>
-                                      <p className="text-xs text-slate-500">
-                                        Periudha: {item.period}
-                                      </p>
-                                    </div>
-                                    <Badge className={`text-xs ${
-                                      item.status === 'APPROVED' ? 'bg-emerald-100 text-emerald-700' :
-                                      item.status === 'REJECTED' ? 'bg-red-100 text-red-700' :
-                                      'bg-amber-100 text-amber-700'
-                                    }`}>
-                                      {item.status === 'SUBMITTED' ? 'Në Pritje' :
-                                       item.status === 'APPROVED' ? 'Aprovuar' :
-                                       item.status === 'REJECTED' ? 'Refuzuar' : item.status}
-                                    </Badge>
-                                  </div>
-                                  {item.summary && (
-                                    <div className="mt-1 flex items-center gap-3 text-xs text-slate-600">
-                                      <span>{item.summary.invoices_count || 0} fatura</span>
-                                      <span>€{item.summary.total?.toFixed(2) || '0.00'}</span>
-                                    </div>
-                                  )}
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </>
+                        );
+                      })}
+                    </div>
                   )}
                 </CardContent>
               </Card>
             )}
 
-            {/* Work Handoff Panel - For STAFF and PRO users in firms */}
-            {(isAccountant || isKontabilistPro) && (
+            {/* Work Handoff Panel - For STAFF users only, PRO uses the drawer */}
+            {isAccountant && (
               <WorkHandoffPanel
                 userId={CURRENT_USER_ID}
                 userRole={userRole}
               />
+            )}
+
+            {/* Aktiviteti i Zyrës - For PRO users only */}
+            {isKontabilistPro && (
+              <Card className="border-slate-200">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <FileSpreadsheet className="w-5 h-5 text-slate-600" />
+                    Aktiviteti i Zyrës
+                  </CardTitle>
+                  <CardDescription>
+                    Kontrolli i punëve - aprovime dhe probleme
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {/* Punë me sukses (Approved) */}
+                  <div>
+                    <h4 className="text-sm font-medium text-emerald-700 flex items-center gap-2 mb-2">
+                      <CheckCircle2 className="w-4 h-4" />
+                      Punë me sukses
+                    </h4>
+                    {firmActivityItems.filter(w => w.status === 'APPROVED').length === 0 ? (
+                      <p className="text-xs text-slate-400 py-2">Nuk ka punë të aprovuara</p>
+                    ) : (
+                      <div className="space-y-2">
+                        {firmActivityItems.filter(w => w.status === 'APPROVED').slice(0, 3).map((item) => (
+                          <div 
+                            key={item.id} 
+                            className="p-2 bg-emerald-50 rounded-lg border border-emerald-100 cursor-pointer hover:bg-emerald-100 transition-colors"
+                            onClick={() => {
+                              setSelectedActivityItem(item);
+                              setActivityDrawerOpen(true);
+                            }}
+                          >
+                            <div className="flex items-center justify-between">
+                              <div>
+                                <p className="text-sm font-medium text-slate-800">{item.staff_name || item.created_by_name || 'Punëtori'}</p>
+                                <p className="text-xs text-slate-500">{item.period} • {item.summary?.invoices_count || 0} fatura</p>
+                              </div>
+                              <Badge className="bg-emerald-100 text-emerald-700">Aprovuar</Badge>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Punë me probleme (Rejected + Submitted for review) */}
+                  <div>
+                    <h4 className="text-sm font-medium text-red-700 flex items-center gap-2 mb-2">
+                      <AlertTriangle className="w-4 h-4" />
+                      Punë me probleme / Për kontroll
+                    </h4>
+                    {firmActivityItems.filter(w => w.status === 'REJECTED' || w.status === 'SUBMITTED').length === 0 ? (
+                      <p className="text-xs text-slate-400 py-2">Nuk ka punë me probleme ose për kontroll</p>
+                    ) : (
+                      <div className="space-y-2">
+                        {firmActivityItems.filter(w => w.status === 'REJECTED' || w.status === 'SUBMITTED').slice(0, 5).map((item) => (
+                          <div 
+                            key={item.id} 
+                            className={`p-2 rounded-lg border cursor-pointer transition-colors ${
+                              item.status === 'REJECTED' 
+                                ? 'bg-red-50 border-red-100 hover:bg-red-100' 
+                                : 'bg-amber-50 border-amber-100 hover:bg-amber-100'
+                            }`}
+                            onClick={() => {
+                              setSelectedActivityItem(item);
+                              setActivityDrawerOpen(true);
+                            }}
+                          >
+                            <div className="flex items-center justify-between">
+                              <div className="flex-1 min-w-0">
+                                <p className="text-sm font-medium text-slate-800">{item.staff_name || item.created_by_name || 'Punëtori'}</p>
+                                {item.rejection_comment && (
+                                  <p className="text-xs text-red-600 truncate">{item.rejection_comment}</p>
+                                )}
+                                {item.status === 'SUBMITTED' && (
+                                  <p className="text-xs text-amber-600">Pret kontroll</p>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-2 flex-shrink-0">
+                                <Badge className={item.status === 'REJECTED' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}>
+                                  {item.status === 'REJECTED' ? 'Refuzuar' : 'Për Kontroll'}
+                                </Badge>
+                                <Button 
+                                  size="sm" 
+                                  variant="outline" 
+                                  className="h-7 text-xs"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSelectedActivityItem(item);
+                                    setActivityDrawerOpen(true);
+                                  }}
+                                >
+                                  Kontrollo
+                                </Button>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
             )}
 
             {/* Advanced Features */}
