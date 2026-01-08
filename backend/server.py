@@ -5306,6 +5306,9 @@ async def create_invoice(request: CreateInvoiceRequest):
         "supplier_tax_id": request.supplier_business_id or request.supplier_tax_id,
         "business_note": request.notes_internal or request.business_note,
         
+        # Upload metadata
+        "original_filename": request.original_filename,
+        
         "source": "manual",
     }
     
