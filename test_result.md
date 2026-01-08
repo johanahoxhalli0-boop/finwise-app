@@ -1,29 +1,36 @@
-# Test Results - Kontabilist PRO Staff Management
+# Test Results - Role-Based UI Visibility
 
 ## Testing Protocol
-- Backend: Test GET /api/firm/members and GET /api/firm/work-items/submitted with assignee_id filter
-- Frontend: Test Staff (Zyrë) section in PRO dashboard
+- Frontend: Test role-based visibility for ACCOUNTANT, KONTABILIST_PRO, and BUSINESS roles
+- Verify correct cards/sections are shown/hidden based on user role
 
-## Backend Tests Required
-1. GET /api/firm/members?user_id=kontabilist-pro-001 → should return list of staff members
-2. GET /api/firm/members?user_id=staff-user-001 → should return 403 (only OWNER/ADMIN/PARTNER)
-3. GET /api/firm/work-items/submitted?user_id=kontabilist-pro-001&assignee_id=staff-user-001 → should filter by staff
+## Test Requirements
+1. ACCOUNTANT Role (/dashboard?user=accountant):
+   - ✅ "Bizneset e mia" card should be VISIBLE
+   - ✅ "Verifikimi NIPT" card should be VISIBLE  
+   - ✅ "Eksport & Dërgim" card should be VISIBLE
+   - ❌ "Multi-Biznes" button should NOT exist
 
-## Frontend Tests Required
-1. Navigate to /dashboard?user=kontabilist_pro
-2. Verify "Stafi (Zyrë)" section appears with list of staff members
-3. Click on a staff member → should expand and show their work items
-4. Verify work item details are displayed (period, amount, status)
+2. KONTABILIST_PRO Role (/dashboard?user=kontabilist_pro):
+   - ❌ "Bizneset e mia" card should NOT be visible
+   - ❌ "Verifikimi NIPT" card should NOT be visible
+   - ❌ "Eksport & Dërgim" card should NOT be visible
+   - ✅ "Stafi (Zyrë)" section should be VISIBLE
+   - ✅ "Cross-Company Overview" should be VISIBLE
+
+3. BUSINESS Role (/dashboard?user=business):
+   - ✅ "Eksport & Dërgim" card should be VISIBLE
+   - ✅ Excel buttons should work
+   - ❌ Should NOT have accountant-specific sections
 
 ## Features Implemented
-- Backend: GET /api/firm/members endpoint with RBAC
-- Backend: assignee_id filter for GET /api/firm/work-items/submitted
-- Frontend: "Stafi (Zyrë)" section for PRO users
-- Frontend: Click on staff member to view their work items
+- Role-based conditional rendering in DashboardPage.js
+- Proper visibility logic for all user roles
+- UI cleanup for role-specific features
 
 ## Test User Credentials
-- PRO User: ?user=kontabilist_pro
-- Staff User: ?user=staff
+- Accountant: ?user=accountant
+- Kontabilist PRO: ?user=kontabilist_pro
 - Business: ?user=business
 
 ---
