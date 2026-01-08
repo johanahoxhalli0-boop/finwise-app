@@ -8657,16 +8657,22 @@ async def get_firm_submitted_items(user_id: str, assignee_id: Optional[str] = No
             detail="Vetëm menaxherët PRO kanë akses në punët për kontroll"
         )
     
+    # Build query - optionally filter by assignee (staff member)
+    query = {"firm_id": firm_id, "status": "SUBMITTED"}
+    if assignee_id:
+        query["created_by_user_id"] = assignee_id
+    
     # Get submitted items for this firm
     work_items = await db.work_items.find(
-        {"firm_id": firm_id, "status": "SUBMITTED"},
+        query,
         {"_id": 0}
     ).sort("created_at", -1).to_list(100)
     
     return {
         "work_items": work_items,
         "count": len(work_items),
-        "firm_id": firm_id
+        "firm_id": firm_id,
+        "filtered_by_assignee": assignee_id
     }
 
 
