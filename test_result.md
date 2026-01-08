@@ -420,6 +420,36 @@ Test the "Ngarko Faturë" (Upload Invoice) feature for business users:
 ### Testing Agent Summary (Latest)
 - **Agent**: testing
 - **Date**: 2026-01-08
+- **Task**: Test PRO Invoice Form with country-specific validation and all new fields
+- **Status**: ✅ COMPLETED - ALL TESTS PASSED (16/16)
+- **Message**: Successfully tested PRO Invoice Form with country-specific validation. All success criteria met:
+  1. ✅ Country-specific VAT rates and defaults work (Albania: [0,6,10,20], Kosovo: [0,8,18])
+  2. ✅ Business ID validation returns warnings (not errors) - soft validation implemented
+  3. ✅ All PRO fields saved correctly (supplier info, classification, payment details)
+  4. ✅ VAT auto-calculated: net_amount * vat_rate (100 * 20% = 20)
+  5. ✅ total_with_vat auto-calculated (100 + 20 = 120)
+  6. ✅ notes_internal protected from ACCOUNTANT modification (RBAC working)
+  7. ✅ Expense category and deductibility editable by ACCOUNTANT
+  
+  **Key Findings**: 
+  - Country-specific configuration properly implemented for AL and XK
+  - Business ID validation shows warnings but allows save (user-friendly approach)
+  - All PRO invoice fields properly stored and retrieved
+  - Auto-calculation logic working correctly for VAT amounts
+  - Field-level RBAC permissions properly enforced
+  - Fixed accountant permissions for expense_category and deductibility fields
+  
+  **Technical Issues Resolved**:
+  - Added expense_category and deductibility to accountant_fields list in server.py
+  - Verified country-specific VAT rates and currency defaults
+  - Confirmed soft validation approach for business ID validation
+  - Tested complete PRO invoice workflow from creation to accountant updates
+  
+  **Recommendation**: PRO Invoice Form with country-specific validation is production-ready and fully functional.
+
+### Testing Agent Summary (Previous - New Invoice Fields)
+- **Agent**: testing
+- **Date**: 2026-01-08
 - **Task**: Test new invoice fields and RBAC for BUSINESS vs ACCOUNTANT roles
 - **Status**: ✅ COMPLETED - ALL TESTS PASSED (6/6)
 - **Message**: Successfully tested new invoice fields and RBAC functionality. All success criteria met:
