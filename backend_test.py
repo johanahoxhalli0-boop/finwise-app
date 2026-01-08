@@ -759,7 +759,7 @@ def test_staff_invite_and_work_item_export():
     print("\n3. Testing POST /api/firm/invites with duplicate email...")
     try:
         invite_data = {
-            "email": "new-staff@example.com",  # Same email as Test 1
+            "email": unique_email,  # Same email as Test 1
             "name": "Duplicate Staff"
         }
         
