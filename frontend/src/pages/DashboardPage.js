@@ -490,6 +490,20 @@ const DashboardPage = () => {
     }
   }, [userPermissions, fetchCrossCompanyReport]);
 
+  // Fetch firm staff for kontabilist_pro users
+  useEffect(() => {
+    if (isKontabilistPro) {
+      fetchFirmStaff();
+    }
+  }, [isKontabilistPro, fetchFirmStaff]);
+
+  // Fetch work items when staff member is selected
+  useEffect(() => {
+    if (selectedStaffId) {
+      fetchStaffWorkItems(selectedStaffId);
+    }
+  }, [selectedStaffId, fetchStaffWorkItems]);
+
   // Re-fetch when filter changes
   useEffect(() => {
     fetchInvoices(statusFilter);
