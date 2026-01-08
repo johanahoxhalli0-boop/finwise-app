@@ -8959,8 +8959,6 @@ async def reject_firm_work_item(work_item_id: str, user_id: str, comment: str):
 
 def generate_staff_invite_token() -> tuple:
     """Generate a secure invite token and its hash for staff invites."""
-    import secrets
-    import hashlib
     token = secrets.token_urlsafe(32)
     token_hash = hashlib.sha256(token.encode()).hexdigest()
     return token, token_hash
