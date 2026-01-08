@@ -4922,6 +4922,29 @@ class CreateInvoiceRequest(BaseModel):
     pershkrimi: str
     amount: float
     tvsh: float
+    # NEW: Declaration-critical fields for BUSINESS
+    supplier_tax_id: Optional[str] = None      # NIPT i furnitorit (required for new invoices)
+    supplier_invoice_number: Optional[str] = None  # Nr i faturës së furnitorit (required)
+    business_note: Optional[str] = None        # Shënim për kontabilistin (optional)
+
+
+class UpdateInvoiceRequest(BaseModel):
+    """Request for updating invoice - different fields for BUSINESS vs ACCOUNTANT"""
+    user_id: str
+    invoice_id: str
+    # Fields BUSINESS can update
+    date: Optional[str] = None
+    furnitori: Optional[str] = None
+    pershkrimi: Optional[str] = None
+    amount: Optional[float] = None
+    tvsh: Optional[float] = None
+    supplier_tax_id: Optional[str] = None
+    supplier_invoice_number: Optional[str] = None
+    business_note: Optional[str] = None
+    # Fields ACCOUNTANT can update
+    invoice_type: Optional[str] = None         # EXPENSE, SERVICE, GOODS, INVESTMENT
+    vat_rate: Optional[int] = None             # 0, 8, 18
+
 
 class FlagNotificationRequest(BaseModel):
     user_id: str
