@@ -1066,6 +1066,7 @@ const CheckoutSuccessPage = React.lazy(() => import('@/pages/CheckoutSuccessPage
 const CheckoutCancelPage = React.lazy(() => import('@/pages/CheckoutCancelPage'));
 const ReportsPage = React.lazy(() => import('@/pages/ReportsPage'));
 const AdminVerificationsPage = React.lazy(() => import('@/pages/AdminVerificationsPage'));
+const InvitePage = React.lazy(() => import('@/pages/InvitePage'));
 
 function App() {
   // Demo user IDs - use URL params to switch between business, accountant, kontabilist_pro, and admin
