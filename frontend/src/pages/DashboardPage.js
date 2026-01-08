@@ -1797,7 +1797,7 @@ const DashboardPage = () => {
                     <div className="text-center py-6">
                       <Users className="w-10 h-10 mx-auto text-purple-300 mb-2" />
                       <p className="text-sm text-muted-foreground">Nuk keni staf ende.</p>
-                      <p className="text-xs text-muted-foreground">Klikoni "Shto Staf" për të ftuar dikë.</p>
+                      <p className="text-xs text-muted-foreground">Klikoni &ldquo;Shto Staf&rdquo; për të ftuar dikë.</p>
                     </div>
                   ) : (
                     <div className="space-y-2">
