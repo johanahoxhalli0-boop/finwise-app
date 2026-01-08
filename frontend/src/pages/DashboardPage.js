@@ -1664,6 +1664,137 @@ const DashboardPage = () => {
               </Card>
             )}
 
+            {/* Stafi (Zyrë) - PRO Staff Management Section */}
+            {isKontabilistPro && firmStaff.length > 0 && (
+              <Card className="border-purple-200 bg-gradient-to-br from-purple-50 to-violet-50">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <Users className="w-5 h-5 text-purple-600" />
+                    Stafi (Zyrë)
+                  </CardTitle>
+                  <CardDescription>
+                    {firmStaff.length} anëtarë • Kliko për të parë punën
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {firmStaffLoading ? (
+                    <div className="flex items-center justify-center py-4">
+                      <Loader2 className="w-5 h-5 animate-spin text-purple-500" />
+                    </div>
+                  ) : (
+                    <>
+                      {/* Staff List */}
+                      <div className="space-y-2 max-h-[200px] overflow-y-auto">
+                        {firmStaff.map((member) => (
+                          <div
+                            key={member.user_id}
+                            onClick={() => {
+                              if (selectedStaffId === member.user_id) {
+                                setSelectedStaffId(null);
+                                setStaffWorkItems([]);
+                              } else {
+                                setSelectedStaffId(member.user_id);
+                              }
+                            }}
+                            className={`p-3 rounded-lg border cursor-pointer transition-all ${
+                              selectedStaffId === member.user_id
+                                ? 'bg-purple-100 border-purple-400 ring-1 ring-purple-300'
+                                : 'bg-white hover:bg-purple-50 border-slate-200 hover:border-purple-300'
+                            }`}
+                            data-testid={`staff-member-${member.user_id}`}
+                          >
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-3">
+                                <div className={`w-9 h-9 rounded-full flex items-center justify-center ${
+                                  selectedStaffId === member.user_id ? 'bg-purple-200' : 'bg-slate-100'
+                                }`}>
+                                  <User className={`w-4 h-4 ${
+                                    selectedStaffId === member.user_id ? 'text-purple-700' : 'text-slate-500'
+                                  }`} />
+                                </div>
+                                <div>
+                                  <p className={`font-medium text-sm ${
+                                    selectedStaffId === member.user_id ? 'text-purple-900' : 'text-slate-800'
+                                  }`}>
+                                    {member.name}
+                                  </p>
+                                  <p className="text-xs text-slate-500">{member.email}</p>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                {member.work_item_count > 0 && (
+                                  <Badge className="text-xs bg-purple-100 text-purple-700 border-0">
+                                    {member.work_item_count} punë
+                                  </Badge>
+                                )}
+                                <Badge variant="outline" className="text-xs">
+                                  {member.role_in_firm}
+                                </Badge>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Selected Staff Work Items */}
+                      {selectedStaffId && (
+                        <div className="mt-3 pt-3 border-t border-purple-200">
+                          <p className="text-sm font-medium text-purple-800 mb-2 flex items-center gap-2">
+                            <FileSpreadsheet className="w-4 h-4" />
+                            Punët e dorëzuara
+                          </p>
+                          {staffWorkItemsLoading ? (
+                            <div className="flex items-center justify-center py-3">
+                              <Loader2 className="w-4 h-4 animate-spin text-purple-500" />
+                            </div>
+                          ) : staffWorkItems.length === 0 ? (
+                            <p className="text-xs text-slate-500 py-2">
+                              Ky anëtar nuk ka punë të dorëzuara për kontroll.
+                            </p>
+                          ) : (
+                            <div className="space-y-2">
+                              {staffWorkItems.map((item) => (
+                                <div
+                                  key={item.id}
+                                  className="p-2 rounded bg-white border border-purple-100"
+                                >
+                                  <div className="flex items-center justify-between">
+                                    <div>
+                                      <p className="text-sm font-medium text-slate-800">
+                                        {item.business_name || 'Biznes'}
+                                      </p>
+                                      <p className="text-xs text-slate-500">
+                                        Periudha: {item.period}
+                                      </p>
+                                    </div>
+                                    <Badge className={`text-xs ${
+                                      item.status === 'APPROVED' ? 'bg-emerald-100 text-emerald-700' :
+                                      item.status === 'REJECTED' ? 'bg-red-100 text-red-700' :
+                                      'bg-amber-100 text-amber-700'
+                                    }`}>
+                                      {item.status === 'SUBMITTED' ? 'Në Pritje' :
+                                       item.status === 'APPROVED' ? 'Aprovuar' :
+                                       item.status === 'REJECTED' ? 'Refuzuar' : item.status}
+                                    </Badge>
+                                  </div>
+                                  {item.summary && (
+                                    <div className="mt-1 flex items-center gap-3 text-xs text-slate-600">
+                                      <span>{item.summary.invoices_count || 0} fatura</span>
+                                      <span>€{item.summary.total?.toFixed(2) || '0.00'}</span>
+                                    </div>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </>
+                  )}
+                </CardContent>
+              </Card>
+            )}
+
             {/* Work Handoff Panel - For STAFF and PRO users in firms */}
             {(isAccountant || isKontabilistPro) && (
               <WorkHandoffPanel
