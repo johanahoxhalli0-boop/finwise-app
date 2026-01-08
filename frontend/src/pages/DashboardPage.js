@@ -271,6 +271,20 @@ const DashboardPage = () => {
     }
   }, [CURRENT_USER_ID]);
 
+  // Fetch all firm activity items (for PRO "Aktiviteti i Zyrës" section)
+  const fetchFirmActivity = useCallback(async () => {
+    if (!isKontabilistPro) return;
+    
+    try {
+      const response = await axios.get(`${API}/work-items`, {
+        params: { user_id: CURRENT_USER_ID }
+      });
+      setFirmActivityItems(response.data.work_items || []);
+    } catch (err) {
+      console.error('Error fetching firm activity:', err);
+    }
+  }, [CURRENT_USER_ID, isKontabilistPro]);
+
   // Fetch subscription status to check trial expiration
   const fetchSubscription = useCallback(async () => {
     try {
