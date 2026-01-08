@@ -1,0 +1,675 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Switch } from '@/components/ui/switch';
+import { Badge } from '@/components/ui/badge';
+import { 
+  Building2, Calendar, Receipt, Calculator, CreditCard, 
+  Loader2, AlertTriangle, CheckCircle2, Save, X, Info
+} from 'lucide-react';
+import axios from 'axios';
+
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const API = `${BACKEND_URL}/api`;
+
+// Country options
+const COUNTRIES = [
+  { value: 'AL', label: 'Shqipëri (AL)', flag: '🇦🇱' },
+  { value: 'XK', label: 'Kosovë (XK)', flag: '🇽🇰' },
+  { value: 'MK', label: 'Maqedoni (MK)', flag: '🇲🇰' },
+  { value: 'ME', label: 'Mal i Zi (ME)', flag: '🇲🇪' },
+];
+
+// VAT rates by country
+const VAT_RATES = {
+  AL: [{ value: 0, label: '0%' }, { value: 6, label: '6%' }, { value: 10, label: '10%' }, { value: 20, label: '20%' }],
+  XK: [{ value: 0, label: '0%' }, { value: 8, label: '8%' }, { value: 18, label: '18%' }],
+  MK: [{ value: 0, label: '0%' }, { value: 5, label: '5%' }, { value: 18, label: '18%' }],
+  ME: [{ value: 0, label: '0%' }, { value: 7, label: '7%' }, { value: 21, label: '21%' }],
+};
+
+const DEFAULT_VAT = { AL: 20, XK: 18, MK: 18, ME: 21 };
+const DEFAULT_CURRENCY = { AL: 'ALL', XK: 'EUR', MK: 'MKD', ME: 'EUR' };
+
+// Business ID hints
+const BUSINESS_ID_HINTS = {
+  AL: 'NUIS/NIPT (psh. K12345678A)',
+  XK: 'NRB (8-9 shifra)',
+  MK: 'EDN/EMBS (13 shifra)',
+  ME: 'PIB/Tax ID (8 shifra)',
+};
+
+// Expense categories
+const EXPENSE_CATEGORIES = [
+  { value: 'GOODS_INVENTORY', label: 'Mallra/Inventar' },
+  { value: 'SERVICES', label: 'Shërbime' },
+  { value: 'RENT', label: 'Qira' },
+  { value: 'FUEL', label: 'Karburant' },
+  { value: 'TELECOM', label: 'Telekom/Internet' },
+  { value: 'TRAVEL', label: 'Udhëtime' },
+  { value: 'OTHER', label: 'Të tjera' },
+];
+
+// Deductibility options
+const DEDUCTIBILITY = [
+  { value: 'DEDUCTIBLE', label: 'E zbritshme' },
+  { value: 'PARTIAL', label: 'Pjesërisht e zbritshme' },
+  { value: 'NON_DEDUCTIBLE', label: 'Jo e zbritshme' },
+];
+
+// Payment methods
+const PAYMENT_METHODS = [
+  { value: 'BANK', label: 'Bankë' },
+  { value: 'CASH', label: 'Cash' },
+  { value: 'CARD', label: 'Kartelë' },
+];
+
+// Currencies
+const CURRENCIES = [
+  { value: 'EUR', label: '€ Euro', symbol: '€' },
+  { value: 'ALL', label: 'L Lek', symbol: 'L' },
+  { value: 'MKD', label: 'ден Denar', symbol: 'ден' },
+];
+
+const ProInvoiceForm = ({
+  isOpen,
+  onClose,
+  onSave,
+  invoice = null,  // null = create new, object = edit existing
+  userId,
+  userRole = 'business',
+  loading = false
+}) => {
+  const isAccountant = userRole === 'accountant' || userRole === 'kontabilist_pro';
+  const isEditing = !!invoice;
+  
+  // Form state
+  const [form, setForm] = useState({
+    // Block A: Supplier
+    supplier_name: '',
+    supplier_country: 'AL',
+    supplier_business_id: '',
+    supplier_vat_registered: false,
+    supplier_invoice_number: '',
+    
+    // Block B: Details
+    invoice_date: new Date().toISOString().split('T')[0],
+    invoice_type: 'PURCHASE',
+    description_activity: '',
+    
+    // Block C: Values
+    currency: 'EUR',
+    net_amount: '',
+    vat_rate: 20,
+    vat_amount: '',
+    vat_manual_override: false,
+    
+    // Block D: Classification
+    expense_category: 'OTHER',
+    deductibility: 'DEDUCTIBLE',
+    notes_internal: '',
+    
+    // Block E: Payment
+    payment_method: 'BANK',
+    payment_status: 'UNPAID',
+    payment_date: '',
+    payment_ref: '',
+  });
+  
+  const [validation, setValidation] = useState({});
+  const [businessIdWarning, setBusinessIdWarning] = useState(null);
+  const [saving, setSaving] = useState(false);
+
+  // Initialize form when invoice changes
+  useEffect(() => {
+    if (invoice) {
+      setForm({
+        supplier_name: invoice.supplier_name || invoice.furnitori || '',
+        supplier_country: invoice.supplier_country || 'AL',
+        supplier_business_id: invoice.supplier_business_id || invoice.supplier_tax_id || '',
+        supplier_vat_registered: invoice.supplier_vat_registered || false,
+        supplier_invoice_number: invoice.supplier_invoice_number || '',
+        invoice_date: invoice.invoice_date || invoice.date || '',
+        invoice_type: invoice.invoice_type || 'PURCHASE',
+        description_activity: invoice.description_activity || invoice.pershkrimi || '',
+        currency: invoice.currency || 'EUR',
+        net_amount: invoice.net_amount?.toString() || '',
+        vat_rate: invoice.vat_rate ?? DEFAULT_VAT[invoice.supplier_country || 'AL'],
+        vat_amount: invoice.vat_amount?.toString() || '',
+        vat_manual_override: invoice.vat_manual_override || false,
+        expense_category: invoice.expense_category || 'OTHER',
+        deductibility: invoice.deductibility || 'DEDUCTIBLE',
+        notes_internal: invoice.notes_internal || invoice.business_note || '',
+        payment_method: invoice.payment_method || 'BANK',
+        payment_status: invoice.payment_status || 'UNPAID',
+        payment_date: invoice.payment_date || '',
+        payment_ref: invoice.payment_ref || '',
+      });
+    } else {
+      // Reset for new invoice
+      setForm(prev => ({
+        ...prev,
+        supplier_name: '',
+        supplier_business_id: '',
+        supplier_invoice_number: '',
+        description_activity: '',
+        net_amount: '',
+        vat_amount: '',
+        notes_internal: '',
+        payment_date: '',
+        payment_ref: '',
+        invoice_date: new Date().toISOString().split('T')[0],
+      }));
+    }
+  }, [invoice, isOpen]);
+
+  // Handle country change - update defaults
+  const handleCountryChange = (country) => {
+    setForm(prev => ({
+      ...prev,
+      supplier_country: country,
+      vat_rate: DEFAULT_VAT[country],
+      currency: DEFAULT_CURRENCY[country],
+    }));
+    setBusinessIdWarning(null);
+  };
+
+  // Calculate VAT amount
+  const calculateVat = useCallback(() => {
+    if (form.vat_manual_override) return;
+    const net = parseFloat(form.net_amount) || 0;
+    const rate = form.vat_rate || 0;
+    const vatAmount = Math.round(net * (rate / 100) * 100) / 100;
+    setForm(prev => ({ ...prev, vat_amount: vatAmount.toString() }));
+  }, [form.net_amount, form.vat_rate, form.vat_manual_override]);
+
+  useEffect(() => {
+    calculateVat();
+  }, [calculateVat]);
+
+  // Calculated total
+  const netAmount = parseFloat(form.net_amount) || 0;
+  const vatAmount = parseFloat(form.vat_amount) || 0;
+  const totalWithVat = netAmount + vatAmount;
+
+  // Get currency symbol
+  const currencySymbol = CURRENCIES.find(c => c.value === form.currency)?.symbol || '€';
+
+  // Validate business ID (soft validation)
+  const validateBusinessId = async () => {
+    if (!form.supplier_business_id) {
+      setBusinessIdWarning(null);
+      return;
+    }
+    
+    try {
+      const res = await axios.post(`${API}/invoice-validate-business-id`, null, {
+        params: {
+          country: form.supplier_country,
+          business_id: form.supplier_business_id
+        }
+      });
+      setBusinessIdWarning(res.data.valid ? null : res.data.warning);
+    } catch (err) {
+      setBusinessIdWarning(null);
+    }
+  };
+
+  // Validate form
+  const validate = () => {
+    const errors = {};
+    
+    if (!form.supplier_name.trim()) errors.supplier_name = 'E detyrueshme';
+    if (!form.supplier_business_id.trim()) errors.supplier_business_id = 'E detyrueshme';
+    if (!form.supplier_invoice_number.trim()) errors.supplier_invoice_number = 'E detyrueshme';
+    if (!form.invoice_date) errors.invoice_date = 'E detyrueshme';
+    if (!form.net_amount || parseFloat(form.net_amount) <= 0) errors.net_amount = 'Duhet > 0';
+    
+    setValidation(errors);
+    return Object.keys(errors).length === 0;
+  };
+
+  // Handle save
+  const handleSave = async () => {
+    if (!validate()) return;
+    
+    setSaving(true);
+    try {
+      const payload = {
+        user_id: userId,
+        // Block A
+        supplier_name: form.supplier_name,
+        supplier_country: form.supplier_country,
+        supplier_business_id: form.supplier_business_id,
+        supplier_vat_registered: form.supplier_vat_registered,
+        supplier_invoice_number: form.supplier_invoice_number,
+        // Block B
+        invoice_date: form.invoice_date,
+        invoice_type: form.invoice_type,
+        description_activity: form.description_activity,
+        // Block C
+        currency: form.currency,
+        net_amount: parseFloat(form.net_amount),
+        vat_rate: form.vat_rate,
+        vat_amount: form.vat_manual_override ? parseFloat(form.vat_amount) : null,
+        vat_manual_override: form.vat_manual_override,
+        // Block D
+        expense_category: form.expense_category,
+        deductibility: form.deductibility,
+        notes_internal: form.notes_internal,
+        // Block E
+        payment_method: form.payment_method,
+        payment_status: form.payment_status,
+        payment_date: form.payment_status === 'PAID' ? form.payment_date : null,
+        payment_ref: form.payment_ref,
+      };
+      
+      if (onSave) {
+        await onSave(payload, invoice?.id);
+      }
+      
+      onClose();
+    } catch (err) {
+      console.error('Save error:', err);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Receipt className="w-5 h-5 text-emerald-600" />
+            {isEditing ? 'Edito Faturën' : 'Faturë e Re (PRO)'}
+          </DialogTitle>
+          <DialogDescription>
+            Plotësoni të dhënat për deklarim tatimor
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-6 py-4">
+          {/* Block A: Supplier Info */}
+          <div className="space-y-4 p-4 bg-slate-50 rounded-lg">
+            <h3 className="font-medium flex items-center gap-2 text-slate-700">
+              <Building2 className="w-4 h-4" />
+              Furnitori
+            </h3>
+            
+            <div className="grid grid-cols-2 gap-4">
+              {/* Supplier Name */}
+              <div className="space-y-1">
+                <Label className="text-xs">Emri i Furnitorit *</Label>
+                <Input
+                  value={form.supplier_name}
+                  onChange={(e) => setForm({ ...form, supplier_name: e.target.value })}
+                  placeholder="Emri i kompanisë"
+                  className={validation.supplier_name ? 'border-red-500' : ''}
+                />
+                {validation.supplier_name && (
+                  <span className="text-xs text-red-500">{validation.supplier_name}</span>
+                )}
+              </div>
+
+              {/* Country */}
+              <div className="space-y-1">
+                <Label className="text-xs">Vendi *</Label>
+                <select
+                  value={form.supplier_country}
+                  onChange={(e) => handleCountryChange(e.target.value)}
+                  className="w-full p-2 border rounded-md text-sm"
+                >
+                  {COUNTRIES.map(c => (
+                    <option key={c.value} value={c.value}>{c.flag} {c.label}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              {/* Business ID */}
+              <div className="space-y-1">
+                <Label className="text-xs flex items-center gap-1">
+                  Business Identifier *
+                  <span className="text-muted-foreground">({BUSINESS_ID_HINTS[form.supplier_country]})</span>
+                </Label>
+                <Input
+                  value={form.supplier_business_id}
+                  onChange={(e) => setForm({ ...form, supplier_business_id: e.target.value.toUpperCase() })}
+                  onBlur={validateBusinessId}
+                  placeholder={BUSINESS_ID_HINTS[form.supplier_country]}
+                  className={validation.supplier_business_id ? 'border-red-500' : businessIdWarning ? 'border-amber-500' : ''}
+                />
+                {validation.supplier_business_id && (
+                  <span className="text-xs text-red-500">{validation.supplier_business_id}</span>
+                )}
+                {businessIdWarning && !validation.supplier_business_id && (
+                  <span className="text-xs text-amber-600 flex items-center gap-1">
+                    <AlertTriangle className="w-3 h-3" />
+                    {businessIdWarning}
+                  </span>
+                )}
+              </div>
+
+              {/* Invoice Number */}
+              <div className="space-y-1">
+                <Label className="text-xs">Nr. Faturës së Furnitorit *</Label>
+                <Input
+                  value={form.supplier_invoice_number}
+                  onChange={(e) => setForm({ ...form, supplier_invoice_number: e.target.value })}
+                  placeholder="F-00123"
+                  className={validation.supplier_invoice_number ? 'border-red-500' : ''}
+                />
+                {validation.supplier_invoice_number && (
+                  <span className="text-xs text-red-500">{validation.supplier_invoice_number}</span>
+                )}
+              </div>
+            </div>
+
+            {/* VAT Registered Toggle */}
+            <div className="flex items-center gap-3">
+              <Switch
+                checked={form.supplier_vat_registered}
+                onCheckedChange={(checked) => {
+                  setForm({ ...form, supplier_vat_registered: checked });
+                  if (!checked) setForm(prev => ({ ...prev, vat_rate: 0 }));
+                }}
+              />
+              <Label className="text-sm">Furnitori është në TVSH?</Label>
+            </div>
+          </div>
+
+          {/* Block B: Invoice Details */}
+          <div className="space-y-4 p-4 bg-blue-50 rounded-lg">
+            <h3 className="font-medium flex items-center gap-2 text-blue-700">
+              <Calendar className="w-4 h-4" />
+              Detajet e Faturës
+            </h3>
+            
+            <div className="grid grid-cols-2 gap-4">
+              {/* Date */}
+              <div className="space-y-1">
+                <Label className="text-xs">Data e Faturës *</Label>
+                <Input
+                  type="date"
+                  value={form.invoice_date}
+                  onChange={(e) => setForm({ ...form, invoice_date: e.target.value })}
+                  className={validation.invoice_date ? 'border-red-500' : ''}
+                />
+              </div>
+
+              {/* Invoice Type */}
+              <div className="space-y-1">
+                <Label className="text-xs">Tipi *</Label>
+                <select
+                  value={form.invoice_type}
+                  onChange={(e) => setForm({ ...form, invoice_type: e.target.value })}
+                  className="w-full p-2 border rounded-md text-sm"
+                >
+                  <option value="PURCHASE">Blerje / Shpenzim</option>
+                  <option value="SALE">Shitje / Të ardhura</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Description */}
+            <div className="space-y-1">
+              <Label className="text-xs">Përshkrimi / Aktiviteti</Label>
+              <Input
+                value={form.description_activity}
+                onChange={(e) => setForm({ ...form, description_activity: e.target.value })}
+                placeholder="Për çfarë është kjo faturë?"
+              />
+            </div>
+          </div>
+
+          {/* Block C: Values - Calculator Style */}
+          <div className="space-y-4 p-4 bg-emerald-50 rounded-lg">
+            <h3 className="font-medium flex items-center gap-2 text-emerald-700">
+              <Calculator className="w-4 h-4" />
+              Vlerat
+            </h3>
+            
+            <div className="grid grid-cols-3 gap-4">
+              {/* Currency */}
+              <div className="space-y-1">
+                <Label className="text-xs">Valuta *</Label>
+                <select
+                  value={form.currency}
+                  onChange={(e) => setForm({ ...form, currency: e.target.value })}
+                  className="w-full p-2 border rounded-md text-sm"
+                >
+                  {CURRENCIES.map(c => (
+                    <option key={c.value} value={c.value}>{c.label}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Net Amount */}
+              <div className="space-y-1">
+                <Label className="text-xs">Shuma pa TVSH *</Label>
+                <div className="relative">
+                  <Input
+                    type="number"
+                    step="0.01"
+                    value={form.net_amount}
+                    onChange={(e) => setForm({ ...form, net_amount: e.target.value })}
+                    className={`pr-8 ${validation.net_amount ? 'border-red-500' : ''}`}
+                    placeholder="0.00"
+                  />
+                  <span className="absolute right-2 top-2 text-sm text-muted-foreground">{currencySymbol}</span>
+                </div>
+                {validation.net_amount && (
+                  <span className="text-xs text-red-500">{validation.net_amount}</span>
+                )}
+              </div>
+
+              {/* VAT Rate */}
+              <div className="space-y-1">
+                <Label className="text-xs">Norma TVSH *</Label>
+                <select
+                  value={form.vat_rate}
+                  onChange={(e) => setForm({ ...form, vat_rate: parseInt(e.target.value) })}
+                  className="w-full p-2 border rounded-md text-sm"
+                >
+                  {VAT_RATES[form.supplier_country]?.map(r => (
+                    <option key={r.value} value={r.value}>{r.label}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* VAT Amount & Total - Calculator Display */}
+            <div className="grid grid-cols-2 gap-4 pt-2 border-t border-emerald-200">
+              {/* VAT Amount */}
+              <div className="space-y-1">
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs">TVSH</Label>
+                  <label className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <input
+                      type="checkbox"
+                      checked={form.vat_manual_override}
+                      onChange={(e) => setForm({ ...form, vat_manual_override: e.target.checked })}
+                      className="w-3 h-3"
+                    />
+                    Manuale
+                  </label>
+                </div>
+                <div className="relative">
+                  <Input
+                    type="number"
+                    step="0.01"
+                    value={form.vat_amount}
+                    onChange={(e) => setForm({ ...form, vat_amount: e.target.value })}
+                    disabled={!form.vat_manual_override}
+                    className="pr-8 bg-white"
+                  />
+                  <span className="absolute right-2 top-2 text-sm text-muted-foreground">{currencySymbol}</span>
+                </div>
+              </div>
+
+              {/* Total */}
+              <div className="space-y-1">
+                <Label className="text-xs">Total me TVSH</Label>
+                <div className="p-2 bg-emerald-100 rounded-md text-lg font-bold text-emerald-800 text-right">
+                  {totalWithVat.toLocaleString('sq-AL', { minimumFractionDigits: 2 })} {currencySymbol}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Block D: Classification */}
+          <div className="space-y-4 p-4 bg-violet-50 rounded-lg">
+            <h3 className="font-medium flex items-center gap-2 text-violet-700">
+              <Receipt className="w-4 h-4" />
+              Klasifikimi
+            </h3>
+            
+            <div className="grid grid-cols-2 gap-4">
+              {/* Expense Category */}
+              <div className="space-y-1">
+                <Label className="text-xs">Kategoria *</Label>
+                <select
+                  value={form.expense_category}
+                  onChange={(e) => setForm({ ...form, expense_category: e.target.value })}
+                  className="w-full p-2 border rounded-md text-sm"
+                >
+                  {EXPENSE_CATEGORIES.map(c => (
+                    <option key={c.value} value={c.value}>{c.label}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Deductibility */}
+              <div className="space-y-1">
+                <Label className="text-xs">Zbritja *</Label>
+                <select
+                  value={form.deductibility}
+                  onChange={(e) => setForm({ ...form, deductibility: e.target.value })}
+                  className="w-full p-2 border rounded-md text-sm"
+                >
+                  {DEDUCTIBILITY.map(d => (
+                    <option key={d.value} value={d.value}>{d.label}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Notes Internal - BUSINESS ONLY */}
+            {!isAccountant && (
+              <div className="space-y-1">
+                <Label className="text-xs flex items-center gap-1">
+                  <Info className="w-3 h-3" />
+                  Shënim i brendshëm (për kontabilistin)
+                </Label>
+                <Textarea
+                  value={form.notes_internal}
+                  onChange={(e) => setForm({ ...form, notes_internal: e.target.value })}
+                  placeholder="Shënim opsional..."
+                  rows={2}
+                />
+              </div>
+            )}
+
+            {/* Show notes as read-only for accountant if exists */}
+            {isAccountant && invoice?.notes_internal && (
+              <div className="p-3 bg-blue-100 rounded-md">
+                <Label className="text-xs text-blue-700">Shënim nga biznesi:</Label>
+                <p className="text-sm text-blue-900 mt-1">{invoice.notes_internal}</p>
+              </div>
+            )}
+          </div>
+
+          {/* Block E: Payment */}
+          <div className="space-y-4 p-4 bg-amber-50 rounded-lg">
+            <h3 className="font-medium flex items-center gap-2 text-amber-700">
+              <CreditCard className="w-4 h-4" />
+              Pagesa
+            </h3>
+            
+            <div className="grid grid-cols-3 gap-4">
+              {/* Payment Method */}
+              <div className="space-y-1">
+                <Label className="text-xs">Mënyra *</Label>
+                <select
+                  value={form.payment_method}
+                  onChange={(e) => setForm({ ...form, payment_method: e.target.value })}
+                  className="w-full p-2 border rounded-md text-sm"
+                >
+                  {PAYMENT_METHODS.map(m => (
+                    <option key={m.value} value={m.value}>{m.label}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Payment Status */}
+              <div className="space-y-1">
+                <Label className="text-xs">Statusi *</Label>
+                <select
+                  value={form.payment_status}
+                  onChange={(e) => setForm({ ...form, payment_status: e.target.value })}
+                  className="w-full p-2 border rounded-md text-sm"
+                >
+                  <option value="UNPAID">Pa paguar</option>
+                  <option value="PAID">E paguar</option>
+                </select>
+              </div>
+
+              {/* Payment Date - Only if PAID */}
+              {form.payment_status === 'PAID' && (
+                <div className="space-y-1">
+                  <Label className="text-xs">Data e Pagesës</Label>
+                  <Input
+                    type="date"
+                    value={form.payment_date}
+                    onChange={(e) => setForm({ ...form, payment_date: e.target.value })}
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Payment Reference */}
+            <div className="space-y-1">
+              <Label className="text-xs">Referenca / Transaksioni</Label>
+              <Input
+                value={form.payment_ref}
+                onChange={(e) => setForm({ ...form, payment_ref: e.target.value })}
+                placeholder="Nr. transaksioni bankar"
+              />
+            </div>
+          </div>
+        </div>
+
+        <DialogFooter className="gap-2">
+          <Button variant="outline" onClick={onClose} disabled={saving}>
+            <X className="w-4 h-4 mr-1" />
+            Anulo
+          </Button>
+          <Button 
+            onClick={handleSave} 
+            disabled={saving || loading}
+            className="bg-emerald-600 hover:bg-emerald-700"
+          >
+            {saving ? (
+              <>
+                <Loader2 className="w-4 h-4 mr-1 animate-spin" />
+                Duke ruajtur...
+              </>
+            ) : (
+              <>
+                <Save className="w-4 h-4 mr-1" />
+                Ruaj Faturën
+              </>
+            )}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+export default ProInvoiceForm;
