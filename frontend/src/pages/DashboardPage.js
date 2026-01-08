@@ -2093,6 +2093,7 @@ const DashboardPage = () => {
                     id="detail-furnitori"
                     value={editForm.furnitori}
                     onChange={(e) => setEditForm({...editForm, furnitori: e.target.value})}
+                    placeholder="Emri i furnitorit"
                   />
                 ) : (
                   <p className="text-sm font-medium p-2 bg-muted/50 rounded">{selectedInvoice?.furnitori}</p>
@@ -2100,14 +2101,55 @@ const DashboardPage = () => {
               </div>
             </div>
 
+            {/* NEW: Supplier Tax ID and Invoice Number - Required fields */}
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="detail-nipt" className="flex items-center gap-1">
+                  NIPT i Furnitorit
+                  {editMode && <span className="text-red-500">*</span>}
+                </Label>
+                {editMode ? (
+                  <Input
+                    id="detail-nipt"
+                    value={editForm.supplier_tax_id}
+                    onChange={(e) => setEditForm({...editForm, supplier_tax_id: e.target.value})}
+                    placeholder="L12345678A"
+                  />
+                ) : (
+                  <p className="text-sm font-medium p-2 bg-muted/50 rounded">
+                    {selectedInvoice?.supplier_tax_id || <span className="text-muted-foreground italic">Pa përcaktuar</span>}
+                  </p>
+                )}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="detail-inv-num" className="flex items-center gap-1">
+                  Nr. Faturës së Furnitorit
+                  {editMode && <span className="text-red-500">*</span>}
+                </Label>
+                {editMode ? (
+                  <Input
+                    id="detail-inv-num"
+                    value={editForm.supplier_invoice_number}
+                    onChange={(e) => setEditForm({...editForm, supplier_invoice_number: e.target.value})}
+                    placeholder="F-00123"
+                  />
+                ) : (
+                  <p className="text-sm font-medium p-2 bg-muted/50 rounded">
+                    {selectedInvoice?.supplier_invoice_number || <span className="text-muted-foreground italic">Pa përcaktuar</span>}
+                  </p>
+                )}
+              </div>
+            </div>
+
             {/* Description */}
             <div className="space-y-2">
-              <Label htmlFor="detail-pershkrimi">Përshkrimi</Label>
+              <Label htmlFor="detail-pershkrimi">Përshkrimi / Aktiviteti</Label>
               {editMode ? (
                 <Input
                   id="detail-pershkrimi"
                   value={editForm.pershkrimi}
                   onChange={(e) => setEditForm({...editForm, pershkrimi: e.target.value})}
+                  placeholder="Për çfarë është kjo faturë?"
                 />
               ) : (
                 <p className="text-sm font-medium p-2 bg-muted/50 rounded">{selectedInvoice?.pershkrimi}</p>
