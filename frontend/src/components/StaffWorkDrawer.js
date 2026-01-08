@@ -356,7 +356,7 @@ const StaffWorkDrawer = ({
   };
 
   return (
-    <Sheet open={isOpen} onOpenChange={onClose}>
+    <Sheet open={isOpen} onOpenChange={handleClose}>
       <SheetContent side="right" className="w-full sm:max-w-lg p-0">
         {selectedWorkItem ? (
           <>
