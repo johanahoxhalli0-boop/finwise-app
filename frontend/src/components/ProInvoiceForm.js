@@ -172,8 +172,86 @@ const ProInvoiceForm = ({
         payment_ref: '',
         invoice_date: new Date().toISOString().split('T')[0],
       }));
+      // Reset upload state for new invoice
+      setSelectedFile(null);
+      setFilePreview(null);
+      setUploadedAttachment(null);
+      setUploadError(null);
     }
   }, [invoice, isOpen]);
+
+  // Handle file selection
+  const handleFileSelect = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    // Validate file type
+    const validTypes = ['image/jpeg', 'image/jpg', 'image/png', 'application/pdf'];
+    if (!validTypes.includes(file.type)) {
+      setUploadError('Tipi i skedarit nuk lejohet. Lejohen: JPG, PNG, PDF');
+      return;
+    }
+    
+    // Validate file size (max 10MB)
+    if (file.size > 10 * 1024 * 1024) {
+      setUploadError('Skedari është shumë i madh. Max: 10MB');
+      return;
+    }
+    
+    setSelectedFile(file);
+    setUploadError(null);
+    
+    // Create preview for images
+    if (file.type.startsWith('image/')) {
+      const reader = new FileReader();
+      reader.onload = (e) => setFilePreview(e.target.result);
+      reader.readAsDataURL(file);
+    } else {
+      setFilePreview(null);
+    }
+  };
+  
+  // Upload file to server
+  const handleUploadFile = async () => {
+    if (!selectedFile || uploading) return;
+    
+    setUploading(true);
+    setUploadError(null);
+    
+    try {
+      const formData = new FormData();
+      formData.append('file', selectedFile);
+      formData.append('user_id', userId);
+      
+      const response = await axios.post(`${API}/invoices/upload`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      
+      if (response.data.ok) {
+        setUploadedAttachment({
+          invoice_id: response.data.invoice_id,
+          filename: selectedFile.name,
+          type: selectedFile.type,
+          size: selectedFile.size
+        });
+        // Clear file selection after successful upload
+        setSelectedFile(null);
+        if (fileInputRef.current) fileInputRef.current.value = '';
+      }
+    } catch (err) {
+      setUploadError(err.response?.data?.detail || 'Gabim në ngarkim');
+    } finally {
+      setUploading(false);
+    }
+  };
+  
+  // Remove uploaded attachment
+  const handleRemoveAttachment = () => {
+    setUploadedAttachment(null);
+    setSelectedFile(null);
+    setFilePreview(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
 
   // Handle country change - update defaults
   const handleCountryChange = (country) => {
