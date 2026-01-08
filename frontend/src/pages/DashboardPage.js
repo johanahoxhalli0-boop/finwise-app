@@ -1137,10 +1137,21 @@ const DashboardPage = () => {
                       Vetëm Problematike ({invoiceStats.problems})
                     </Button>
                   )}
-                  {/* Only business can upload invoices - Mobile-safe implementation */}
+                  {/* Only business can create invoices */}
                   {!isAccountantOrPro && (
                     <>
-                      {/* Hidden file input - positioned off-screen for mobile compatibility */}
+                      {/* PRO Invoice Form Button */}
+                      <Button
+                        size="sm"
+                        onClick={handleOpenNewInvoice}
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                        data-testid="new-invoice-btn"
+                      >
+                        <Plus className="w-4 h-4 mr-1" />
+                        Faturë e Re
+                      </Button>
+                      
+                      {/* Hidden file input for quick upload - Mobile-safe */}
                       <input
                         id="invoiceUploadInput"
                         type="file"
@@ -1156,13 +1167,13 @@ const DashboardPage = () => {
                         }}
                         data-testid="invoice-upload-input"
                       />
-                      {/* Label triggers the file input - works on iOS Safari */}
+                      {/* Quick upload label */}
                       <label
                         htmlFor="invoiceUploadInput"
-                        className={`inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 h-9 px-3 cursor-pointer ${
+                        className={`inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors h-9 px-3 cursor-pointer border ${
                           uploadLoading 
-                            ? 'bg-emerald-400 cursor-not-allowed opacity-70' 
-                            : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                            ? 'bg-slate-100 cursor-not-allowed opacity-70' 
+                            : 'bg-white hover:bg-slate-50 border-slate-200'
                         }`}
                         onClick={() => console.log("[UPLOAD] click fired")}
                         data-testid="invoice-upload-btn"
@@ -1175,7 +1186,7 @@ const DashboardPage = () => {
                         ) : (
                           <>
                             <Upload className="w-4 h-4" />
-                            Ngarko Faturë
+                            Ngarko Skedar
                           </>
                         )}
                       </label>
