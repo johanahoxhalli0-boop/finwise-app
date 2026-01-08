@@ -1150,46 +1150,6 @@ const DashboardPage = () => {
                         <Plus className="w-4 h-4 mr-1" />
                         Faturë e Re
                       </Button>
-                      
-                      {/* Hidden file input for quick upload - Mobile-safe */}
-                      <input
-                        id="invoiceUploadInput"
-                        type="file"
-                        accept="image/*,application/pdf"
-                        onChange={handleInvoiceUpload}
-                        disabled={uploadLoading}
-                        style={{
-                          position: 'absolute',
-                          left: '-9999px',
-                          width: '1px',
-                          height: '1px',
-                          opacity: 0
-                        }}
-                        data-testid="invoice-upload-input"
-                      />
-                      {/* Quick upload label */}
-                      <label
-                        htmlFor="invoiceUploadInput"
-                        className={`inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors h-9 px-3 cursor-pointer border ${
-                          uploadLoading 
-                            ? 'bg-slate-100 cursor-not-allowed opacity-70' 
-                            : 'bg-white hover:bg-slate-50 border-slate-200'
-                        }`}
-                        onClick={() => console.log("[UPLOAD] click fired")}
-                        data-testid="invoice-upload-btn"
-                      >
-                        {uploadLoading ? (
-                          <>
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                            Duke ngarkuar...
-                          </>
-                        ) : (
-                          <>
-                            <Upload className="w-4 h-4" />
-                            Ngarko Skedar
-                          </>
-                        )}
-                      </label>
                     </>
                   )}
                 </div>
