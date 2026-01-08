@@ -137,6 +137,10 @@ const DashboardPage = () => {
   const [editForm, setEditForm] = useState({});
   const [saveLoading, setSaveLoading] = useState(false);
 
+  // PRO Invoice Form state
+  const [proInvoiceFormOpen, setProInvoiceFormOpen] = useState(false);
+  const [editingInvoice, setEditingInvoice] = useState(null);
+
   // NIPT Management Modal state
   const [showNIPTModal, setShowNIPTModal] = useState(false);
   const [eligibilityData, setEligibilityData] = useState(null);
