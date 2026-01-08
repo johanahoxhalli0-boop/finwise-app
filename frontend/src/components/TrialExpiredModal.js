@@ -15,7 +15,7 @@ const TrialExpiredModal = ({ isOpen, onClose }) => {
       case 'fillestar':
         return { name: 'Fillestar', price: '15€', color: 'from-blue-500 to-blue-600' };
       case 'biznes':
-        return { name: 'Biznes', price: '25€', color: 'from-emerald-500 to-emerald-600' };
+        return { name: 'Biznes', price: '19.99€', color: 'from-emerald-500 to-emerald-600' };
       case 'kontabilist':
         return { name: 'Kontabilist PRO', price: '49€', color: 'from-violet-500 to-violet-600' };
       default:

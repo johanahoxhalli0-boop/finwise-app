@@ -18,7 +18,7 @@ const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 const STRIPE_PUBLISHABLE_KEY = process.env.REACT_APP_STRIPE_PUBLISHABLE_KEY;
 
-// Plan details with features - Updated pricing: Business 25€, Kontabilist 49€, Kontabilist PRO 99€
+// Plan details with features - Updated pricing: Business 19.99€, Kontabilist 49€, Kontabilist PRO 99€
 const planDetails = {
   business: {
     id: 'business',
@@ -27,8 +27,8 @@ const planDetails = {
     color: 'from-blue-500 to-blue-600',
     colorLight: 'bg-blue-50 border-blue-200',
     textColor: 'text-blue-600',
-    monthlyPrice: 25,
-    yearlyPrice: 250,
+    monthlyPrice: 19.99,
+    yearlyPrice: 199.90,
     features: [
       '200 fatura/muaj skanim OCR',
       'Eksport Excel i plotë',
@@ -88,8 +88,8 @@ const planDetails = {
     color: 'from-blue-500 to-blue-600',
     colorLight: 'bg-blue-50 border-blue-200',
     textColor: 'text-blue-600',
-    monthlyPrice: 25,
-    yearlyPrice: 250,
+    monthlyPrice: 19.99,
+    yearlyPrice: 199.90,
     features: ['200 fatura/muaj skanim OCR', 'Eksport Excel i plotë', '5 përdorues'],
     description: 'Perfekt për bizneset e vogla dhe mesme',
   },
@@ -100,8 +100,8 @@ const planDetails = {
     color: 'from-blue-500 to-blue-600',
     colorLight: 'bg-blue-50 border-blue-200',
     textColor: 'text-blue-600',
-    monthlyPrice: 25,
-    yearlyPrice: 250,
+    monthlyPrice: 19.99,
+    yearlyPrice: 199.90,
     features: ['200 fatura/muaj skanim OCR', 'Eksport Excel i plotë', '5 përdorues'],
     description: 'Perfekt për bizneset e vogla dhe mesme',
   },

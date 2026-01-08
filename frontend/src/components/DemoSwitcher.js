@@ -25,7 +25,7 @@ const DEMO_PLANS = [
     plan: 'BUSINESS',
     icon: Building2,
     color: 'bg-blue-100 text-blue-700 hover:bg-blue-200',
-    description: '25€/muaj',
+    description: '19.99€/muaj',
     urlParam: 'business',
   },
   {

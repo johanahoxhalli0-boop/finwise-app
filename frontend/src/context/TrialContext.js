@@ -98,8 +98,8 @@ export const getPlanDisplayName = (planId) => {
 export const getPlanPrice = (planId, yearly = false) => {
   const prices = {
     fillestar: { monthly: 15, yearly: 150 },
-    biznes: { monthly: 25, yearly: 250 },
-    business: { monthly: 25, yearly: 250 },
+    biznes: { monthly: 19.99, yearly: 199.90 },
+    business: { monthly: 19.99, yearly: 199.90 },
     kontabilist: { monthly: 49, yearly: 490 },
     accountant: { monthly: 49, yearly: 490 },
     kontabilist_pro: { monthly: 99, yearly: 990 },

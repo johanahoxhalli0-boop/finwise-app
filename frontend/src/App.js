@@ -24,15 +24,15 @@ const TRIAL_DAYS = 7;
 // Accountant free eligibility threshold
 const ACCOUNTANT_FREE_THRESHOLD = 10;
 
-// Pricing data - Updated with 3 plans: Business 25€, Kontabilist 49€, Kontabilist PRO 99€
+// Pricing data - Updated with 3 plans: Business 19.99€, Kontabilist 49€, Kontabilist PRO 99€
 const pricingPlans = [
   {
     id: "business",
     name: "Biznes",
     subtitle: "Për pronarë biznesi",
     description: "Perfekt për bizneset e vogla dhe mesme që duan të menaxhojnë faturat e tyre",
-    monthlyPrice: 25,
-    yearlyPrice: 250,
+    monthlyPrice: 19.99,
+    yearlyPrice: 199.90,
     icon: Building2,
     popular: false,
     color: "from-blue-500 to-blue-600",
