@@ -991,6 +991,43 @@ class WorkItemResponse(BaseModel):
     updated_at: str
 
 
+# Staff Invite Models
+class StaffInvite(BaseModel):
+    """Staff invite for Kontabilist PRO firm"""
+    model_config = ConfigDict(extra="ignore")
+    
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    firm_id: str  # The firm inviting the staff
+    email: str  # Email to invite
+    name: Optional[str] = None  # Optional name hint
+    role: str = "STAFF"  # Always STAFF for this invite type
+    token_hash: str  # Hashed token for security
+    expires_at: datetime  # Token expiry
+    used_at: Optional[datetime] = None  # When invite was accepted
+    created_by_user_id: str  # PRO/OWNER who created invite
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class CreateStaffInviteRequest(BaseModel):
+    email: str
+    name: Optional[str] = None
+
+
+class AcceptStaffInviteRequest(BaseModel):
+    token: str
+    name: str
+    password: Optional[str] = None  # Optional for demo auth pattern
+
+
+class StaffInviteResponse(BaseModel):
+    id: str
+    firm_id: str
+    email: str
+    name: Optional[str] = None
+    expires_at: str
+    created_at: str
+
+
 # Define Models
 class StatusCheck(BaseModel):
     model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
