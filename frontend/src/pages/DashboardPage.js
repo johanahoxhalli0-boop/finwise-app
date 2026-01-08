@@ -1900,21 +1900,38 @@ const DashboardPage = () => {
                       <p className="text-xs text-slate-400 py-2">Nuk ka punë të aprovuara</p>
                     ) : (
                       <div className="space-y-2">
-                        {firmActivityItems.filter(w => w.status === 'APPROVED').slice(0, 3).map((item) => (
+                        {firmActivityItems.filter(w => w.status === 'APPROVED').slice(0, 5).map((item) => (
                           <div 
                             key={item.id} 
-                            className="p-2 bg-emerald-50 rounded-lg border border-emerald-100 cursor-pointer hover:bg-emerald-100 transition-colors"
-                            onClick={() => {
-                              setSelectedActivityItem(item);
-                              setActivityDrawerOpen(true);
-                            }}
+                            className="p-3 bg-emerald-50 rounded-lg border border-emerald-100"
                           >
                             <div className="flex items-center justify-between">
-                              <div>
+                              <div 
+                                className="flex-1 cursor-pointer hover:opacity-80"
+                                onClick={() => {
+                                  setSelectedActivityItem(item);
+                                  setActivityDrawerOpen(true);
+                                }}
+                              >
                                 <p className="text-sm font-medium text-slate-800">{item.staff_name || item.created_by_name || 'Punëtori'}</p>
-                                <p className="text-xs text-slate-500">{item.period} • {item.summary?.invoices_count || 0} fatura</p>
+                                <p className="text-xs text-slate-500">{item.period} • {item.summary?.invoices_count || 0} fatura • {item.business_name || 'Biznes'}</p>
                               </div>
-                              <Badge className="bg-emerald-100 text-emerald-700">Aprovuar</Badge>
+                              <div className="flex items-center gap-2">
+                                <Badge className="bg-emerald-100 text-emerald-700">Aprovuar</Badge>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-7 text-xs border-emerald-300 text-emerald-700 hover:bg-emerald-100"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleExportWorkItem(item.id);
+                                  }}
+                                  data-testid={`btn-export-${item.id}`}
+                                >
+                                  <Download className="w-3 h-3 mr-1" />
+                                  Shkarko Excel
+                                </Button>
+                              </div>
                             </div>
                           </div>
                         ))}
