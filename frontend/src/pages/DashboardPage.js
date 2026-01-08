@@ -509,6 +509,79 @@ const DashboardPage = () => {
     await fetchExcelPreview(businessId);
   };
 
+  // Handle invoice file upload (mobile-safe)
+  const handleInvoiceUpload = async (event) => {
+    console.log("[UPLOAD] file input changed");
+    
+    const file = event.target.files?.[0];
+    if (!file) {
+      console.log("[UPLOAD] no file selected");
+      return;
+    }
+    
+    console.log("[UPLOAD] file selected:", file.name, "type:", file.type, "size:", file.size);
+    
+    // Validate file type
+    const validTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf'];
+    if (!validTypes.includes(file.type)) {
+      toast({
+        title: "❌ Tip i pavlefshëm",
+        description: "Ju lutem ngarkoni një imazh (JPG, PNG, GIF) ose PDF.",
+        variant: "destructive",
+      });
+      event.target.value = ''; // Reset input
+      return;
+    }
+    
+    // Validate file size (max 10MB)
+    const maxSize = 10 * 1024 * 1024; // 10MB
+    if (file.size > maxSize) {
+      toast({
+        title: "❌ Skedari shumë i madh",
+        description: "Madhësia maksimale është 10MB.",
+        variant: "destructive",
+      });
+      event.target.value = ''; // Reset input
+      return;
+    }
+    
+    setUploadLoading(true);
+    
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('user_id', CURRENT_USER_ID);
+      
+      const response = await axios.post(`${API}/invoices/upload`, formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      });
+      
+      console.log("[UPLOAD] success:", response.data);
+      
+      toast({
+        title: "✅ Fatura u ngarkua",
+        description: response.data.message || `Fatura "${file.name}" u ngarkua me sukses.`,
+      });
+      
+      // Refresh invoices list
+      await fetchInvoices();
+      await fetchExcelPreview();
+      
+    } catch (err) {
+      console.error("[UPLOAD] error:", err);
+      toast({
+        title: "❌ Gabim në ngarkim",
+        description: err.response?.data?.detail || "Ndodhi një gabim gjatë ngarkimit të faturës.",
+        variant: "destructive",
+      });
+    } finally {
+      setUploadLoading(false);
+      event.target.value = ''; // Reset input for next upload
+    }
+  };
+
   // Handle "Shkarko Excel" button click - opens preview modal first
   const handleDownloadExcel = async () => {
     // Guard: Check if accountant has selected a business
