@@ -933,8 +933,284 @@ def test_kontabilist_pro_rbac():
     return results.summary()
 
 
+def test_invoice_upload_feature():
+    """Test "Ngarko Faturë" (Upload Invoice) feature for business users"""
+    print("\n📤 Testing 'Ngarko Faturë' (Upload Invoice) Feature...")
+    
+    results = TestResults()
+    
+    # Test users
+    BUSINESS_USER = "demo-user-123"           # Should be able to upload
+    ACCOUNTANT_USER = "accountant-user-001"   # Should NOT be able to upload
+    
+    # Test 1: Upload Invoice (Business User) - Should succeed
+    print("\n1. Testing Upload Invoice (Business User)...")
+    try:
+        # Create a test PDF file
+        import tempfile
+        import os
+        
+        with tempfile.NamedTemporaryFile(mode='w+b', suffix='.pdf', delete=False) as temp_file:
+            # Write minimal PDF content
+            pdf_content = b"""%PDF-1.4
+1 0 obj
+<<
+/Type /Catalog
+/Pages 2 0 R
+>>
+endobj
+2 0 obj
+<<
+/Type /Pages
+/Kids [3 0 R]
+/Count 1
+>>
+endobj
+3 0 obj
+<<
+/Type /Page
+/Parent 2 0 R
+/MediaBox [0 0 612 792]
+>>
+endobj
+xref
+0 4
+0000000000 65535 f 
+0000000009 00000 n 
+0000000074 00000 n 
+0000000120 00000 n 
+trailer
+<<
+/Size 4
+/Root 1 0 R
+>>
+startxref
+178
+%%EOF"""
+            temp_file.write(pdf_content)
+            temp_file_path = temp_file.name
+        
+        try:
+            # Upload the file
+            with open(temp_file_path, 'rb') as f:
+                files = {'file': ('test_invoice.pdf', f, 'application/pdf')}
+                data = {'user_id': BUSINESS_USER}
+                
+                response = requests.post(
+                    f"{BACKEND_URL}/invoices/upload",
+                    files=files,
+                    data=data,
+                    timeout=30
+                )
+            
+            if response.status_code == 200:
+                data = response.json()
+                ok_status = data.get("ok", False)
+                invoice_id = data.get("invoice_id")
+                message = data.get("message", "")
+                
+                # Check if message contains "u ngarkua" (was uploaded)
+                contains_upload_message = "u ngarkua" in message
+                
+                results.add_result(
+                    "Business User - Upload Invoice SUCCESS", 
+                    ok_status and invoice_id is not None and contains_upload_message, 
+                    f"OK: {ok_status}, invoice_id: {invoice_id}, message: {message}"
+                )
+            else:
+                results.add_result(
+                    "Business User - Upload Invoice SUCCESS", 
+                    False, 
+                    f"HTTP {response.status_code}: {response.text}",
+                    response.text
+                )
+        finally:
+            # Clean up temp file
+            if os.path.exists(temp_file_path):
+                os.unlink(temp_file_path)
+                
+    except Exception as e:
+        results.add_result("Business User - Upload Invoice SUCCESS", False, f"Exception: {str(e)}")
+    
+    # Test 2: Upload with Invalid File Type - Should fail with 400
+    print("\n2. Testing Upload with Invalid File Type...")
+    try:
+        with tempfile.NamedTemporaryFile(mode='w+', suffix='.txt', delete=False) as temp_file:
+            temp_file.write("This is a text file, not an invoice")
+            temp_file_path = temp_file.name
+        
+        try:
+            with open(temp_file_path, 'rb') as f:
+                files = {'file': ('test.txt', f, 'text/plain')}
+                data = {'user_id': BUSINESS_USER}
+                
+                response = requests.post(
+                    f"{BACKEND_URL}/invoices/upload",
+                    files=files,
+                    data=data,
+                    timeout=30
+                )
+            
+            if response.status_code == 400:
+                response_text = response.text
+                file_type_error = "nuk lejohet" in response_text or "not allowed" in response_text.lower()
+                
+                results.add_result(
+                    "Invalid File Type - Upload BLOCKED (400)", 
+                    file_type_error, 
+                    f"400 Bad Request: {response_text}"
+                )
+            else:
+                results.add_result(
+                    "Invalid File Type - Upload BLOCKED (400)", 
+                    False, 
+                    f"Expected 400, got {response.status_code}: {response.text}",
+                    response.text
+                )
+        finally:
+            if os.path.exists(temp_file_path):
+                os.unlink(temp_file_path)
+                
+    except Exception as e:
+        results.add_result("Invalid File Type - Upload BLOCKED (400)", False, f"Exception: {str(e)}")
+    
+    # Test 3: Upload as Accountant (Should Fail with 403)
+    print("\n3. Testing Upload as Accountant (Should Fail)...")
+    try:
+        with tempfile.NamedTemporaryFile(mode='w+b', suffix='.pdf', delete=False) as temp_file:
+            temp_file.write(pdf_content)  # Reuse PDF content from Test 1
+            temp_file_path = temp_file.name
+        
+        try:
+            with open(temp_file_path, 'rb') as f:
+                files = {'file': ('accountant_test.pdf', f, 'application/pdf')}
+                data = {'user_id': ACCOUNTANT_USER}
+                
+                response = requests.post(
+                    f"{BACKEND_URL}/invoices/upload",
+                    files=files,
+                    data=data,
+                    timeout=30
+                )
+            
+            if response.status_code == 403:
+                response_text = response.text
+                business_only_error = "bizneset" in response_text or "business" in response_text.lower()
+                
+                results.add_result(
+                    "Accountant - Upload BLOCKED (403)", 
+                    business_only_error, 
+                    f"403 Forbidden: {response_text}"
+                )
+            else:
+                results.add_result(
+                    "Accountant - Upload BLOCKED (403)", 
+                    False, 
+                    f"Expected 403, got {response.status_code}: {response.text}",
+                    response.text
+                )
+        finally:
+            if os.path.exists(temp_file_path):
+                os.unlink(temp_file_path)
+                
+    except Exception as e:
+        results.add_result("Accountant - Upload BLOCKED (403)", False, f"Exception: {str(e)}")
+    
+    # Test 4: Verify Invoice Created in DB
+    print("\n4. Testing Verify Invoice Created in DB...")
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/invoices",
+            params={"user_id": BUSINESS_USER},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            invoices = data.get("invoices", [])
+            
+            # Look for recently uploaded invoice with status "Në Pritje"
+            uploaded_invoice_found = False
+            for invoice in invoices:
+                if (isinstance(invoice, dict) and 
+                    invoice.get("status") == "Në Pritje" and 
+                    invoice.get("source") == "upload"):
+                    uploaded_invoice_found = True
+                    break
+            
+            results.add_result(
+                "Verify Invoice in DB - Invoice appears in list", 
+                uploaded_invoice_found, 
+                f"Total invoices: {len(invoices)}, Uploaded invoice found: {uploaded_invoice_found}"
+            )
+        else:
+            results.add_result(
+                "Verify Invoice in DB - Invoice appears in list", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Verify Invoice in DB - Invoice appears in list", False, f"Exception: {str(e)}")
+    
+    # Test 5: Verify Audit Log
+    print("\n5. Testing Verify Audit Log...")
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/audit/logs",
+            params={"user_id": "admin", "entity_type": "INVOICE"},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            logs = data.get("logs", [])
+            
+            # Look for INVOICE_UPLOADED action
+            upload_action_found = False
+            for log in logs:
+                if (isinstance(log, dict) and 
+                    log.get("action_type") == "INVOICE_UPLOADED" and
+                    log.get("actor_user_id") == BUSINESS_USER):
+                    upload_action_found = True
+                    break
+            
+            results.add_result(
+                "Verify Audit Log - INVOICE_UPLOADED action logged", 
+                upload_action_found, 
+                f"Total logs: {len(logs)}, Upload action found: {upload_action_found}"
+            )
+        else:
+            results.add_result(
+                "Verify Audit Log - INVOICE_UPLOADED action logged", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Verify Audit Log - INVOICE_UPLOADED action logged", False, f"Exception: {str(e)}")
+    
+    return results.summary()
+
+
 if __name__ == "__main__":
-    main()
+    # Run invoice upload tests
+    print("🧪 TESTING 'NGARKO FATURË' (UPLOAD INVOICE) FEATURE")
+    print("=" * 80)
+    
+    passed = test_invoice_upload_feature()
+    
+    # Final summary
+    print("\n" + "=" * 80)
+    if passed:
+        print("🎉 ALL INVOICE UPLOAD TESTS PASSED!")
+        print("✅ 'Ngarko Faturë' feature working correctly")
+    else:
+        print("❌ INVOICE UPLOAD TESTS FAILED")
+        print("🚨 'Ngarko Faturë' feature has issues")
+    print("=" * 80)
 
 
 def test_audit_logging():
