@@ -1689,21 +1689,41 @@ const DashboardPage = () => {
             )}
 
             {/* Stafi (Zyrë) - PRO Staff Management Section with Side Drawer */}
-            {isKontabilistPro && firmStaff.length > 0 && (
+            {isKontabilistPro && (
               <Card className="border-purple-200 bg-gradient-to-br from-purple-50 to-violet-50">
                 <CardHeader className="pb-3">
-                  <CardTitle className="text-lg flex items-center gap-2">
-                    <Users className="w-5 h-5 text-purple-600" />
-                    Stafi (Zyrë)
-                  </CardTitle>
-                  <CardDescription>
-                    {firmStaff.length} anëtarë • Kliko për të hapur panelin e punëve
-                  </CardDescription>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <CardTitle className="text-lg flex items-center gap-2">
+                        <Users className="w-5 h-5 text-purple-600" />
+                        Stafi (Zyrë)
+                      </CardTitle>
+                      <CardDescription>
+                        {firmStaff.length} anëtarë • Kliko për të hapur panelin e punëve
+                      </CardDescription>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="border-purple-300 text-purple-700 hover:bg-purple-100"
+                      onClick={() => setStaffInviteModalOpen(true)}
+                      data-testid="btn-add-staff"
+                    >
+                      <Plus className="w-4 h-4 mr-1" />
+                      Shto Staf
+                    </Button>
+                  </div>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   {firmStaffLoading ? (
                     <div className="flex items-center justify-center py-4">
                       <Loader2 className="w-5 h-5 animate-spin text-purple-500" />
+                    </div>
+                  ) : firmStaff.length === 0 ? (
+                    <div className="text-center py-6">
+                      <Users className="w-10 h-10 mx-auto text-purple-300 mb-2" />
+                      <p className="text-sm text-muted-foreground">Nuk keni staf ende.</p>
+                      <p className="text-xs text-muted-foreground">Klikoni "Shto Staf" për të ftuar dikë.</p>
                     </div>
                   ) : (
                     <div className="space-y-2">
