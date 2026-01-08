@@ -1506,21 +1506,21 @@ startxref
         
         if response.status_code == 200:
             data = response.json()
-            preview_data = data.get("preview_data", [])
+            invoices = data.get("invoices", [])
             
             # Check if preview includes new fields
             has_new_fields = False
-            if preview_data:
-                first_row = preview_data[0] if isinstance(preview_data, list) else preview_data
-                if isinstance(first_row, dict):
+            if invoices:
+                first_invoice = invoices[0] if isinstance(invoices, list) else invoices
+                if isinstance(first_invoice, dict):
                     # Check if any of the new fields are present as keys (even if None)
                     new_field_keys = ["supplier_tax_id", "supplier_invoice_number", "invoice_type", "vat_rate", "net_amount", "business_note"]
-                    has_new_fields = any(field in first_row for field in new_field_keys)
+                    has_new_fields = any(field in first_invoice for field in new_field_keys)
             
             results.add_result(
                 "Export Preview (Regression) - Returns preview data with new fields", 
-                isinstance(preview_data, list) and has_new_fields, 
-                f"Preview data type: {type(preview_data)}, Has new fields: {has_new_fields}"
+                isinstance(invoices, list) and has_new_fields, 
+                f"Invoices type: {type(invoices)}, Has new fields: {has_new_fields}"
             )
         else:
             results.add_result(
