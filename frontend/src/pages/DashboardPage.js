@@ -2556,6 +2556,19 @@ const DashboardPage = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* PRO Invoice Form Modal */}
+      <ProInvoiceForm
+        isOpen={proInvoiceFormOpen}
+        onClose={() => {
+          setProInvoiceFormOpen(false);
+          setEditingInvoice(null);
+        }}
+        onSave={handleProInvoiceSave}
+        invoice={editingInvoice}
+        userId={CURRENT_USER_ID}
+        userRole={userRole}
+      />
       
       {/* Toast notifications */}
       <Toaster />
