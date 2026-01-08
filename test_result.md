@@ -183,14 +183,15 @@ frontend:
 
 metadata:
   created_by: "testing_agent"
-  version: "1.0"
-  test_sequence: 1
-  run_ui: false
+  version: "2.0"
+  test_sequence: 2
+  run_ui: true
 
 test_plan:
   current_focus:
-    - "GET /api/firm/members endpoint"
-    - "GET /api/firm/work-items/submitted with assignee_id filter"
+    - "ACCOUNTANT Role - UI visibility"
+    - "KONTABILIST_PRO Role - UI visibility"
+    - "BUSINESS Role - UI visibility"
   stuck_tasks: []
   test_all: false
   test_priority: "high_first"
@@ -200,3 +201,5 @@ agent_communication:
     message: "✅ BACKEND TESTING COMPLETE - All Kontabilist PRO Staff Management APIs are working correctly. GET /api/firm/members returns staff list with proper RBAC (PRO users only). GET /api/firm/work-items/submitted supports assignee_id filtering and proper authorization. All error handling working with appropriate Albanian messages. Ready for frontend integration."
   - agent: "testing"
     message: "✅ FRONTEND TESTING COMPLETE - Kontabilist PRO Staff Management UI is working correctly. Staff (Zyrë) section displays properly with 2 staff members. Click interactions work - staff members expand to show work items with all required details (business names, periods, status badges, euro amounts). Toggle behavior functions correctly. All UI requirements from test request have been verified and are working as expected."
+  - agent: "testing"
+    message: "✅ ROLE-BASED UI VISIBILITY TESTING COMPLETE - All role-based visibility requirements have been successfully tested and verified. ACCOUNTANT role shows correct cards (Bizneset e mia, Verifikimi NIPT, Eksport & Dërgim) and hides Multi-Biznes button. KONTABILIST_PRO role correctly hides accountant-specific cards and shows PRO-specific sections (Stafi Zyrë, Cross-Company Overview). BUSINESS role shows appropriate export functionality while hiding role-specific sections. All conditional rendering logic working perfectly across all three user roles."
