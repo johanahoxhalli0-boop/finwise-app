@@ -123,6 +123,9 @@ const DashboardPage = () => {
   const [invoiceStats, setInvoiceStats] = useState({ total: 0, approved: 0, pending: 0, problems: 0, total_amount: 0 });
   const [statusFilter, setStatusFilter] = useState('all'); // 'all', 'problematike', 'aprovuara', 'ne_pritje'
   
+  // Invoice Upload state
+  const [uploadLoading, setUploadLoading] = useState(false);
+  
   // Excel preview data
   const [excelPreview, setExcelPreview] = useState(null);
 
