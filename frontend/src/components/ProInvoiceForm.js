@@ -383,6 +383,127 @@ const ProInvoiceForm = ({
         </DialogHeader>
 
         <div className="space-y-6 py-4">
+          {/* Upload Section - Only for BUSINESS users and new invoices */}
+          {!isAccountant && !isEditing && (
+            <div className="space-y-3 p-4 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg border border-blue-200">
+              <h3 className="font-medium flex items-center gap-2 text-blue-700">
+                <Upload className="w-4 h-4" />
+                Ngarko dokument (Foto/PDF)
+                <Badge variant="secondary" className="text-xs">Opsional</Badge>
+              </h3>
+              
+              {/* Hidden file input */}
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".jpg,.jpeg,.png,.pdf"
+                onChange={handleFileSelect}
+                className="hidden"
+              />
+              
+              {/* Upload status display */}
+              {uploadedAttachment ? (
+                // Uploaded file display
+                <div className="flex items-center justify-between p-3 bg-emerald-50 rounded-md border border-emerald-200">
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                    <div>
+                      <p className="text-sm font-medium text-emerald-800">
+                        {uploadedAttachment.filename}
+                      </p>
+                      <p className="text-xs text-emerald-600">U ngarkua me sukses</p>
+                    </div>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={handleRemoveAttachment}
+                    className="text-red-500 hover:text-red-700 hover:bg-red-50"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                </div>
+              ) : selectedFile ? (
+                // Selected but not uploaded yet
+                <div className="space-y-3">
+                  <div className="flex items-center gap-3 p-3 bg-white rounded-md border">
+                    {/* Preview for images */}
+                    {filePreview ? (
+                      <img 
+                        src={filePreview} 
+                        alt="Preview" 
+                        className="w-16 h-16 object-cover rounded border"
+                      />
+                    ) : (
+                      <div className="w-16 h-16 bg-slate-100 rounded border flex items-center justify-center">
+                        <FileText className="w-8 h-8 text-slate-400" />
+                      </div>
+                    )}
+                    <div className="flex-1">
+                      <p className="text-sm font-medium truncate">{selectedFile.name}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {selectedFile.type.includes('pdf') ? 'PDF' : 'Foto'} • {(selectedFile.size / 1024).toFixed(0)} KB
+                      </p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setSelectedFile(null);
+                        setFilePreview(null);
+                        if (fileInputRef.current) fileInputRef.current.value = '';
+                      }}
+                    >
+                      <X className="w-4 h-4" />
+                    </Button>
+                  </div>
+                  
+                  <Button
+                    size="sm"
+                    onClick={handleUploadFile}
+                    disabled={uploading}
+                    className="w-full bg-blue-600 hover:bg-blue-700"
+                  >
+                    {uploading ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        Duke ngarkuar...
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="w-4 h-4 mr-2" />
+                        Ngarko në server
+                      </>
+                    )}
+                  </Button>
+                </div>
+              ) : (
+                // No file selected - show button
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="w-full border-dashed border-2 border-blue-300 hover:border-blue-400 hover:bg-blue-50"
+                >
+                  <FileImage className="w-4 h-4 mr-2 text-blue-500" />
+                  Ngarko Foto/PDF
+                </Button>
+              )}
+              
+              {/* Error display */}
+              {uploadError && (
+                <div className="flex items-center gap-2 text-sm text-red-600">
+                  <AlertTriangle className="w-4 h-4" />
+                  {uploadError}
+                </div>
+              )}
+              
+              <p className="text-xs text-blue-600">
+                Ngarkoni faturën origjinale për ta ruajtur bashkë me të dhënat. Formatet: JPG, PNG, PDF (max 10MB)
+              </p>
+            </div>
+          )}
+
           {/* Block A: Supplier Info */}
           <div className="space-y-4 p-4 bg-slate-50 rounded-lg">
             <h3 className="font-medium flex items-center gap-2 text-slate-700">
