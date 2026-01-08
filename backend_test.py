@@ -1196,21 +1196,361 @@ startxref
     return results.summary()
 
 
+def test_new_invoice_fields_and_rbac():
+    """Test new invoice fields and RBAC for BUSINESS vs ACCOUNTANT roles"""
+    print("\n📋 Testing New Invoice Fields and RBAC...")
+    
+    results = TestResults()
+    
+    # Test users
+    BUSINESS_USER = "demo-user-123"           # Should be able to create invoices with new fields
+    ACCOUNTANT_USER = "accountant-user-001"   # Should be able to update invoice_type and vat_rate
+    
+    # Store invoice ID for later tests
+    created_invoice_id = None
+    
+    # Test 1: Create Invoice with New Fields (BUSINESS)
+    print("\n1. Testing Create Invoice with New Fields (BUSINESS)...")
+    try:
+        invoice_data = {
+            "user_id": BUSINESS_USER,
+            "date": "2026-01-15",
+            "furnitori": "Test Supplier",
+            "pershkrimi": "Test invoice with new fields",
+            "amount": 1000,
+            "tvsh": 180,
+            "supplier_tax_id": "L98765432A",
+            "supplier_invoice_number": "INV-2026-001",
+            "business_note": "Kjo faturë është urgjente"
+        }
+        
+        response = requests.post(
+            f"{BACKEND_URL}/invoices",
+            json=invoice_data,
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            ok_status = data.get("ok", False)
+            invoice_id = data.get("invoice_id")
+            
+            # Store for later tests
+            created_invoice_id = invoice_id
+            
+            results.add_result(
+                "BUSINESS - Create invoice with new fields SUCCESS", 
+                ok_status and invoice_id is not None, 
+                f"OK: {ok_status}, invoice_id: {invoice_id}"
+            )
+        else:
+            results.add_result(
+                "BUSINESS - Create invoice with new fields SUCCESS", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("BUSINESS - Create invoice with new fields SUCCESS", False, f"Exception: {str(e)}")
+    
+    # Test 2: Update Invoice as ACCOUNTANT (set invoice_type and vat_rate)
+    print("\n2. Testing Update Invoice as ACCOUNTANT...")
+    if created_invoice_id:
+        try:
+            update_data = {
+                "user_id": ACCOUNTANT_USER,
+                "invoice_id": created_invoice_id,
+                "action": "update",
+                "updated_data": {
+                    "invoice_type": "EXPENSE",
+                    "vat_rate": 18
+                }
+            }
+            
+            response = requests.post(
+                f"{BACKEND_URL}/invoices/action",
+                json=update_data,
+                timeout=30
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                ok_status = data.get("ok", False)
+                
+                # Verify net_amount is calculated (1000-180=820)
+                invoice_data = data.get("invoice", {})
+                net_amount = invoice_data.get("net_amount")
+                expected_net_amount = 820  # 1000 - 180
+                
+                results.add_result(
+                    "ACCOUNTANT - Update invoice_type and vat_rate SUCCESS", 
+                    ok_status and net_amount == expected_net_amount, 
+                    f"OK: {ok_status}, net_amount: {net_amount} (expected: {expected_net_amount})"
+                )
+            else:
+                results.add_result(
+                    "ACCOUNTANT - Update invoice_type and vat_rate SUCCESS", 
+                    False, 
+                    f"HTTP {response.status_code}: {response.text}",
+                    response.text
+                )
+                
+        except Exception as e:
+            results.add_result("ACCOUNTANT - Update invoice_type and vat_rate SUCCESS", False, f"Exception: {str(e)}")
+    else:
+        results.add_result("ACCOUNTANT - Update invoice_type and vat_rate SUCCESS", False, "No invoice ID available from previous test")
+    
+    # Test 3: Verify ACCOUNTANT cannot update business_note
+    print("\n3. Testing ACCOUNTANT cannot update business_note...")
+    if created_invoice_id:
+        try:
+            # First, get the current business_note
+            get_response = requests.get(
+                f"{BACKEND_URL}/invoices",
+                params={"user_id": BUSINESS_USER},
+                timeout=30
+            )
+            
+            original_business_note = None
+            if get_response.status_code == 200:
+                invoices = get_response.json().get("invoices", [])
+                for invoice in invoices:
+                    if invoice.get("id") == created_invoice_id:
+                        original_business_note = invoice.get("business_note")
+                        break
+            
+            # Try to update business_note as accountant
+            update_data = {
+                "user_id": ACCOUNTANT_USER,
+                "invoice_id": created_invoice_id,
+                "action": "update",
+                "updated_data": {
+                    "business_note": "Accountant trying to change note"
+                }
+            }
+            
+            response = requests.post(
+                f"{BACKEND_URL}/invoices/action",
+                json=update_data,
+                timeout=30
+            )
+            
+            # The request should succeed but business_note should NOT be changed
+            if response.status_code == 200:
+                # Check if business_note was actually changed
+                get_response_after = requests.get(
+                    f"{BACKEND_URL}/invoices",
+                    params={"user_id": BUSINESS_USER},
+                    timeout=30
+                )
+                
+                business_note_unchanged = True
+                if get_response_after.status_code == 200:
+                    invoices = get_response_after.json().get("invoices", [])
+                    for invoice in invoices:
+                        if invoice.get("id") == created_invoice_id:
+                            current_business_note = invoice.get("business_note")
+                            business_note_unchanged = (current_business_note == original_business_note)
+                            break
+                
+                results.add_result(
+                    "ACCOUNTANT - Cannot update business_note (silently ignored)", 
+                    business_note_unchanged, 
+                    f"Original note: '{original_business_note}', Note unchanged: {business_note_unchanged}"
+                )
+            else:
+                results.add_result(
+                    "ACCOUNTANT - Cannot update business_note (silently ignored)", 
+                    False, 
+                    f"HTTP {response.status_code}: {response.text}",
+                    response.text
+                )
+                
+        except Exception as e:
+            results.add_result("ACCOUNTANT - Cannot update business_note (silently ignored)", False, f"Exception: {str(e)}")
+    else:
+        results.add_result("ACCOUNTANT - Cannot update business_note (silently ignored)", False, "No invoice ID available from previous test")
+    
+    # Test 4: Upload Invoice (BUSINESS) - Regression test
+    print("\n4. Testing Upload Invoice (BUSINESS) - Regression...")
+    try:
+        import tempfile
+        import os
+        
+        with tempfile.NamedTemporaryFile(mode='w+b', suffix='.pdf', delete=False) as temp_file:
+            # Write minimal PDF content
+            pdf_content = b"""%PDF-1.4
+1 0 obj
+<<
+/Type /Catalog
+/Pages 2 0 R
+>>
+endobj
+2 0 obj
+<<
+/Type /Pages
+/Kids [3 0 R]
+/Count 1
+>>
+endobj
+3 0 obj
+<<
+/Type /Page
+/Parent 2 0 R
+/MediaBox [0 0 612 792]
+>>
+endobj
+xref
+0 4
+0000000000 65535 f 
+0000000009 00000 n 
+0000000074 00000 n 
+0000000120 00000 n 
+trailer
+<<
+/Size 4
+/Root 1 0 R
+>>
+startxref
+178
+%%EOF"""
+            temp_file.write(pdf_content)
+            temp_file_path = temp_file.name
+        
+        try:
+            # Upload the file
+            with open(temp_file_path, 'rb') as f:
+                files = {'file': ('test_regression.pdf', f, 'application/pdf')}
+                data = {'user_id': BUSINESS_USER}
+                
+                response = requests.post(
+                    f"{BACKEND_URL}/invoices/upload",
+                    files=files,
+                    data=data,
+                    timeout=30
+                )
+            
+            if response.status_code == 200:
+                data = response.json()
+                ok_status = data.get("ok", False)
+                invoice_id = data.get("invoice_id")
+                
+                results.add_result(
+                    "BUSINESS - Upload Invoice (Regression) SUCCESS", 
+                    ok_status and invoice_id is not None, 
+                    f"OK: {ok_status}, invoice_id: {invoice_id}"
+                )
+            else:
+                results.add_result(
+                    "BUSINESS - Upload Invoice (Regression) SUCCESS", 
+                    False, 
+                    f"HTTP {response.status_code}: {response.text}",
+                    response.text
+                )
+        finally:
+            # Clean up temp file
+            if os.path.exists(temp_file_path):
+                os.unlink(temp_file_path)
+                
+    except Exception as e:
+        results.add_result("BUSINESS - Upload Invoice (Regression) SUCCESS", False, f"Exception: {str(e)}")
+    
+    # Test 5: Regression - Invoice list still works
+    print("\n5. Testing Invoice List (Regression)...")
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/invoices",
+            params={"user_id": BUSINESS_USER},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            invoices = data.get("invoices", [])
+            
+            # Check if we can find our created invoice with new fields
+            found_invoice_with_new_fields = False
+            for invoice in invoices:
+                if (invoice.get("id") == created_invoice_id and 
+                    invoice.get("supplier_tax_id") == "L98765432A" and
+                    invoice.get("supplier_invoice_number") == "INV-2026-001"):
+                    found_invoice_with_new_fields = True
+                    break
+            
+            results.add_result(
+                "Invoice List (Regression) - Returns invoices with new fields", 
+                len(invoices) > 0 and found_invoice_with_new_fields, 
+                f"Total invoices: {len(invoices)}, Found invoice with new fields: {found_invoice_with_new_fields}"
+            )
+        else:
+            results.add_result(
+                "Invoice List (Regression) - Returns invoices with new fields", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Invoice List (Regression) - Returns invoices with new fields", False, f"Exception: {str(e)}")
+    
+    # Test 6: Regression - Export still works
+    print("\n6. Testing Export Preview (Regression)...")
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/export/excel/preview",
+            params={"user_id": BUSINESS_USER},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            preview_data = data.get("preview_data", [])
+            
+            # Check if preview includes new fields
+            has_new_fields = False
+            if preview_data:
+                first_row = preview_data[0] if isinstance(preview_data, list) else preview_data
+                if isinstance(first_row, dict):
+                    has_new_fields = ("supplier_tax_id" in first_row or 
+                                    "supplier_invoice_number" in first_row or
+                                    "invoice_type" in first_row or
+                                    "vat_rate" in first_row)
+            
+            results.add_result(
+                "Export Preview (Regression) - Returns preview data with new fields", 
+                isinstance(preview_data, list) and has_new_fields, 
+                f"Preview data type: {type(preview_data)}, Has new fields: {has_new_fields}"
+            )
+        else:
+            results.add_result(
+                "Export Preview (Regression) - Returns preview data with new fields", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Export Preview (Regression) - Returns preview data with new fields", False, f"Exception: {str(e)}")
+    
+    return results.summary()
+
+
 if __name__ == "__main__":
-    # Run invoice upload tests
-    print("🧪 TESTING 'NGARKO FATURË' (UPLOAD INVOICE) FEATURE")
+    # Run new invoice fields and RBAC tests
+    print("🧪 TESTING NEW INVOICE FIELDS AND RBAC")
     print("=" * 80)
     
-    passed = test_invoice_upload_feature()
+    passed = test_new_invoice_fields_and_rbac()
     
     # Final summary
     print("\n" + "=" * 80)
     if passed:
-        print("🎉 ALL INVOICE UPLOAD TESTS PASSED!")
-        print("✅ 'Ngarko Faturë' feature working correctly")
+        print("🎉 ALL NEW INVOICE FIELDS AND RBAC TESTS PASSED!")
+        print("✅ New invoice fields and RBAC working correctly")
     else:
-        print("❌ INVOICE UPLOAD TESTS FAILED")
-        print("🚨 'Ngarko Faturë' feature has issues")
+        print("❌ NEW INVOICE FIELDS AND RBAC TESTS FAILED")
+        print("🚨 New invoice fields and RBAC have issues")
     print("=" * 80)
 
 
