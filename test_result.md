@@ -302,7 +302,37 @@ Test the "Ngarko Faturë" (Upload Invoice) feature for business users:
 
 ## Agent Communication
 
+## Agent Communication
+
 ### Testing Agent Summary (Latest)
+- **Agent**: testing
+- **Date**: 2026-01-08
+- **Task**: Test new invoice fields and RBAC for BUSINESS vs ACCOUNTANT roles
+- **Status**: ✅ COMPLETED - ALL TESTS PASSED (6/6)
+- **Message**: Successfully tested new invoice fields and RBAC functionality. All success criteria met:
+  1. ✅ Business users can create invoices with new fields (supplier_tax_id, supplier_invoice_number, business_note)
+  2. ✅ Accountant users can update invoice_type and vat_rate with automatic net_amount calculation
+  3. ✅ Accountant users cannot modify business_note (properly restricted via RBAC)
+  4. ✅ Upload functionality preserved (regression test passed)
+  5. ✅ Invoice list includes new fields (regression test passed)
+  6. ✅ Export preview includes new fields (regression test passed)
+  
+  **Key Findings**: 
+  - New declaration-critical fields properly implemented and stored
+  - RBAC field-level permissions working correctly
+  - Automatic net_amount calculation functioning as expected
+  - All existing functionality preserved (backward compatibility)
+  - Fixed MongoDB ObjectId serialization issue in invoice creation
+  - Updated export preview to include new fields
+  
+  **Technical Issues Resolved**:
+  - Fixed 520 Internal Server Error in POST /api/invoices (ObjectId serialization)
+  - Updated excel preview endpoint to include new fields in response
+  - Verified RBAC prevents accountant from modifying business_note
+  
+  **Recommendation**: New invoice fields and RBAC implementation is production-ready and fully functional.
+
+### Testing Agent Summary (Previous)
 - **Agent**: testing
 - **Date**: 2026-01-08
 - **Task**: Test "Ngarko Faturë" (Upload Invoice) feature for business users
