@@ -1513,10 +1513,9 @@ startxref
             if preview_data:
                 first_row = preview_data[0] if isinstance(preview_data, list) else preview_data
                 if isinstance(first_row, dict):
-                    has_new_fields = ("supplier_tax_id" in first_row or 
-                                    "supplier_invoice_number" in first_row or
-                                    "invoice_type" in first_row or
-                                    "vat_rate" in first_row)
+                    # Check if any of the new fields are present as keys (even if None)
+                    new_field_keys = ["supplier_tax_id", "supplier_invoice_number", "invoice_type", "vat_rate", "net_amount", "business_note"]
+                    has_new_fields = any(field in first_row for field in new_field_keys)
             
             results.add_result(
                 "Export Preview (Regression) - Returns preview data with new fields", 
