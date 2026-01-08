@@ -183,6 +183,12 @@ const DashboardPage = () => {
   const [selectedStaffId, setSelectedStaffId] = useState(null);
   const [staffWorkItems, setStaffWorkItems] = useState([]);
   const [staffWorkItemsLoading, setStaffWorkItemsLoading] = useState(false);
+  const [staffDrawerOpen, setStaffDrawerOpen] = useState(false);
+  
+  // Aktiviteti i Zyrës state (for PRO)
+  const [firmActivityItems, setFirmActivityItems] = useState([]);
+  const [selectedActivityItem, setSelectedActivityItem] = useState(null);
+  const [activityDrawerOpen, setActivityDrawerOpen] = useState(false);
 
   // Fetch current user info
   const fetchUserInfo = useCallback(async () => {
