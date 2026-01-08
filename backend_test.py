@@ -1536,21 +1536,233 @@ startxref
     return results.summary()
 
 
+def test_upload_and_attachment_functionality():
+    """Test Upload endpoint and Invoice creation with attachment info - FOCUSED TEST"""
+    print("\n📤 Testing Upload Endpoint and Attachment Functionality...")
+    
+    results = TestResults()
+    
+    # Test user
+    BUSINESS_USER = "demo-user-123"
+    
+    # Store uploaded invoice ID for later tests
+    uploaded_invoice_id = None
+    
+    # Test 1: Upload endpoint works (used by PRO Invoice Form)
+    print("\n1. Testing Upload Endpoint Works...")
+    try:
+        import tempfile
+        import os
+        
+        # Create a test PDF file
+        with tempfile.NamedTemporaryFile(mode='w+b', suffix='.pdf', delete=False) as temp_file:
+            temp_file.write(b"Test PDF content")
+            temp_file_path = temp_file.name
+        
+        try:
+            # Upload the file
+            with open(temp_file_path, 'rb') as f:
+                files = {'file': (f'test_upload.pdf', f, 'application/pdf')}
+                data = {'user_id': BUSINESS_USER}
+                
+                response = requests.post(
+                    f"{BACKEND_URL}/invoices/upload",
+                    files=files,
+                    data=data,
+                    timeout=30
+                )
+            
+            if response.status_code == 200:
+                data = response.json()
+                ok_status = data.get("ok", False)
+                invoice_id = data.get("invoice_id")
+                
+                # Store for later verification
+                uploaded_invoice_id = invoice_id
+                
+                results.add_result(
+                    "Upload Endpoint - Works correctly", 
+                    ok_status and invoice_id is not None, 
+                    f"OK: {ok_status}, invoice_id: {invoice_id}"
+                )
+            else:
+                results.add_result(
+                    "Upload Endpoint - Works correctly", 
+                    False, 
+                    f"HTTP {response.status_code}: {response.text}",
+                    response.text
+                )
+        finally:
+            # Clean up temp file
+            if os.path.exists(temp_file_path):
+                os.unlink(temp_file_path)
+                
+    except Exception as e:
+        results.add_result("Upload Endpoint - Works correctly", False, f"Exception: {str(e)}")
+    
+    # Test 2: Create PRO invoice with attachment reference
+    print("\n2. Testing Create PRO Invoice with Attachment Reference...")
+    try:
+        invoice_data = {
+            "user_id": BUSINESS_USER,
+            "supplier_name": "Supplier with Attachment",
+            "supplier_country": "AL",
+            "supplier_business_id": "K12345678A",
+            "supplier_invoice_number": "ATT-001",
+            "invoice_date": "2026-01-15",
+            "invoice_type": "PURCHASE",
+            "currency": "EUR",
+            "net_amount": 200,
+            "vat_rate": 20,
+            "expense_category": "SERVICES",
+            "deductibility": "DEDUCTIBLE",
+            "payment_method": "BANK",
+            "payment_status": "UNPAID",
+            "original_filename": "test_upload.pdf"
+        }
+        
+        response = requests.post(
+            f"{BACKEND_URL}/invoices",
+            json=invoice_data,
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            status = data.get("status")
+            invoice_data_response = data.get("invoice", {})
+            invoice_id = invoice_data_response.get("id")
+            original_filename = invoice_data_response.get("original_filename")
+            
+            results.add_result(
+                "PRO Invoice - Created with attachment reference", 
+                status == "success" and invoice_id is not None and original_filename == "test_upload.pdf", 
+                f"Status: {status}, invoice_id: {invoice_id}, original_filename: {original_filename}"
+            )
+        else:
+            results.add_result(
+                "PRO Invoice - Created with attachment reference", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("PRO Invoice - Created with attachment reference", False, f"Exception: {str(e)}")
+    
+    # Test 3: Verify invoice list returns attachment info
+    print("\n3. Testing Invoice List Returns Attachment Info...")
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/invoices",
+            params={"user_id": BUSINESS_USER},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            invoices = data.get("invoices", [])
+            
+            # Look for invoices with original_filename field
+            invoices_with_attachment = []
+            for invoice in invoices:
+                if isinstance(invoice, dict) and invoice.get("original_filename"):
+                    invoices_with_attachment.append(invoice)
+            
+            # Check if we found at least one invoice with attachment info
+            has_attachment_info = len(invoices_with_attachment) > 0
+            
+            # Verify the specific invoice we created
+            found_test_invoice = False
+            for invoice in invoices_with_attachment:
+                if invoice.get("original_filename") == "test_upload.pdf":
+                    found_test_invoice = True
+                    break
+            
+            results.add_result(
+                "Invoice List - Returns attachment info", 
+                has_attachment_info and found_test_invoice, 
+                f"Total invoices: {len(invoices)}, With attachments: {len(invoices_with_attachment)}, Found test invoice: {found_test_invoice}"
+            )
+        else:
+            results.add_result(
+                "Invoice List - Returns attachment info", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Invoice List - Returns attachment info", False, f"Exception: {str(e)}")
+    
+    # Test 4: Verify uploaded invoice has correct metadata
+    print("\n4. Testing Uploaded Invoice Metadata...")
+    if uploaded_invoice_id:
+        try:
+            response = requests.get(
+                f"{BACKEND_URL}/invoices",
+                params={"user_id": BUSINESS_USER},
+                timeout=30
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                invoices = data.get("invoices", [])
+                
+                # Find the uploaded invoice
+                uploaded_invoice = None
+                for invoice in invoices:
+                    if invoice.get("id") == uploaded_invoice_id:
+                        uploaded_invoice = invoice
+                        break
+                
+                if uploaded_invoice:
+                    has_source = uploaded_invoice.get("source") == "upload"
+                    has_filename = uploaded_invoice.get("original_filename") is not None
+                    has_status = uploaded_invoice.get("status") == "Në Pritje"
+                    
+                    results.add_result(
+                        "Uploaded Invoice - Has correct metadata", 
+                        has_source and has_filename and has_status, 
+                        f"Source: {uploaded_invoice.get('source')}, Filename: {uploaded_invoice.get('original_filename')}, Status: {uploaded_invoice.get('status')}"
+                    )
+                else:
+                    results.add_result(
+                        "Uploaded Invoice - Has correct metadata", 
+                        False, 
+                        f"Uploaded invoice with ID {uploaded_invoice_id} not found in list"
+                    )
+            else:
+                results.add_result(
+                    "Uploaded Invoice - Has correct metadata", 
+                    False, 
+                    f"HTTP {response.status_code}: {response.text}",
+                    response.text
+                )
+                
+        except Exception as e:
+            results.add_result("Uploaded Invoice - Has correct metadata", False, f"Exception: {str(e)}")
+    else:
+        results.add_result("Uploaded Invoice - Has correct metadata", False, "No uploaded invoice ID available from previous test")
+    
+    return results.summary()
+
+
 if __name__ == "__main__":
-    # Run new invoice fields and RBAC tests
-    print("🧪 TESTING NEW INVOICE FIELDS AND RBAC")
+    # Run upload and attachment functionality tests
+    print("🧪 TESTING UPLOAD AND ATTACHMENT FUNCTIONALITY")
     print("=" * 80)
     
-    passed = test_new_invoice_fields_and_rbac()
+    passed = test_upload_and_attachment_functionality()
     
     # Final summary
     print("\n" + "=" * 80)
     if passed:
-        print("🎉 ALL NEW INVOICE FIELDS AND RBAC TESTS PASSED!")
-        print("✅ New invoice fields and RBAC working correctly")
+        print("🎉 ALL UPLOAD AND ATTACHMENT TESTS PASSED!")
+        print("✅ Upload endpoint and attachment functionality working correctly")
     else:
-        print("❌ NEW INVOICE FIELDS AND RBAC TESTS FAILED")
-        print("🚨 New invoice fields and RBAC have issues")
+        print("❌ UPLOAD AND ATTACHMENT TESTS FAILED")
+        print("🚨 Upload endpoint and attachment functionality have issues")
     print("=" * 80)
 
 
