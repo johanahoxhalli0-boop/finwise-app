@@ -587,6 +587,57 @@ const DashboardPage = () => {
     }
   };
 
+  // Handle PRO Invoice Form save
+  const handleProInvoiceSave = async (payload, existingInvoiceId) => {
+    try {
+      if (existingInvoiceId) {
+        // Update existing invoice
+        await axios.post(`${API}/invoices/action`, {
+          user_id: CURRENT_USER_ID,
+          invoice_id: existingInvoiceId,
+          action: 'update',
+          updated_data: payload
+        });
+        toast({
+          title: "✅ Fatura u përditësua",
+          description: "Ndryshimet u ruajtën me sukses"
+        });
+      } else {
+        // Create new invoice
+        await axios.post(`${API}/invoices`, payload);
+        toast({
+          title: "✅ Fatura u krijua",
+          description: "Fatura u shtua me sukses në listë"
+        });
+      }
+      
+      // Refresh data
+      await fetchInvoices();
+      await fetchExcelPreview();
+      setProInvoiceFormOpen(false);
+      setEditingInvoice(null);
+    } catch (err) {
+      toast({
+        title: "❌ Gabim",
+        description: err.response?.data?.detail || "Ndodhi një gabim",
+        variant: "destructive"
+      });
+      throw err;
+    }
+  };
+
+  // Open PRO Invoice Form for creating new invoice
+  const handleOpenNewInvoice = () => {
+    setEditingInvoice(null);
+    setProInvoiceFormOpen(true);
+  };
+
+  // Open PRO Invoice Form for editing existing invoice
+  const handleEditInvoicePro = (invoice) => {
+    setEditingInvoice(invoice);
+    setProInvoiceFormOpen(true);
+  };
+
   // Handle "Shkarko Excel" button click - opens preview modal first
   const handleDownloadExcel = async () => {
     // Guard: Check if accountant has selected a business
