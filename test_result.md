@@ -73,35 +73,113 @@ backend:
         comment: "✅ PASSED - Role-based access control working correctly. PRO users (OWNER/ADMIN/PARTNER) can access both /api/firm/members and /api/firm/work-items/submitted. STAFF users correctly blocked with 403 Forbidden and appropriate Albanian error messages."
 
 frontend:
-  - task: "Staff (Zyrë) section in PRO dashboard"
+  - task: "ACCOUNTANT Role - Bizneset e mia card visibility"
     implemented: true
     working: true
     file: "frontend/src/pages/DashboardPage.js"
     stuck_count: 0
-    priority: "medium"
+    priority: "high"
     needs_retesting: false
     status_history:
-      - working: "NA"
-        agent: "testing"
-        comment: "Frontend testing not performed - system limitations prevent UI testing. Backend APIs are fully functional and ready for frontend integration."
       - working: true
         agent: "testing"
-        comment: "✅ PASSED - Staff (Zyrë) section is visible on PRO dashboard. Shows '2 anëtarë • Kliko për të parë punën' as expected. Displays Demo PRO User (OWNER, pro@finwise.app) and Demo Staff Kontabilist (STAFF, staff@finwise.app) with work count badge (30 punë). Section renders correctly when user has Kontabilist PRO role."
+        comment: "✅ PASSED - 'Bizneset e mia' card is VISIBLE for ACCOUNTANT role with search functionality and business list container present. Conditional rendering working correctly with {isAccountant && ()} logic."
 
-  - task: "Click staff member to expand work items"
+  - task: "ACCOUNTANT Role - Verifikimi NIPT card visibility"
     implemented: true
     working: true
     file: "frontend/src/pages/DashboardPage.js"
     stuck_count: 0
-    priority: "medium"
+    priority: "high"
     needs_retesting: false
     status_history:
-      - working: "NA"
-        agent: "testing"
-        comment: "Frontend testing not performed - system limitations prevent UI testing. Backend APIs provide all necessary data for frontend implementation."
       - working: true
         agent: "testing"
-        comment: "✅ PASSED - Click interaction on staff members works correctly. Clicking Demo Staff Kontabilist expands 'Punët e dorëzuara' section showing work items with business names, periods (e.g., 2026-03), status badges (Në Pritje, Aprovuar, Refuzuar), and euro amounts. Toggle behavior works - clicking again collapses the section. UI interaction is smooth and responsive."
+        comment: "✅ PASSED - 'Verifikimi NIPT' card is VISIBLE for ACCOUNTANT role with 'Menaxho NIPT' button present. Conditional rendering working correctly."
+
+  - task: "ACCOUNTANT Role - Eksport & Dërgim card visibility"
+    implemented: true
+    working: true
+    file: "frontend/src/pages/DashboardPage.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "✅ PASSED - 'Eksport & Dërgim' card is VISIBLE for ACCOUNTANT role. Conditional rendering {!isKontabilistPro && ()} working correctly."
+
+  - task: "ACCOUNTANT Role - Multi-Biznes button absence"
+    implemented: true
+    working: true
+    file: "frontend/src/pages/DashboardPage.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "✅ PASSED - 'Multi-Biznes' button is NOT present in 'Veçori të Avancuara' section for ACCOUNTANT role. Button has been removed as per requirements."
+
+  - task: "KONTABILIST_PRO Role - Cards should NOT be visible"
+    implemented: true
+    working: true
+    file: "frontend/src/pages/DashboardPage.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "✅ PASSED - For KONTABILIST_PRO role: 'Bizneset e mia' card NOT visible, 'Verifikimi NIPT' card NOT visible, 'Eksport & Dërgim' card NOT visible. All conditional rendering working correctly."
+
+  - task: "KONTABILIST_PRO Role - Stafi (Zyrë) section visibility"
+    implemented: true
+    working: true
+    file: "frontend/src/pages/DashboardPage.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "✅ PASSED - 'Stafi (Zyrë)' section is VISIBLE for KONTABILIST_PRO role with 2 staff members displayed. Conditional rendering {isKontabilistPro && firmStaff.length > 0 && ()} working correctly."
+
+  - task: "KONTABILIST_PRO Role - Cross-Company Overview visibility"
+    implemented: true
+    working: true
+    file: "frontend/src/pages/DashboardPage.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "✅ PASSED - 'Cross-Company Overview' is VISIBLE for KONTABILIST_PRO role. Permission-based rendering working correctly."
+
+  - task: "BUSINESS Role - Eksport & Dërgim card and buttons"
+    implemented: true
+    working: true
+    file: "frontend/src/pages/DashboardPage.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "✅ PASSED - For BUSINESS role: 'Eksport & Dërgim' card is VISIBLE with both 'Shkarko Excel' and 'Dërgo te Kontabilisti' buttons present and functional."
+
+  - task: "BUSINESS Role - Accountant-specific sections should NOT be visible"
+    implemented: true
+    working: true
+    file: "frontend/src/pages/DashboardPage.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "✅ PASSED - For BUSINESS role: 'Bizneset e mia' card NOT visible, 'Verifikimi NIPT' card NOT visible, 'Stafi (Zyrë)' section NOT visible, 'Cross-Company Overview' NOT visible. All role-based restrictions working correctly."
 
 metadata:
   created_by: "testing_agent"
