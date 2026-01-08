@@ -68,27 +68,33 @@ backend:
 frontend:
   - task: "Staff (Zyrë) section in PRO dashboard"
     implemented: true
-    working: "NA"
-    file: "frontend/src/App.js"
+    working: true
+    file: "frontend/src/pages/DashboardPage.js"
     stuck_count: 0
     priority: "medium"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "testing"
         comment: "Frontend testing not performed - system limitations prevent UI testing. Backend APIs are fully functional and ready for frontend integration."
+      - working: true
+        agent: "testing"
+        comment: "✅ PASSED - Staff (Zyrë) section is visible on PRO dashboard. Shows '2 anëtarë • Kliko për të parë punën' as expected. Displays Demo PRO User (OWNER, pro@finwise.app) and Demo Staff Kontabilist (STAFF, staff@finwise.app) with work count badge (30 punë). Section renders correctly when user has Kontabilist PRO role."
 
   - task: "Click staff member to expand work items"
     implemented: true
-    working: "NA"
-    file: "frontend/src/App.js"
+    working: true
+    file: "frontend/src/pages/DashboardPage.js"
     stuck_count: 0
     priority: "medium"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "testing"
         comment: "Frontend testing not performed - system limitations prevent UI testing. Backend APIs provide all necessary data for frontend implementation."
+      - working: true
+        agent: "testing"
+        comment: "✅ PASSED - Click interaction on staff members works correctly. Clicking Demo Staff Kontabilist expands 'Punët e dorëzuara' section showing work items with business names, periods (e.g., 2026-03), status badges (Në Pritje, Aprovuar, Refuzuar), and euro amounts. Toggle behavior works - clicking again collapses the section. UI interaction is smooth and responsive."
 
 metadata:
   created_by: "testing_agent"
