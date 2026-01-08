@@ -3868,6 +3868,13 @@ async def get_excel_preview(user_id: str, business_id: str = None):
             "tvsh": inv.get("tvsh", 0),
             "status": inv.get("status"),
             "problem_comment": inv.get("problem_comment"),
+            # NEW: Declaration-critical fields
+            "supplier_tax_id": inv.get("supplier_tax_id"),
+            "supplier_invoice_number": inv.get("supplier_invoice_number"),
+            "business_note": inv.get("business_note"),
+            "invoice_type": inv.get("invoice_type"),
+            "vat_rate": inv.get("vat_rate"),
+            "net_amount": inv.get("net_amount"),
         })
     
     # Separate problematic invoices
