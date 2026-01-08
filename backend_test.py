@@ -676,13 +676,14 @@ def test_staff_invite_and_work_item_export():
     created_work_item_id = None
     new_staff_user_id = None
     
+    # Generate unique email for this test run
+    import time
+    timestamp = str(int(time.time()))
+    unique_email = f"new-staff-{timestamp}@example.com"
+    
     # Test 1: Create Staff Invite with PRO user - should succeed
     print("\n1. Testing POST /api/firm/invites with PRO user...")
     try:
-        import time
-        timestamp = str(int(time.time()))
-        unique_email = f"new-staff-{timestamp}@example.com"
-        
         invite_data = {
             "email": unique_email,
             "name": "New Staff Member"
