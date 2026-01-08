@@ -2797,6 +2797,40 @@ const DashboardPage = () => {
         userId={CURRENT_USER_ID}
         userRole={userRole}
       />
+
+      {/* Staff Work Drawer - Opens when clicking on a staff member */}
+      <StaffWorkDrawer
+        isOpen={staffDrawerOpen}
+        onClose={() => {
+          setStaffDrawerOpen(false);
+          setSelectedStaffId(null);
+        }}
+        staffMember={firmStaff.find(m => m.user_id === selectedStaffId)}
+        workItems={staffWorkItems}
+        userId={CURRENT_USER_ID}
+        onRefresh={() => {
+          fetchStaffWorkItems(selectedStaffId);
+          fetchFirmActivity();
+        }}
+      />
+
+      {/* Activity Work Drawer - Opens when clicking on activity item */}
+      <StaffWorkDrawer
+        isOpen={activityDrawerOpen}
+        onClose={() => {
+          setActivityDrawerOpen(false);
+          setSelectedActivityItem(null);
+        }}
+        staffMember={selectedActivityItem ? {
+          name: selectedActivityItem.staff_name || selectedActivityItem.created_by_name || 'Punëtori',
+          email: ''
+        } : null}
+        workItems={selectedActivityItem ? [selectedActivityItem] : []}
+        userId={CURRENT_USER_ID}
+        onRefresh={() => {
+          fetchFirmActivity();
+        }}
+      />
       
       {/* Toast notifications */}
       <Toaster />
