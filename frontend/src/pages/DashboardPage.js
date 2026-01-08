@@ -176,6 +176,13 @@ const DashboardPage = () => {
   const [crossCompanyReport, setCrossCompanyReport] = useState(null);
   const [showCrossCompanyModal, setShowCrossCompanyModal] = useState(false);
 
+  // Kontabilist PRO Staff Management state
+  const [firmStaff, setFirmStaff] = useState([]);
+  const [firmStaffLoading, setFirmStaffLoading] = useState(false);
+  const [selectedStaffId, setSelectedStaffId] = useState(null);
+  const [staffWorkItems, setStaffWorkItems] = useState([]);
+  const [staffWorkItemsLoading, setStaffWorkItemsLoading] = useState(false);
+
   // Fetch current user info
   const fetchUserInfo = useCallback(async () => {
     try {
