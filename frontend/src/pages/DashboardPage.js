@@ -190,6 +190,12 @@ const DashboardPage = () => {
   const [selectedActivityItem, setSelectedActivityItem] = useState(null);
   const [activityDrawerOpen, setActivityDrawerOpen] = useState(false);
 
+  // Staff Invite Modal state
+  const [staffInviteModalOpen, setStaffInviteModalOpen] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteName, setInviteName] = useState('');
+  const [inviteLoading, setInviteLoading] = useState(false);
+
   // Fetch current user info
   const fetchUserInfo = useCallback(async () => {
     try {
