@@ -222,6 +222,48 @@ const DashboardPage = () => {
     }
   }, [CURRENT_USER_ID, userPermissions]);
 
+  // Fetch firm staff members (for PRO users only)
+  const fetchFirmStaff = useCallback(async () => {
+    if (!isKontabilistPro) return;
+    
+    setFirmStaffLoading(true);
+    try {
+      const response = await axios.get(`${API}/firm/members`, {
+        params: { user_id: CURRENT_USER_ID }
+      });
+      setFirmStaff(response.data.members || []);
+    } catch (err) {
+      console.error('Error fetching firm staff:', err);
+      // Don't show error - PRO user might not be in a firm
+    } finally {
+      setFirmStaffLoading(false);
+    }
+  }, [CURRENT_USER_ID, isKontabilistPro]);
+
+  // Fetch work items for a specific staff member
+  const fetchStaffWorkItems = useCallback(async (staffUserId) => {
+    if (!staffUserId) {
+      setStaffWorkItems([]);
+      return;
+    }
+    
+    setStaffWorkItemsLoading(true);
+    try {
+      const response = await axios.get(`${API}/firm/work-items/submitted`, {
+        params: { 
+          user_id: CURRENT_USER_ID,
+          assignee_id: staffUserId
+        }
+      });
+      setStaffWorkItems(response.data.work_items || []);
+    } catch (err) {
+      console.error('Error fetching staff work items:', err);
+      setStaffWorkItems([]);
+    } finally {
+      setStaffWorkItemsLoading(false);
+    }
+  }, [CURRENT_USER_ID]);
+
   // Fetch subscription status to check trial expiration
   const fetchSubscription = useCallback(async () => {
     try {
