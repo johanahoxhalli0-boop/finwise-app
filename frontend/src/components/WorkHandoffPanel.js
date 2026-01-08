@@ -563,32 +563,7 @@ const WorkHandoffPanel = ({ userId, userRole, firmId }) => {
         </Card>
       )}
       
-      {/* All Users: Recent Activity Panel (for PRO showing all firm items) */}
-      {isReviewer && workItems.length > 0 && (
-        <Card className="border-slate-200 mt-4">
-          <CardHeader className="pb-2">
-            <div className="flex items-center gap-2">
-              <Building2 className="w-5 h-5 text-slate-600" />
-              <CardTitle className="text-base">Aktiviteti i Zyrës</CardTitle>
-            </div>
-            <CardDescription>
-              Të gjitha punët e zyrës
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {workItems.slice(0, 5).map((item) => (
-              <WorkItemCard
-                key={item.id}
-                item={item}
-                onView={handleView}
-                onReview={item.status === 'SUBMITTED' ? handleReview : undefined}
-                isStaff={false}
-                loading={actionLoading}
-              />
-            ))}
-          </CardContent>
-        </Card>
-      )}
+      {/* NOTE: "Aktiviteti i Zyrës" panel REMOVED - now handled in DashboardPage for PRO users */}
       
       {/* Review Modal */}
       <ReviewModal
