@@ -2202,8 +2202,8 @@ const DashboardPage = () => {
               </div>
             </div>
 
-            {/* Business Note (when editing) */}
-            {editMode && (
+            {/* Business Note (when editing) - BUSINESS ONLY */}
+            {editMode && !isAccountantOrPro && (
               <div className="space-y-2">
                 <Label htmlFor="detail-note" className="flex items-center gap-1">
                   <MessageSquare className="w-3 h-3" />
@@ -2216,6 +2216,92 @@ const DashboardPage = () => {
                   onChange={(e) => setEditForm({...editForm, businessNote: e.target.value})}
                   rows={2}
                 />
+              </div>
+            )}
+
+            {/* Business Note - ACCOUNTANT sees as read-only */}
+            {isAccountantOrPro && selectedInvoice?.business_note && (
+              <div className="space-y-2 p-3 bg-blue-50 rounded-lg border border-blue-100">
+                <Label className="flex items-center gap-1 text-blue-700">
+                  <MessageSquare className="w-3 h-3" />
+                  Shënim nga Biznesi
+                </Label>
+                <p className="text-sm text-blue-900">{selectedInvoice.business_note}</p>
+              </div>
+            )}
+
+            {/* ACCOUNTANT-ONLY Fields: Invoice Type & VAT Rate */}
+            {isAccountantOrPro && (
+              <div className="space-y-4 pt-3 border-t">
+                <h4 className="text-sm font-medium text-violet-700 flex items-center gap-1">
+                  <Calculator className="w-4 h-4" />
+                  Kategorizimi (Vetëm Kontabilisti)
+                </h4>
+                
+                <div className="grid grid-cols-2 gap-4">
+                  {/* Invoice Type */}
+                  <div className="space-y-2">
+                    <Label htmlFor="detail-type">Tipi i Faturës</Label>
+                    {editMode ? (
+                      <select
+                        id="detail-type"
+                        value={editForm.invoice_type}
+                        onChange={(e) => setEditForm({...editForm, invoice_type: e.target.value})}
+                        className="w-full p-2 border rounded-md text-sm"
+                      >
+                        <option value="">Zgjidhni...</option>
+                        <option value="EXPENSE">Shpenzim</option>
+                        <option value="SERVICE">Shërbim</option>
+                        <option value="GOODS">Mall</option>
+                        <option value="INVESTMENT">Investim</option>
+                      </select>
+                    ) : (
+                      <p className="text-sm font-medium p-2 bg-violet-50 rounded">
+                        {selectedInvoice?.invoice_type === 'EXPENSE' ? 'Shpenzim' :
+                         selectedInvoice?.invoice_type === 'SERVICE' ? 'Shërbim' :
+                         selectedInvoice?.invoice_type === 'GOODS' ? 'Mall' :
+                         selectedInvoice?.invoice_type === 'INVESTMENT' ? 'Investim' :
+                         <span className="text-muted-foreground italic">Pa përcaktuar</span>}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* VAT Rate */}
+                  <div className="space-y-2">
+                    <Label htmlFor="detail-vat-rate">Norma TVSH</Label>
+                    {editMode ? (
+                      <select
+                        id="detail-vat-rate"
+                        value={editForm.vat_rate}
+                        onChange={(e) => setEditForm({...editForm, vat_rate: e.target.value})}
+                        className="w-full p-2 border rounded-md text-sm"
+                      >
+                        <option value="">Zgjidhni...</option>
+                        <option value="18">18%</option>
+                        <option value="8">8%</option>
+                        <option value="0">0% (Pa TVSH)</option>
+                      </select>
+                    ) : (
+                      <p className="text-sm font-medium p-2 bg-violet-50 rounded">
+                        {selectedInvoice?.vat_rate !== undefined && selectedInvoice?.vat_rate !== null 
+                          ? `${selectedInvoice.vat_rate}%` 
+                          : <span className="text-muted-foreground italic">Pa përcaktuar</span>}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Net Amount (calculated, read-only) */}
+                {(selectedInvoice?.net_amount !== undefined || (selectedInvoice?.amount && selectedInvoice?.tvsh !== undefined)) && (
+                  <div className="space-y-2">
+                    <Label className="flex items-center gap-1">
+                      Shuma Neto (pa TVSH)
+                    </Label>
+                    <p className="text-sm font-medium p-2 bg-violet-50 rounded">
+                      {formatAmount(selectedInvoice?.net_amount || (selectedInvoice?.amount - selectedInvoice?.tvsh))}
+                    </p>
+                  </div>
+                )}
               </div>
             )}
 
