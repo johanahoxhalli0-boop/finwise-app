@@ -5038,7 +5038,9 @@ async def create_invoice(request: CreateInvoiceRequest):
         "source": "manual",
     }
     
-    await db.invoices.insert_one(invoice)
+    # Create a copy for database insertion
+    invoice_for_db = invoice.copy()
+    await db.invoices.insert_one(invoice_for_db)
     
     # Create audit log
     await create_audit_log(
@@ -5053,7 +5055,7 @@ async def create_invoice(request: CreateInvoiceRequest):
     
     return {
         "status": "success",
-        "invoice": invoice,
+        "invoice": invoice,  # Return original invoice without MongoDB _id
         "message": "Fatura u krijua me sukses"
     }
 
