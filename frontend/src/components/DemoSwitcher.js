@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import axios from 'axios';
-import { Building2, Calculator, Crown, Loader2, Users, UserCheck } from 'lucide-react';
+import { Building2, Calculator, Crown, Loader2, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -16,7 +16,7 @@ import { useToast } from '@/hooks/use-toast';
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
-// Demo plan configurations
+// Demo plan configurations - Staff removed (accessed via PRO dashboard only)
 const DEMO_PLANS = [
   {
     id: 'business',
@@ -37,16 +37,6 @@ const DEMO_PLANS = [
     color: 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200',
     description: '49€/muaj',
     urlParam: 'accountant',
-  },
-  {
-    id: 'staff',
-    name: 'Staff (Zyrë)',
-    role: 'accountant',
-    plan: 'ACCOUNTANT',
-    icon: UserCheck,
-    color: 'bg-amber-100 text-amber-700 hover:bg-amber-200',
-    description: 'Kontabilist në zyrë',
-    urlParam: 'staff',
   },
   {
     id: 'kontabilist_pro',
