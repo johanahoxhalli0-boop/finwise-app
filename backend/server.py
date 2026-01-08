@@ -8539,8 +8539,88 @@ async def submit_firm_work_item(work_item_id: str, user_id: str):
     }
 
 
+@api_router.get("/firm/members")
+async def get_firm_members(user_id: str):
+    """
+    Get all members (staff) of the user's firm.
+    AUTHORIZATION: PRO_OWNER, PRO_ADMIN, PRO_PARTNER only
+    Returns list of staff members with their details.
+    """
+    await ensure_demo_data()
+    
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    # Get firm membership
+    firm_id = user.get("firm_id")
+    membership = None
+    
+    if firm_id:
+        membership = await db.firm_members.find_one(
+            {"firm_id": firm_id, "user_id": user_id},
+            {"_id": 0}
+        )
+    else:
+        membership = await db.firm_members.find_one({"user_id": user_id}, {"_id": 0})
+        if membership:
+            firm_id = membership.get("firm_id")
+    
+    if not firm_id or not membership:
+        raise HTTPException(status_code=403, detail="Nuk jeni anëtar i ndonjë zyre")
+    
+    role_in_firm = membership.get("role_in_firm", "STAFF")
+    
+    # RBAC: Only OWNER/ADMIN/PARTNER can list members
+    if role_in_firm == "STAFF":
+        raise HTTPException(
+            status_code=403,
+            detail="Vetëm menaxherët PRO kanë akses në listën e stafit"
+        )
+    
+    # Get all members of this firm
+    members = await db.firm_members.find(
+        {"firm_id": firm_id},
+        {"_id": 0}
+    ).to_list(100)
+    
+    # Enrich with user details
+    enriched_members = []
+    for member in members:
+        member_user = await db.users.find_one(
+            {"id": member.get("user_id")},
+            {"_id": 0}
+        )
+        if member_user:
+            # Get work item count for this member
+            work_count = await db.work_items.count_documents({
+                "firm_id": firm_id,
+                "created_by_user_id": member.get("user_id")
+            })
+            
+            enriched_members.append({
+                "user_id": member.get("user_id"),
+                "name": member_user.get("name", "Pa emër"),
+                "email": member_user.get("email", ""),
+                "role_in_firm": member.get("role_in_firm", "STAFF"),
+                "status": member.get("status", "ACTIVE"),
+                "work_item_count": work_count,
+                "created_at": member.get("created_at")
+            })
+    
+    # Get firm name
+    firm = await db.firms.find_one({"id": firm_id}, {"_id": 0})
+    
+    return {
+        "firm_id": firm_id,
+        "firm_name": firm.get("name") if firm else None,
+        "members": enriched_members,
+        "count": len(enriched_members)
+    }
+
+
 @api_router.get("/firm/work-items/submitted")
-async def get_firm_submitted_items(user_id: str):
+async def get_firm_submitted_items(user_id: str, assignee_id: Optional[str] = None):
     """
     Get all SUBMITTED work items for review.
     AUTHORIZATION: PRO_OWNER + PRO_MANAGER only
