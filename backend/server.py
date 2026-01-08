@@ -564,6 +564,21 @@ class Business(BaseModel):
 
 
 # Invoice Model (stored in MongoDB)
+class InvoiceType(str, Enum):
+    """Invoice type for accounting categorization"""
+    EXPENSE = "EXPENSE"      # Shpenzim
+    SERVICE = "SERVICE"      # Shërbim
+    GOODS = "GOODS"          # Mall
+    INVESTMENT = "INVESTMENT" # Investim
+
+
+class VatRate(int, Enum):
+    """VAT rates in Albania"""
+    ZERO = 0
+    REDUCED = 8
+    STANDARD = 18
+
+
 class Invoice(BaseModel):
     model_config = ConfigDict(extra="ignore")
     
@@ -587,6 +602,20 @@ class Invoice(BaseModel):
     last_modified_at: Optional[datetime] = None
     last_modified_by: Optional[str] = None
     last_modified_role: Optional[str] = None
+    
+    # NEW: Declaration-critical fields (backward compatible - all optional)
+    supplier_tax_id: Optional[str] = None      # NIPT i furnitorit
+    supplier_invoice_number: Optional[str] = None  # Nr i faturës së furnitorit
+    vat_rate: Optional[int] = None             # 0, 8, or 18 (set by accountant)
+    net_amount: Optional[float] = None         # Total - VAT (calculated)
+    invoice_type: Optional[str] = None         # EXPENSE, SERVICE, GOODS, INVESTMENT (set by accountant)
+    business_note: Optional[str] = None        # Note from business to accountant (read-only for accountant)
+    
+    # Upload metadata (optional)
+    source: Optional[str] = None               # "manual", "upload"
+    original_filename: Optional[str] = None
+    file_type: Optional[str] = None
+    file_size: Optional[int] = None
 
 
 class ExportJob(BaseModel):
