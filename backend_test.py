@@ -650,12 +650,468 @@ def test_kontabilist_pro_staff_management():
     return results.summary()
 
 
+def test_staff_invite_and_work_item_export():
+    """
+    Test Staff Invite and Work Item Export features for Kontabilist PRO.
+    
+    Tests:
+    1. POST /api/firm/invites - Create staff invite (PRO only)
+    2. POST /api/firm/invites/accept - Accept invite and create staff user  
+    3. POST /api/firm/work-items/{id}/export - Export approved work item
+    4. GET /api/firm/work-items/{id}/audit-log - Get audit log
+    5. RBAC enforcement for all endpoints
+    """
+    print("\n👥 TESTING STAFF INVITE & WORK ITEM EXPORT FEATURES")
+    print("=" * 80)
+    
+    results = TestResults()
+    
+    # Test users from review request
+    PRO_USER = "kontabilist-pro-001"     # Should have OWNER/ADMIN role
+    STAFF_USER = "staff-user-001"        # Should have STAFF role  
+    NON_PRO_USER = "demo-user-123"       # Regular business user
+    
+    # Variables to store created data
+    created_invite_token = None
+    created_work_item_id = None
+    new_staff_user_id = None
+    
+    # Test 1: Create Staff Invite with PRO user - should succeed
+    print("\n1. Testing POST /api/firm/invites with PRO user...")
+    try:
+        invite_data = {
+            "email": "new-staff@example.com",
+            "name": "New Staff Member"
+        }
+        
+        response = requests.post(
+            f"{BACKEND_URL}/firm/invites",
+            params={"user_id": PRO_USER},
+            json=invite_data,
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            ok_status = data.get("ok", False)
+            invite_link = data.get("invite_link", "")
+            
+            # Extract token from invite link
+            if "token=" in invite_link:
+                created_invite_token = invite_link.split("token=")[1]
+            
+            results.add_result(
+                "PRO User - Create staff invite SUCCESS", 
+                ok_status and invite_link and created_invite_token, 
+                f"OK: {ok_status}, invite_link: {invite_link[:50]}..."
+            )
+        else:
+            results.add_result(
+                "PRO User - Create staff invite SUCCESS", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("PRO User - Create staff invite SUCCESS", False, f"Exception: {str(e)}")
+    
+    # Test 2: Create Staff Invite with STAFF user - should return 403
+    print("\n2. Testing POST /api/firm/invites with STAFF user...")
+    try:
+        invite_data = {
+            "email": "another-staff@example.com", 
+            "name": "Another Staff"
+        }
+        
+        response = requests.post(
+            f"{BACKEND_URL}/firm/invites",
+            params={"user_id": STAFF_USER},
+            json=invite_data,
+            timeout=30
+        )
+        
+        if response.status_code == 403:
+            response_text = response.text
+            expected_message = "Vetëm pronarët dhe administratorët"
+            
+            results.add_result(
+                "STAFF User - Create invite BLOCKED (403)", 
+                expected_message in response_text, 
+                f"403 Forbidden: {response_text}"
+            )
+        else:
+            results.add_result(
+                "STAFF User - Create invite BLOCKED (403)", 
+                False, 
+                f"Expected 403, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("STAFF User - Create invite BLOCKED (403)", False, f"Exception: {str(e)}")
+    
+    # Test 3: Create duplicate email invite - should return 409
+    print("\n3. Testing POST /api/firm/invites with duplicate email...")
+    try:
+        invite_data = {
+            "email": "new-staff@example.com",  # Same email as Test 1
+            "name": "Duplicate Staff"
+        }
+        
+        response = requests.post(
+            f"{BACKEND_URL}/firm/invites",
+            params={"user_id": PRO_USER},
+            json=invite_data,
+            timeout=30
+        )
+        
+        if response.status_code == 409:
+            response_text = response.text
+            expected_message = "tashmë ka një ftesë aktive"
+            
+            results.add_result(
+                "Duplicate Email - Invite BLOCKED (409)", 
+                expected_message in response_text, 
+                f"409 Conflict: {response_text}"
+            )
+        else:
+            results.add_result(
+                "Duplicate Email - Invite BLOCKED (409)", 
+                False, 
+                f"Expected 409, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Duplicate Email - Invite BLOCKED (409)", False, f"Exception: {str(e)}")
+    
+    # Test 4: Accept Staff Invite with valid token - should succeed
+    print("\n4. Testing POST /api/firm/invites/accept with valid token...")
+    if created_invite_token:
+        try:
+            accept_data = {
+                "token": created_invite_token,
+                "name": "New Staff Member"
+            }
+            
+            response = requests.post(
+                f"{BACKEND_URL}/firm/invites/accept",
+                json=accept_data,
+                timeout=30
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                ok_status = data.get("ok", False)
+                user_id = data.get("user_id")
+                role = data.get("role")
+                role_in_firm = data.get("role_in_firm")
+                
+                new_staff_user_id = user_id
+                
+                results.add_result(
+                    "Accept Invite - Valid token SUCCESS", 
+                    ok_status and user_id and role == "staff" and role_in_firm == "STAFF", 
+                    f"OK: {ok_status}, user_id: {user_id}, role: {role}, role_in_firm: {role_in_firm}"
+                )
+            else:
+                results.add_result(
+                    "Accept Invite - Valid token SUCCESS", 
+                    False, 
+                    f"HTTP {response.status_code}: {response.text}",
+                    response.text
+                )
+                
+        except Exception as e:
+            results.add_result("Accept Invite - Valid token SUCCESS", False, f"Exception: {str(e)}")
+    else:
+        results.add_result("Accept Invite - Valid token SUCCESS", False, "No invite token available from previous test")
+    
+    # Test 5: Accept same token again - should fail (already used)
+    print("\n5. Testing POST /api/firm/invites/accept with used token...")
+    if created_invite_token:
+        try:
+            accept_data = {
+                "token": created_invite_token,
+                "name": "Another Name"
+            }
+            
+            response = requests.post(
+                f"{BACKEND_URL}/firm/invites/accept",
+                json=accept_data,
+                timeout=30
+            )
+            
+            if response.status_code == 400:
+                response_text = response.text
+                expected_message = "tashmë është përdorur"
+                
+                results.add_result(
+                    "Accept Used Token - BLOCKED (400)", 
+                    expected_message in response_text, 
+                    f"400 Bad Request: {response_text}"
+                )
+            else:
+                results.add_result(
+                    "Accept Used Token - BLOCKED (400)", 
+                    False, 
+                    f"Expected 400, got {response.status_code}: {response.text}",
+                    response.text
+                )
+                
+        except Exception as e:
+            results.add_result("Accept Used Token - BLOCKED (400)", False, f"Exception: {str(e)}")
+    else:
+        results.add_result("Accept Used Token - BLOCKED (400)", False, "No invite token available from previous test")
+    
+    # Test 6: Accept with invalid token - should return 404
+    print("\n6. Testing POST /api/firm/invites/accept with invalid token...")
+    try:
+        accept_data = {
+            "token": "invalid-token-12345",
+            "name": "Test User"
+        }
+        
+        response = requests.post(
+            f"{BACKEND_URL}/firm/invites/accept",
+            json=accept_data,
+            timeout=30
+        )
+        
+        if response.status_code == 404:
+            response_text = response.text
+            expected_message = "nuk u gjet ose është e pavlefshme"
+            
+            results.add_result(
+                "Invalid Token - Accept BLOCKED (404)", 
+                expected_message in response_text, 
+                f"404 Not Found: {response_text}"
+            )
+        else:
+            results.add_result(
+                "Invalid Token - Accept BLOCKED (404)", 
+                False, 
+                f"Expected 404, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Invalid Token - Accept BLOCKED (404)", False, f"Exception: {str(e)}")
+    
+    # Test 7: Get approved work item for export testing
+    print("\n7. Testing GET /api/work-items to find approved work item...")
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/work-items",
+            params={"user_id": PRO_USER},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            work_items = data.get("work_items", [])
+            
+            # Look for APPROVED work item
+            approved_item = None
+            for item in work_items:
+                if isinstance(item, dict) and item.get("status") == "APPROVED":
+                    approved_item = item
+                    created_work_item_id = item.get("id")
+                    break
+            
+            results.add_result(
+                "Find Approved Work Item - SUCCESS", 
+                approved_item is not None, 
+                f"Total work items: {len(work_items)}, Approved found: {approved_item is not None}"
+            )
+        else:
+            results.add_result(
+                "Find Approved Work Item - SUCCESS", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Find Approved Work Item - SUCCESS", False, f"Exception: {str(e)}")
+    
+    # Test 8: Export approved work item with PRO user - should succeed
+    print("\n8. Testing POST /api/firm/work-items/{id}/export with PRO user...")
+    if created_work_item_id:
+        try:
+            response = requests.post(
+                f"{BACKEND_URL}/firm/work-items/{created_work_item_id}/export",
+                params={"user_id": PRO_USER},
+                timeout=30
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                ok_status = data.get("ok", False)
+                export_job_id = data.get("export_job_id")
+                business_id = data.get("business_id")
+                period = data.get("meta", {}).get("period")
+                download_url = data.get("download_url")
+                
+                results.add_result(
+                    "PRO User - Export work item SUCCESS", 
+                    ok_status and export_job_id and business_id and period and download_url, 
+                    f"OK: {ok_status}, export_job_id: {export_job_id}, business_id: {business_id}, period: {period}"
+                )
+            else:
+                results.add_result(
+                    "PRO User - Export work item SUCCESS", 
+                    False, 
+                    f"HTTP {response.status_code}: {response.text}",
+                    response.text
+                )
+                
+        except Exception as e:
+            results.add_result("PRO User - Export work item SUCCESS", False, f"Exception: {str(e)}")
+    else:
+        results.add_result("PRO User - Export work item SUCCESS", False, "No approved work item ID available")
+    
+    # Test 9: Export with STAFF user - should return 403
+    print("\n9. Testing POST /api/firm/work-items/{id}/export with STAFF user...")
+    if created_work_item_id:
+        try:
+            response = requests.post(
+                f"{BACKEND_URL}/firm/work-items/{created_work_item_id}/export",
+                params={"user_id": STAFF_USER},
+                timeout=30
+            )
+            
+            if response.status_code == 403:
+                response_text = response.text
+                expected_message = "Vetëm menaxherët PRO mund të eksportojnë"
+                
+                results.add_result(
+                    "STAFF User - Export BLOCKED (403)", 
+                    expected_message in response_text, 
+                    f"403 Forbidden: {response_text}"
+                )
+            else:
+                results.add_result(
+                    "STAFF User - Export BLOCKED (403)", 
+                    False, 
+                    f"Expected 403, got {response.status_code}: {response.text}",
+                    response.text
+                )
+                
+        except Exception as e:
+            results.add_result("STAFF User - Export BLOCKED (403)", False, f"Exception: {str(e)}")
+    else:
+        results.add_result("STAFF User - Export BLOCKED (403)", False, "No work item ID available")
+    
+    # Test 10: Export non-APPROVED item - should return 400
+    print("\n10. Testing export of non-APPROVED work item...")
+    try:
+        # First get a non-approved work item
+        response = requests.get(
+            f"{BACKEND_URL}/work-items",
+            params={"user_id": PRO_USER},
+            timeout=30
+        )
+        
+        non_approved_id = None
+        if response.status_code == 200:
+            data = response.json()
+            work_items = data.get("work_items", [])
+            
+            for item in work_items:
+                if isinstance(item, dict) and item.get("status") != "APPROVED":
+                    non_approved_id = item.get("id")
+                    break
+        
+        if non_approved_id:
+            response = requests.post(
+                f"{BACKEND_URL}/firm/work-items/{non_approved_id}/export",
+                params={"user_id": PRO_USER},
+                timeout=30
+            )
+            
+            if response.status_code == 400:
+                response_text = response.text
+                expected_message = "Vetëm punët e aprovuara mund të eksportohen"
+                
+                results.add_result(
+                    "Non-APPROVED Item - Export BLOCKED (400)", 
+                    expected_message in response_text, 
+                    f"400 Bad Request: {response_text}"
+                )
+            else:
+                results.add_result(
+                    "Non-APPROVED Item - Export BLOCKED (400)", 
+                    False, 
+                    f"Expected 400, got {response.status_code}: {response.text}",
+                    response.text
+                )
+        else:
+            results.add_result(
+                "Non-APPROVED Item - Export BLOCKED (400)", 
+                False, 
+                "No non-approved work item found for testing"
+            )
+            
+    except Exception as e:
+        results.add_result("Non-APPROVED Item - Export BLOCKED (400)", False, f"Exception: {str(e)}")
+    
+    # Test 11: Get audit log for work item
+    print("\n11. Testing GET /api/firm/work-items/{id}/audit-log...")
+    if created_work_item_id:
+        try:
+            response = requests.get(
+                f"{BACKEND_URL}/firm/work-items/{created_work_item_id}/audit-log",
+                params={"user_id": PRO_USER},
+                timeout=30
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                audit_log = data.get("audit_log", [])
+                
+                # Verify audit log structure
+                has_audit_entries = len(audit_log) > 0
+                valid_structure = True
+                
+                if has_audit_entries:
+                    first_entry = audit_log[0]
+                    required_fields = ["action", "user_name", "timestamp", "details"]
+                    valid_structure = all(field in first_entry for field in required_fields)
+                
+                results.add_result(
+                    "Get Audit Log - SUCCESS", 
+                    has_audit_entries and valid_structure, 
+                    f"Audit entries: {len(audit_log)}, Valid structure: {valid_structure}"
+                )
+            else:
+                results.add_result(
+                    "Get Audit Log - SUCCESS", 
+                    False, 
+                    f"HTTP {response.status_code}: {response.text}",
+                    response.text
+                )
+                
+        except Exception as e:
+            results.add_result("Get Audit Log - SUCCESS", False, f"Exception: {str(e)}")
+    else:
+        results.add_result("Get Audit Log - SUCCESS", False, "No work item ID available")
+    
+    return results.summary()
+
+
 def main():
     """Run all backend tests"""
     print("🧪 KONTABILIST PRO BACKEND TESTING SUITE")
     print("=" * 80)
     
     all_passed = True
+    
+    # Run Staff Invite and Work Item Export tests (NEW)
+    print("\n👥 Running Staff Invite & Work Item Export Tests...")
+    staff_invite_passed = test_staff_invite_and_work_item_export()
+    all_passed = all_passed and staff_invite_passed
     
     # Run Staff Management tests
     print("\n👥 Running Staff Management Tests...")
@@ -671,10 +1127,13 @@ def main():
     print("\n" + "=" * 80)
     if all_passed:
         print("🎉 ALL BACKEND TESTS PASSED!")
+        print("✅ Staff Invite & Work Item Export: Working correctly")
         print("✅ Staff Management Feature: Working correctly")
         print("✅ Notification Segregation: Security verified")
     else:
         print("❌ SOME TESTS FAILED")
+        if not staff_invite_passed:
+            print("🚨 Staff Invite & Work Item Export: FAILED")
         if not staff_passed:
             print("🚨 Staff Management Feature: FAILED")
         if not notification_passed:
