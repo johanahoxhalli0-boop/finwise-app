@@ -123,6 +123,14 @@ const ProInvoiceForm = ({
   const [validation, setValidation] = useState({});
   const [businessIdWarning, setBusinessIdWarning] = useState(null);
   const [saving, setSaving] = useState(false);
+  
+  // File upload state
+  const fileInputRef = useRef(null);
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [filePreview, setFilePreview] = useState(null);
+  const [uploadedAttachment, setUploadedAttachment] = useState(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState(null);
 
   // Initialize form when invoice changes
   useEffect(() => {
