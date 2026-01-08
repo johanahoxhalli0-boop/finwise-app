@@ -9143,7 +9143,6 @@ async def accept_staff_invite(request: AcceptStaffInviteRequest):
         raise HTTPException(status_code=400, detail="Emri duhet të ketë të paktën 2 karaktere")
     
     # Hash the token to find the invite
-    import hashlib
     token_hash = hashlib.sha256(token.encode()).hexdigest()
     
     # Find invite
