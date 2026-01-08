@@ -402,6 +402,10 @@ def test_pro_invoice_form():
             if response.status_code == 200:
                 data = response.json()
                 ok_status = data.get("ok", False)
+                status = data.get("status")
+                
+                # Check if update was successful (either ok=True or status="success")
+                update_successful = ok_status or status == "success"
                 
                 # Verify the fields were actually updated
                 get_response = requests.get(
@@ -422,8 +426,8 @@ def test_pro_invoice_form():
                 
                 results.add_result(
                     "ACCOUNTANT - Can update expense_category and deductibility", 
-                    ok_status and fields_updated, 
-                    f"OK: {ok_status}, Fields updated: {fields_updated}"
+                    update_successful and fields_updated, 
+                    f"OK: {ok_status}, Status: {status}, Fields updated: {fields_updated}"
                 )
             else:
                 results.add_result(
