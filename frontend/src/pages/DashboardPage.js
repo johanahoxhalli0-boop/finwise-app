@@ -1290,7 +1290,7 @@ const DashboardPage = () => {
                 {/* Shkarko Excel */}
                 <div className="space-y-1">
                   {/* Accountant without selected business - disabled with tooltip */}
-                  {isAccountantOrPro && !selectedBusinessId ? (
+                  {isAccountant && !selectedBusinessId ? (
                     <TooltipProvider>
                       <Tooltip>
                         <TooltipTrigger asChild>
@@ -1311,7 +1311,7 @@ const DashboardPage = () => {
                         </TooltipContent>
                       </Tooltip>
                     </TooltipProvider>
-                  ) : (
+                  ) : !isKontabilistPro ? (
                     <FeatureButton
                       feature={FEATURES.DOWNLOAD_EXCEL}
                       icon={Download}
@@ -1321,20 +1321,23 @@ const DashboardPage = () => {
                       canAccessFeature={canAccessFeature}
                       data-testid="btn-download-excel"
                     >
-                      {isAccountantOrPro && currentBusinessInfo?.name 
+                      {isAccountant && currentBusinessInfo?.name 
                         ? `Shkarko Excel – ${currentBusinessInfo.name}`
                         : 'Shkarko Excel'
                       }
                     </FeatureButton>
+                  ) : null}
+                  {/* Description text - hide for PRO */}
+                  {!isKontabilistPro && (
+                    <p className="text-xs text-muted-foreground px-1">
+                      {isAccountant 
+                        ? (selectedBusinessId 
+                            ? `Shkarko Excel-in për ${currentBusinessInfo?.name || 'biznesin e zgjedhur'}.`
+                            : 'Zgjidhni një biznes nga lista më sipër.')
+                        : 'Shkarko Excel-in për përdorim personal/arkivim. Nuk dërgohet te kontabilisti.'
+                      }
+                    </p>
                   )}
-                  <p className="text-xs text-muted-foreground px-1">
-                    {isAccountantOrPro 
-                      ? (selectedBusinessId 
-                          ? `Shkarko Excel-in për ${currentBusinessInfo?.name || 'biznesin e zgjedhur'}.`
-                          : 'Zgjidhni një biznes nga lista më sipër.')
-                      : 'Shkarko Excel-in për përdorim personal/arkivim. Nuk dërgohet te kontabilisti.'
-                    }
-                  </p>
                 </div>
 
                 {/* Dërgo te Kontabilisti - Only for Business role */}
