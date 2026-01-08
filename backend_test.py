@@ -375,25 +375,313 @@ def test_strict_role_based_notification_segregation():
     return results.summary()
 
 
-def main():
-    """Run STRICT role-based notification segregation test"""
-    print("🔒 STRICT ROLE-BASED NOTIFICATION SEGREGATION TEST (P0 SECURITY)")
+def test_kontabilist_pro_staff_management():
+    """
+    Test Kontabilist PRO Staff Management feature:
+    1. GET /api/firm/members - Staff list endpoint with RBAC
+    2. GET /api/firm/work-items/submitted - Work items with assignee_id filter
+    """
+    print("\n👥 TESTING KONTABILIST PRO STAFF MANAGEMENT FEATURE")
     print("=" * 80)
     
-    # Run the comprehensive test
-    passed = test_strict_role_based_notification_segregation()
+    results = TestResults()
+    
+    # Test users based on review request
+    PRO_USER = "kontabilist-pro-001"     # Should have OWNER/ADMIN/PARTNER role
+    STAFF_USER = "staff-user-001"        # Should have STAFF role
+    NON_EXISTENT_USER = "non-existent-user-999"
+    
+    # Test 1: GET /api/firm/members with PRO user - should return staff list
+    print("\n1. Testing GET /api/firm/members with PRO user...")
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/firm/members",
+            params={"user_id": PRO_USER},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            members = data.get("members", [])
+            firm_name = data.get("firm_name")
+            count = data.get("count", 0)
+            
+            # Verify response structure
+            has_members = isinstance(members, list) and len(members) > 0
+            has_required_fields = True
+            
+            if has_members:
+                first_member = members[0]
+                required_fields = ["user_id", "name", "email", "role_in_firm", "work_item_count"]
+                has_required_fields = all(field in first_member for field in required_fields)
+            
+            results.add_result(
+                "PRO User - GET /api/firm/members SUCCESS", 
+                has_members and has_required_fields and firm_name is not None, 
+                f"Members: {count}, Firm: {firm_name}, Has required fields: {has_required_fields}"
+            )
+        else:
+            results.add_result(
+                "PRO User - GET /api/firm/members SUCCESS", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("PRO User - GET /api/firm/members SUCCESS", False, f"Exception: {str(e)}")
+    
+    # Test 2: GET /api/firm/members with STAFF user - should return 403
+    print("\n2. Testing GET /api/firm/members with STAFF user...")
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/firm/members",
+            params={"user_id": STAFF_USER},
+            timeout=30
+        )
+        
+        if response.status_code == 403:
+            response_text = response.text
+            expected_message = "menaxherët PRO"  # Should contain this Albanian text
+            
+            results.add_result(
+                "STAFF User - GET /api/firm/members BLOCKED (403)", 
+                expected_message in response_text, 
+                f"403 Forbidden with message: {response_text}"
+            )
+        else:
+            results.add_result(
+                "STAFF User - GET /api/firm/members BLOCKED (403)", 
+                False, 
+                f"Expected 403, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("STAFF User - GET /api/firm/members BLOCKED (403)", False, f"Exception: {str(e)}")
+    
+    # Test 3: GET /api/firm/members with non-existent user - should return 404
+    print("\n3. Testing GET /api/firm/members with non-existent user...")
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/firm/members",
+            params={"user_id": NON_EXISTENT_USER},
+            timeout=30
+        )
+        
+        if response.status_code == 404:
+            response_text = response.text
+            expected_message = "nuk u gjet"  # Should contain this Albanian text
+            
+            results.add_result(
+                "Non-existent User - GET /api/firm/members NOT FOUND (404)", 
+                expected_message in response_text, 
+                f"404 Not Found with message: {response_text}"
+            )
+        else:
+            results.add_result(
+                "Non-existent User - GET /api/firm/members NOT FOUND (404)", 
+                False, 
+                f"Expected 404, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Non-existent User - GET /api/firm/members NOT FOUND (404)", False, f"Exception: {str(e)}")
+    
+    # Test 4: GET /api/firm/work-items/submitted with PRO user (no filter)
+    print("\n4. Testing GET /api/firm/work-items/submitted with PRO user (no filter)...")
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/firm/work-items/submitted",
+            params={"user_id": PRO_USER},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            work_items = data.get("work_items", [])
+            count = data.get("count", 0)
+            firm_id = data.get("firm_id")
+            filtered_by_assignee = data.get("filtered_by_assignee")
+            
+            # Verify response structure
+            is_list = isinstance(work_items, list)
+            no_filter_applied = filtered_by_assignee is None
+            
+            results.add_result(
+                "PRO User - GET /api/firm/work-items/submitted (no filter) SUCCESS", 
+                is_list and firm_id is not None and no_filter_applied, 
+                f"Work items: {count}, Firm ID: {firm_id}, No filter: {no_filter_applied}"
+            )
+        else:
+            results.add_result(
+                "PRO User - GET /api/firm/work-items/submitted (no filter) SUCCESS", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("PRO User - GET /api/firm/work-items/submitted (no filter) SUCCESS", False, f"Exception: {str(e)}")
+    
+    # Test 5: GET /api/firm/work-items/submitted with PRO user + assignee_id filter
+    print("\n5. Testing GET /api/firm/work-items/submitted with PRO user + assignee_id filter...")
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/firm/work-items/submitted",
+            params={"user_id": PRO_USER, "assignee_id": STAFF_USER},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            work_items = data.get("work_items", [])
+            count = data.get("count", 0)
+            filtered_by_assignee = data.get("filtered_by_assignee")
+            
+            # Verify filter is applied
+            is_list = isinstance(work_items, list)
+            filter_applied = filtered_by_assignee == STAFF_USER
+            
+            # If there are work items, verify they're all from the specified assignee
+            correct_assignee = True
+            if work_items:
+                for item in work_items:
+                    if isinstance(item, dict) and item.get("created_by_user_id") != STAFF_USER:
+                        correct_assignee = False
+                        break
+            
+            results.add_result(
+                "PRO User - GET /api/firm/work-items/submitted (with assignee_id filter) SUCCESS", 
+                is_list and filter_applied and correct_assignee, 
+                f"Work items: {count}, Filter applied: {filter_applied}, Correct assignee: {correct_assignee}"
+            )
+        else:
+            results.add_result(
+                "PRO User - GET /api/firm/work-items/submitted (with assignee_id filter) SUCCESS", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("PRO User - GET /api/firm/work-items/submitted (with assignee_id filter) SUCCESS", False, f"Exception: {str(e)}")
+    
+    # Test 6: GET /api/firm/work-items/submitted with STAFF user - should return 403
+    print("\n6. Testing GET /api/firm/work-items/submitted with STAFF user...")
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/firm/work-items/submitted",
+            params={"user_id": STAFF_USER},
+            timeout=30
+        )
+        
+        if response.status_code == 403:
+            response_text = response.text
+            expected_message = "menaxherët PRO"  # Should contain this Albanian text
+            
+            results.add_result(
+                "STAFF User - GET /api/firm/work-items/submitted BLOCKED (403)", 
+                expected_message in response_text, 
+                f"403 Forbidden with message: {response_text}"
+            )
+        else:
+            results.add_result(
+                "STAFF User - GET /api/firm/work-items/submitted BLOCKED (403)", 
+                False, 
+                f"Expected 403, got {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("STAFF User - GET /api/firm/work-items/submitted BLOCKED (403)", False, f"Exception: {str(e)}")
+    
+    # Test 7: Verify staff member details structure
+    print("\n7. Testing Staff Member Details Structure...")
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/firm/members",
+            params={"user_id": PRO_USER},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            members = data.get("members", [])
+            
+            structure_valid = True
+            demo_staff_found = False
+            demo_pro_found = False
+            
+            for member in members:
+                if isinstance(member, dict):
+                    # Check required fields
+                    required_fields = ["user_id", "name", "email", "role_in_firm", "work_item_count"]
+                    if not all(field in member for field in required_fields):
+                        structure_valid = False
+                        break
+                    
+                    # Look for expected demo users
+                    name = member.get("name", "")
+                    role = member.get("role_in_firm", "")
+                    
+                    if "Demo Staff" in name and role == "STAFF":
+                        demo_staff_found = True
+                    elif "Demo PRO" in name and role in ["OWNER", "ADMIN", "PARTNER"]:
+                        demo_pro_found = True
+            
+            results.add_result(
+                "Staff Member Details - Structure and Demo Data Valid", 
+                structure_valid and demo_staff_found and demo_pro_found, 
+                f"Structure valid: {structure_valid}, Demo staff found: {demo_staff_found}, Demo PRO found: {demo_pro_found}"
+            )
+        else:
+            results.add_result(
+                "Staff Member Details - Structure and Demo Data Valid", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Staff Member Details - Structure and Demo Data Valid", False, f"Exception: {str(e)}")
+    
+    return results.summary()
+
+
+def main():
+    """Run all backend tests"""
+    print("🧪 KONTABILIST PRO BACKEND TESTING SUITE")
+    print("=" * 80)
+    
+    all_passed = True
+    
+    # Run Staff Management tests
+    print("\n👥 Running Staff Management Tests...")
+    staff_passed = test_kontabilist_pro_staff_management()
+    all_passed = all_passed and staff_passed
+    
+    # Run existing notification tests
+    print("\n🔒 Running Notification Segregation Tests...")
+    notification_passed = test_strict_role_based_notification_segregation()
+    all_passed = all_passed and notification_passed
     
     # Final summary
     print("\n" + "=" * 80)
-    if passed:
-        print("🎉 ALL STRICT ROLE-BASED NOTIFICATION SEGREGATION TESTS PASSED!")
-        print("✅ P0 Security Requirement: COMPLETE role isolation verified")
+    if all_passed:
+        print("🎉 ALL BACKEND TESTS PASSED!")
+        print("✅ Staff Management Feature: Working correctly")
+        print("✅ Notification Segregation: Security verified")
     else:
-        print("❌ CRITICAL SECURITY FAILURE - ROLE SEGREGATION BROKEN")
-        print("🚨 P0 Security Requirement: Role isolation FAILED - DATA LEAKAGE RISK")
+        print("❌ SOME TESTS FAILED")
+        if not staff_passed:
+            print("🚨 Staff Management Feature: FAILED")
+        if not notification_passed:
+            print("🚨 Notification Segregation: FAILED")
     print("=" * 80)
     
-    return passed
+    return all_passed
 
 
 def test_kontabilist_pro_rbac():
