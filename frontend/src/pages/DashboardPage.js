@@ -1359,8 +1359,8 @@ const DashboardPage = () => {
               </CardContent>
             </Card>
 
-            {/* Bizneset e mia Card - for Accountants */}
-            {isAccountantOrPro && (
+            {/* Bizneset e mia Card - for Accountants ONLY (not PRO) */}
+            {isAccountant && (
               <Card className="border-violet-200 bg-violet-50/30">
                 <CardHeader className="pb-2">
                   <div className="flex items-center justify-between">
@@ -1560,8 +1560,8 @@ const DashboardPage = () => {
               </Card>
             )}
 
-            {/* NIPT Verification Card - for Accountants (moved from above, now smaller) */}
-            {isAccountantOrPro && (
+            {/* NIPT Verification Card - for Accountants ONLY (not PRO) */}
+            {isAccountant && (
               <Card className={eligibilityData?.is_free_eligible ? 'border-emerald-200 bg-emerald-50/30' : 'border-slate-200'}>
                 <CardHeader className="pb-2">
                   <CardTitle className="text-base flex items-center gap-2">
@@ -1846,18 +1846,7 @@ const DashboardPage = () => {
                   </div>
                 )}
 
-                {/* Multi-Biznes - ONLY visible for Kontabilist PRO plan */}
-                {hasKontabilistProPlan() && (
-                  <FeatureButton
-                    feature={FEATURES.MULTI_BUSINESS}
-                    icon={Building2}
-                    onClick={handleMultiBusiness}
-                    variant="outline"
-                    canAccessFeature={canAccessFeature}
-                  >
-                    Multi-Biznes
-                  </FeatureButton>
-                )}
+                {/* Multi-Biznes - REMOVED: No longer needed for any role */}
               </CardContent>
             </Card>
 
