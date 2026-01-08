@@ -291,6 +291,74 @@ const DashboardPage = () => {
     }
   }, [CURRENT_USER_ID, isKontabilistPro]);
 
+  // Create staff invite
+  const handleCreateStaffInvite = async () => {
+    if (!inviteEmail.trim()) {
+      toast({
+        title: "Gabim",
+        description: "Ju lutem shkruani email-in e punëtorit",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setInviteLoading(true);
+    try {
+      const response = await axios.post(`${API}/firm/invites`, {
+        email: inviteEmail.trim(),
+        name: inviteName.trim() || null,
+      }, {
+        params: { user_id: CURRENT_USER_ID }
+      });
+
+      toast({
+        title: "✅ Ftesa u dërgua me sukses",
+        description: `Ftesa u dërgua te ${inviteEmail}`,
+      });
+
+      // Reset form and close modal
+      setInviteEmail('');
+      setInviteName('');
+      setStaffInviteModalOpen(false);
+      
+      // Refresh staff list
+      fetchFirmStaff();
+    } catch (err) {
+      toast({
+        title: "Gabim",
+        description: err.response?.data?.detail || "Nuk u dërgua ftesa",
+        variant: "destructive",
+      });
+    } finally {
+      setInviteLoading(false);
+    }
+  };
+
+  // Export approved work item as Excel
+  const handleExportWorkItem = async (workItemId) => {
+    try {
+      const response = await axios.post(`${API}/firm/work-items/${workItemId}/export`, null, {
+        params: { user_id: CURRENT_USER_ID }
+      });
+
+      // Trigger download
+      if (response.data.download_url) {
+        window.open(response.data.download_url, '_blank');
+      }
+
+      toast({
+        title: "✅ Eksporti u krijua",
+        description: "Excel-i po shkarkohet...",
+      });
+    } catch (err) {
+      toast({
+        title: "Gabim",
+        description: err.response?.data?.detail || "Nuk u krijua eksporti",
+        variant: "destructive",
+      });
+    }
+  };
+
   // Fetch subscription status to check trial expiration
   const fetchSubscription = useCallback(async () => {
     try {
