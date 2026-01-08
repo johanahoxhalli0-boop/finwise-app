@@ -740,7 +740,13 @@ const DashboardPage = () => {
       pershkrimi: invoice.pershkrimi || '',
       amount: invoice.amount?.toString() || '0',
       tvsh: invoice.tvsh?.toString() || '0',
-      businessNote: '',
+      // NEW: Declaration-critical fields
+      supplier_tax_id: invoice.supplier_tax_id || '',
+      supplier_invoice_number: invoice.supplier_invoice_number || '',
+      businessNote: invoice.business_note || '',
+      // ACCOUNTANT-only fields
+      invoice_type: invoice.invoice_type || '',
+      vat_rate: invoice.vat_rate?.toString() || '',
     });
     setEditMode(false);
     setInvoiceModalOpen(true);
@@ -775,6 +781,21 @@ const DashboardPage = () => {
       if (canBusinessEdit(selectedInvoice)) {
         updateData.amount = parseFloat(editForm.amount);
         updateData.tvsh = parseFloat(editForm.tvsh);
+      }
+      
+      // Business-specific fields
+      if (!isAccountantOrPro) {
+        updateData.supplier_tax_id = editForm.supplier_tax_id;
+        updateData.supplier_invoice_number = editForm.supplier_invoice_number;
+        updateData.business_note = editForm.businessNote;
+      }
+      
+      // Accountant-specific fields
+      if (isAccountantOrPro) {
+        updateData.supplier_tax_id = editForm.supplier_tax_id;
+        updateData.supplier_invoice_number = editForm.supplier_invoice_number;
+        if (editForm.invoice_type) updateData.invoice_type = editForm.invoice_type;
+        if (editForm.vat_rate) updateData.vat_rate = parseInt(editForm.vat_rate);
       }
       
       await handleInvoiceAction(selectedInvoice.id, 'update', {
