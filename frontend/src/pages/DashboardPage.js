@@ -27,6 +27,7 @@ import NotificationBell from '@/components/NotificationBell';
 import DemoSwitcher from '@/components/DemoSwitcher';
 import NIPTManagementModal from '@/components/NIPTManagementModal';
 import WorkHandoffPanel from '@/components/WorkHandoffPanel';
+import ProInvoiceForm from '@/components/ProInvoiceForm';
 import { useNotifications } from '@/context/NotificationContext';
 import axios from 'axios';
 
