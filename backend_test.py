@@ -733,7 +733,7 @@ def test_staff_invite_and_work_item_export():
         
         if response.status_code == 403:
             response_text = response.text
-            expected_message = "Vetëm pronarët dhe administratorët"
+            expected_message = "Vetëm Kontabilist PRO mund të ftojë staf"
             
             results.add_result(
                 "STAFF User - Create invite BLOCKED (403)", 
