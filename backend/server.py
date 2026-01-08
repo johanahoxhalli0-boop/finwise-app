@@ -5580,7 +5580,7 @@ async def invoice_action(request: InvoiceActionRequest):
         # Fields ACCOUNTANT can update (in addition to basic fields)
         accountant_fields = ["date", "furnitori", "pershkrimi", "amount", "tvsh",
                             "supplier_tax_id", "supplier_invoice_number",
-                            "invoice_type", "vat_rate"]
+                            "invoice_type", "vat_rate", "expense_category", "deductibility"]
         
         allowed_fields = accountant_fields if role == UserRole.ACCOUNTANT else business_fields
         
