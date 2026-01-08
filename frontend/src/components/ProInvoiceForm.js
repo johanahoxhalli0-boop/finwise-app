@@ -352,6 +352,9 @@ const ProInvoiceForm = ({
         payment_status: form.payment_status,
         payment_date: form.payment_status === 'PAID' ? form.payment_date : null,
         payment_ref: form.payment_ref,
+        // Attachment (if uploaded)
+        attachment_invoice_id: uploadedAttachment?.invoice_id || null,
+        original_filename: uploadedAttachment?.filename || null,
       };
       
       if (onSave) {
