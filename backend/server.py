@@ -5013,7 +5013,7 @@ async def create_invoice(request: CreateInvoiceRequest):
     business_id = user.get("business_id") or "demo-business-001"
     now = datetime.now(timezone.utc)
     
-    # Create invoice
+    # Create invoice with new declaration-critical fields
     invoice = {
         "id": str(uuid.uuid4()),
         "business_id": business_id,
@@ -5031,6 +5031,11 @@ async def create_invoice(request: CreateInvoiceRequest):
         "created_by": request.user_id,
         "created_at": now.isoformat(),
         "updated_at": now.isoformat(),
+        # NEW: Declaration-critical fields
+        "supplier_tax_id": request.supplier_tax_id,
+        "supplier_invoice_number": request.supplier_invoice_number,
+        "business_note": request.business_note,
+        "source": "manual",
     }
     
     await db.invoices.insert_one(invoice)
