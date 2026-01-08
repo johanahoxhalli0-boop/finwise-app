@@ -2942,6 +2942,79 @@ const DashboardPage = () => {
           fetchFirmActivity();
         }}
       />
+
+      {/* Staff Invite Modal */}
+      <Dialog open={staffInviteModalOpen} onOpenChange={setStaffInviteModalOpen}>
+        <DialogContent className="sm:max-w-[400px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Users className="w-5 h-5 text-purple-600" />
+              Shto Staf të Ri
+            </DialogTitle>
+            <DialogDescription>
+              Ftoni një punëtor të ri në zyrën tuaj. Ata do të marrin email me link regjistrimi.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="invite-email">Email *</Label>
+              <Input
+                id="invite-email"
+                type="email"
+                placeholder="email@shembull.com"
+                value={inviteEmail}
+                onChange={(e) => setInviteEmail(e.target.value)}
+                disabled={inviteLoading}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="invite-name">Emri (opsional)</Label>
+              <Input
+                id="invite-name"
+                type="text"
+                placeholder="p.sh. Arta Berisha"
+                value={inviteName}
+                onChange={(e) => setInviteName(e.target.value)}
+                disabled={inviteLoading}
+              />
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Punëtori do të regjistrohet si STAF dhe nuk do të paguajë - 
+              llogaria mbulohet nga plani juaj PRO.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setStaffInviteModalOpen(false);
+                setInviteEmail('');
+                setInviteName('');
+              }}
+              disabled={inviteLoading}
+            >
+              Anulo
+            </Button>
+            <Button
+              className="bg-purple-600 hover:bg-purple-700"
+              onClick={handleCreateStaffInvite}
+              disabled={inviteLoading || !inviteEmail.trim()}
+            >
+              {inviteLoading ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Duke dërguar...
+                </>
+              ) : (
+                <>
+                  <Send className="w-4 h-4 mr-2" />
+                  Dërgo Ftesë
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       
       {/* Toast notifications */}
       <Toaster />
