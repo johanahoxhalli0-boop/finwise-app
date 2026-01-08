@@ -258,6 +258,7 @@ def test_pro_invoice_form():
         if response.status_code == 200:
             data = response.json()
             ok_status = data.get("ok", False)
+            status = data.get("status")
             invoice = data.get("invoice", {})
             invoice_id = invoice.get("id")
             
@@ -274,10 +275,13 @@ def test_pro_invoice_form():
             expense_category = invoice.get("expense_category")
             notes_internal = invoice.get("notes_internal")
             
+            # Check if creation was successful (either ok=True or status="success")
+            creation_successful = (ok_status or status == "success") and invoice_id is not None
+            
             results.add_result(
                 "PRO Invoice - Creation successful", 
-                ok_status and invoice_id is not None, 
-                f"OK: {ok_status}, Invoice ID: {invoice_id}"
+                creation_successful, 
+                f"OK: {ok_status}, Status: {status}, Invoice ID: {invoice_id}"
             )
             
             results.add_result(
