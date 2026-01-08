@@ -5065,6 +5065,9 @@ class CreateInvoiceRequest(BaseModel):
     tvsh: Optional[float] = None
     supplier_tax_id: Optional[str] = None
     business_note: Optional[str] = None
+    
+    # Upload metadata
+    original_filename: Optional[str] = None
 
 
 @api_router.get("/invoice-config")
