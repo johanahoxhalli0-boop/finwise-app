@@ -1976,18 +1976,34 @@ const DashboardPage = () => {
                                 <Badge className={item.status === 'REJECTED' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}>
                                   {item.status === 'REJECTED' ? 'Refuzuar' : 'Për Kontroll'}
                                 </Badge>
-                                <Button 
-                                  size="sm" 
-                                  variant="outline" 
-                                  className="h-7 text-xs"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setSelectedActivityItem(item);
-                                    setActivityDrawerOpen(true);
-                                  }}
-                                >
-                                  Kontrollo
-                                </Button>
+                                {item.status === 'REJECTED' ? (
+                                  <Button 
+                                    size="sm" 
+                                    variant="outline" 
+                                    className="h-7 text-xs border-amber-300 text-amber-700 hover:bg-amber-100"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setSelectedActivityItem(item);
+                                      setActivityDrawerOpen(true);
+                                    }}
+                                  >
+                                    <Edit3 className="w-3 h-3 mr-1" />
+                                    Edit / Rregullo
+                                  </Button>
+                                ) : (
+                                  <Button 
+                                    size="sm" 
+                                    variant="outline" 
+                                    className="h-7 text-xs"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setSelectedActivityItem(item);
+                                      setActivityDrawerOpen(true);
+                                    }}
+                                  >
+                                    Kontrollo
+                                  </Button>
+                                )}
                               </div>
                             </div>
                           </div>
