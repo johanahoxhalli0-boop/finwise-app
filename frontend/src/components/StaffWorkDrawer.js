@@ -406,7 +406,8 @@ const WorkItemDetail = ({ item, userId, onClose, onRefresh, userRole, isOwner })
                         <div className={`w-4 h-4 rounded-full flex-shrink-0 z-10 ${
                           log.action === 'APPROVED' ? 'bg-emerald-500' :
                           log.action === 'REJECTED' ? 'bg-red-500' :
-                          log.action === 'SUBMITTED' ? 'bg-amber-500' : 'bg-slate-400'
+                          log.action === 'SUBMITTED' ? 'bg-amber-500' :
+                          log.action === 'EDITED' || log.action === 'WORKITEM_EDITED' ? 'bg-blue-500' : 'bg-slate-400'
                         }`} />
                         <div className="flex-1 pb-2">
                           <div className="flex items-center justify-between">
