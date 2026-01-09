@@ -18,7 +18,7 @@ import time
 from pathlib import Path
 
 # Backend URL from frontend .env
-BACKEND_URL = "https://invoice-manager-271.preview.emergentagent.com/api"
+BACKEND_URL = "https://invoice-ocr-3.preview.emergentagent.com/api"
 
 # Test credentials
 ACCOUNTANT_USER_ID = "accountant-user-001"
