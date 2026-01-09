@@ -215,7 +215,7 @@ const ProInvoiceForm = ({
     }
   };
   
-  // Upload file to server
+  // Upload file to server and auto-fill form with OCR data
   const handleUploadFile = async () => {
     if (!selectedFile || uploading) return;
     
@@ -231,6 +231,8 @@ const ProInvoiceForm = ({
         headers: { 'Content-Type': 'multipart/form-data' }
       });
       
+      console.log('📤 Upload response:', response.data); // Debug log
+      
       if (response.data.ok) {
         setUploadedAttachment({
           invoice_id: response.data.invoice_id,
@@ -238,15 +240,104 @@ const ProInvoiceForm = ({
           type: selectedFile.type,
           size: selectedFile.size
         });
+        
+        // ============================================
+        // OCR AUTO-FILL: Map extracted fields to form
+        // ============================================
+        const ocrData = response.data.extracted_fields || response.data.ocr_data || {};
+        console.log('🔍 OCR data received:', ocrData); // Debug log
+        
+        if (ocrData && Object.keys(ocrData).some(k => ocrData[k])) {
+          // Build auto-fill object, respecting user's manually touched fields
+          const autoFillData = {};
+          
+          // Supplier Name
+          if (ocrData.supplier_name && !touchedFields.supplier_name) {
+            autoFillData.supplier_name = ocrData.supplier_name;
+          }
+          
+          // Supplier Tax ID / Business Identifier
+          if (ocrData.supplier_tax_id && !touchedFields.supplier_business_id) {
+            autoFillData.supplier_business_id = ocrData.supplier_tax_id;
+          }
+          
+          // Invoice Number
+          if (ocrData.invoice_number && !touchedFields.supplier_invoice_number) {
+            autoFillData.supplier_invoice_number = ocrData.invoice_number;
+          }
+          
+          // Invoice Date
+          if (ocrData.invoice_date && !touchedFields.invoice_date) {
+            autoFillData.invoice_date = ocrData.invoice_date;
+          }
+          
+          // Total Amount (Gross)
+          if (ocrData.total_amount && !touchedFields.gross_amount) {
+            autoFillData.gross_amount = parseFloat(ocrData.total_amount) || 0;
+          }
+          
+          // Net Amount
+          if (ocrData.net_amount && !touchedFields.net_amount) {
+            autoFillData.net_amount = parseFloat(ocrData.net_amount) || 0;
+          }
+          
+          // VAT Amount
+          if (ocrData.vat_amount && !touchedFields.vat_amount) {
+            autoFillData.vat_amount = parseFloat(ocrData.vat_amount) || 0;
+          }
+          
+          // VAT Rate
+          if (ocrData.vat_rate && !touchedFields.vat_rate) {
+            autoFillData.vat_rate = parseInt(ocrData.vat_rate) || 20;
+          }
+          
+          // Currency
+          if (ocrData.currency && !touchedFields.currency) {
+            autoFillData.currency = ocrData.currency;
+          }
+          
+          // Calculate missing amounts if possible
+          if (autoFillData.gross_amount && autoFillData.vat_rate && !autoFillData.net_amount && !touchedFields.net_amount) {
+            autoFillData.net_amount = parseFloat((autoFillData.gross_amount / (1 + autoFillData.vat_rate / 100)).toFixed(2));
+          }
+          if (autoFillData.gross_amount && autoFillData.net_amount && !autoFillData.vat_amount && !touchedFields.vat_amount) {
+            autoFillData.vat_amount = parseFloat((autoFillData.gross_amount - autoFillData.net_amount).toFixed(2));
+          }
+          
+          console.log('✅ Auto-fill data to apply:', autoFillData); // Debug log
+          
+          // Apply auto-fill to form
+          if (Object.keys(autoFillData).length > 0) {
+            setForm(prev => ({
+              ...prev,
+              ...autoFillData
+            }));
+            setOcrApplied(true);
+            
+            // Show success toast
+            toast({
+              title: "✅ OCR Auto-Fill",
+              description: `U plotësuan ${Object.keys(autoFillData).length} fusha automatikisht. Kontrollo dhe ruaj.`,
+            });
+          }
+        }
+        
         // Clear file selection after successful upload
         setSelectedFile(null);
         if (fileInputRef.current) fileInputRef.current.value = '';
       }
     } catch (err) {
+      console.error('❌ Upload error:', err);
       setUploadError(err.response?.data?.detail || 'Gabim në ngarkim');
     } finally {
       setUploading(false);
     }
+  };
+  
+  // Track when user manually changes a field
+  const handleFieldChange = (fieldName, value) => {
+    setForm(prev => ({ ...prev, [fieldName]: value }));
+    setTouchedFields(prev => ({ ...prev, [fieldName]: true }));
   };
   
   // Remove uploaded attachment
