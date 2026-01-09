@@ -16,7 +16,7 @@ import {
   Receipt, FileSpreadsheet, Send, Download, Building2, 
   BarChart3, Code, Lock, Sparkles, Upload, CheckCircle2,
   Clock, AlertTriangle, CreditCard, Settings, ExternalLink, Loader2, Plug, Mail, User, Users,
-  Eye, Edit3, Save, X, Calendar, MessageSquare, ChevronRight, Shield, TrendingUp, PieChart, Plus, Calculator
+  Eye, Edit3, Save, X, Calendar, MessageSquare, ChevronRight, Shield, TrendingUp, PieChart, Plus, Calculator, History, UserCircle
 } from 'lucide-react';
 import { useTrialContext, FEATURES, getPlanDisplayName } from '@/context/TrialContext';
 import FeatureGate, { useFeatureAccess } from '@/components/FeatureGate';
