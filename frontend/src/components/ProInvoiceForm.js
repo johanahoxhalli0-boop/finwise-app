@@ -121,6 +121,7 @@ const ProInvoiceForm = ({
     payment_ref: '',
   });
   
+  const { toast } = useToast();
   const [validation, setValidation] = useState({});
   const [businessIdWarning, setBusinessIdWarning] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -136,6 +137,18 @@ const ProInvoiceForm = ({
   
   // Track which fields user has manually touched (to avoid overwriting)
   const [touchedFields, setTouchedFields] = useState({});
+
+  // Reset state when modal opens/closes
+  useEffect(() => {
+    if (isOpen) {
+      setTouchedFields({});
+      setOcrApplied(false);
+      setUploadedAttachment(null);
+      setSelectedFile(null);
+      setFilePreview(null);
+      setUploadError(null);
+    }
+  }, [isOpen]);
 
   // Initialize form when invoice changes
   useEffect(() => {
