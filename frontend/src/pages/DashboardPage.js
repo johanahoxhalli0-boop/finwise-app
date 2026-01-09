@@ -138,6 +138,11 @@ const DashboardPage = () => {
   const [editMode, setEditMode] = useState(false);
   const [editForm, setEditForm] = useState({});
   const [saveLoading, setSaveLoading] = useState(false);
+  
+  // Invoice Audit Log state (Historia tab)
+  const [invoiceAuditLogs, setInvoiceAuditLogs] = useState([]);
+  const [auditLogsLoading, setAuditLogsLoading] = useState(false);
+  const [invoiceModalTab, setInvoiceModalTab] = useState('details');
 
   // PRO Invoice Form state
   const [proInvoiceFormOpen, setProInvoiceFormOpen] = useState(false);
