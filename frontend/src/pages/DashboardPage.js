@@ -978,7 +978,33 @@ const DashboardPage = () => {
     setInvoiceModalOpen(false);
     setSelectedInvoice(null);
     setEditMode(false);
+    setInvoiceModalTab('details');
+    setInvoiceAuditLogs([]);
   };
+
+  // Fetch audit logs for invoice (Historia tab)
+  const fetchInvoiceAuditLogs = useCallback(async (invoiceId) => {
+    if (!invoiceId) return;
+    setAuditLogsLoading(true);
+    try {
+      const res = await axios.get(`${API}/invoices/${invoiceId}/audit-log`, {
+        params: { user_id: CURRENT_USER_ID }
+      });
+      setInvoiceAuditLogs(res.data.audit_logs || []);
+    } catch (err) {
+      console.error('Error fetching audit logs:', err);
+      setInvoiceAuditLogs([]);
+    } finally {
+      setAuditLogsLoading(false);
+    }
+  }, [CURRENT_USER_ID]);
+
+  // Fetch audit logs when Historia tab is selected
+  useEffect(() => {
+    if (invoiceModalTab === 'historia' && selectedInvoice?.id) {
+      fetchInvoiceAuditLogs(selectedInvoice.id);
+    }
+  }, [invoiceModalTab, selectedInvoice?.id, fetchInvoiceAuditLogs]);
 
   // Check if Business can edit this invoice
   const canBusinessEdit = (invoice) => {
