@@ -198,8 +198,8 @@ const ProInvoiceForm = ({
     }
   }, [invoice, isOpen]);
 
-  // Handle file selection
-  const handleFileSelect = (e) => {
+  // Handle file selection and auto-upload
+  const handleFileSelect = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     
@@ -227,18 +227,21 @@ const ProInvoiceForm = ({
     } else {
       setFilePreview(null);
     }
+    
+    // AUTO-UPLOAD immediately after selection
+    await uploadFileWithOcr(file);
   };
   
   // Upload file to server and auto-fill form with OCR data
-  const handleUploadFile = async () => {
-    if (!selectedFile || uploading) return;
+  const uploadFileWithOcr = async (file) => {
+    if (!file || uploading) return;
     
     setUploading(true);
     setUploadError(null);
     
     try {
       const formData = new FormData();
-      formData.append('file', selectedFile);
+      formData.append('file', file);
       formData.append('user_id', userId);
       
       const response = await axios.post(`${API}/invoices/upload`, formData, {
@@ -250,9 +253,9 @@ const ProInvoiceForm = ({
       if (response.data.ok) {
         setUploadedAttachment({
           invoice_id: response.data.invoice_id,
-          filename: selectedFile.name,
-          type: selectedFile.type,
-          size: selectedFile.size
+          filename: file.name,
+          type: file.type,
+          size: file.size
         });
         
         // ============================================
@@ -347,11 +350,12 @@ const ProInvoiceForm = ({
       setUploading(false);
     }
   };
-  
-  // Track when user manually changes a field
-  const handleFieldChange = (fieldName, value) => {
-    setForm(prev => ({ ...prev, [fieldName]: value }));
-    setTouchedFields(prev => ({ ...prev, [fieldName]: true }));
+
+  // Legacy upload handler (kept for manual upload button if needed)
+  const handleUploadFile = async () => {
+    if (selectedFile) {
+      await uploadFileWithOcr(selectedFile);
+    }
   };
   
   // Remove uploaded attachment
