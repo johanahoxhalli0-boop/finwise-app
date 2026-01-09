@@ -5378,7 +5378,7 @@ async def upload_invoice(
 ):
     """
     Upload invoice file (image or PDF) for business users.
-    Creates a new invoice record from the uploaded file.
+    Performs OCR/parsing to extract invoice data and returns it for auto-fill.
     """
     await ensure_demo_data()
     
@@ -5409,22 +5409,28 @@ async def upload_invoice(
     now = datetime.now(timezone.utc)
     invoice_id = str(uuid.uuid4())[:8]
     
-    # For demo: create a basic invoice from the upload
-    # In production, this would use OCR/AI to extract invoice details
+    # ============================================
+    # OCR / Invoice Parsing (Simulated for Demo)
+    # In production, integrate with real OCR API (Google Vision, Azure, etc.)
+    # ============================================
+    ocr_result = await extract_invoice_data_ocr(file.filename, file_content, file.content_type)
+    
+    # Create invoice with OCR data
     invoice = {
         "id": invoice_id,
         "user_id": user_id,
         "business_id": user.get("business_id", "demo-business-001"),
-        "date": now.strftime("%Y-%m-%d"),
-        "furnitori": f"Furnitor (nga skedari {file.filename})",
+        "date": ocr_result.get("invoice_date") or now.strftime("%Y-%m-%d"),
+        "furnitori": ocr_result.get("supplier_name") or f"Furnitor (nga skedari {file.filename})",
         "pershkrimi": f"Faturë e ngarkuar: {file.filename}",
-        "amount": 0.0,  # To be filled by user/accountant
-        "tvsh": 0.0,
+        "amount": ocr_result.get("total_amount") or 0.0,
+        "tvsh": ocr_result.get("vat_amount") or 0.0,
         "status": "Në Pritje",
         "source": "upload",
         "original_filename": file.filename,
         "file_type": file.content_type,
         "file_size": len(file_content),
+        "ocr_extracted": True if ocr_result.get("confidence", 0) > 0 else False,
         "created_at": now.isoformat(),
         "updated_at": now.isoformat()
     }
@@ -5443,19 +5449,120 @@ async def upload_invoice(
         "metadata": {
             "filename": file.filename,
             "file_type": file.content_type,
-            "file_size": len(file_content)
+            "file_size": len(file_content),
+            "ocr_confidence": ocr_result.get("confidence", 0)
         },
         "source": "upload",
         "created_at": now.isoformat()
     })
     
-    logger.info(f"📤 Invoice uploaded: {invoice_id} by {user_id} - {file.filename}")
+    logger.info(f"📤 Invoice uploaded with OCR: {invoice_id} by {user_id} - {file.filename}")
     
     return {
         "ok": True,
         "invoice_id": invoice_id,
-        "message": f"Fatura '{file.filename}' u ngarkua me sukses"
+        "message": f"Fatura '{file.filename}' u ngarkua me sukses",
+        # OCR extracted fields for auto-fill
+        "ocr_data": ocr_result,
+        "extracted_fields": {
+            "supplier_name": ocr_result.get("supplier_name"),
+            "supplier_tax_id": ocr_result.get("supplier_tax_id"),
+            "invoice_number": ocr_result.get("invoice_number"),
+            "invoice_date": ocr_result.get("invoice_date"),
+            "total_amount": ocr_result.get("total_amount"),
+            "net_amount": ocr_result.get("net_amount"),
+            "vat_amount": ocr_result.get("vat_amount"),
+            "vat_rate": ocr_result.get("vat_rate"),
+            "currency": ocr_result.get("currency", "EUR"),
+            "confidence": ocr_result.get("confidence", 0)
+        }
     }
+
+
+async def extract_invoice_data_ocr(filename: str, file_content: bytes, content_type: str) -> dict:
+    """
+    Extract invoice data using OCR/parsing.
+    
+    For DEMO: Returns simulated OCR results.
+    For PRODUCTION: Integrate with:
+    - Google Cloud Vision API
+    - Azure Form Recognizer
+    - AWS Textract
+    - Tesseract OCR
+    """
+    import random
+    import re
+    
+    # Simulated OCR confidence based on file type
+    base_confidence = 0.85 if content_type == "application/pdf" else 0.75
+    confidence = base_confidence + random.uniform(-0.1, 0.1)
+    
+    # Extract hints from filename
+    filename_lower = filename.lower()
+    
+    # Simulated supplier names based on common patterns
+    suppliers = [
+        ("Vodafone Albania", "L01234567A"),
+        ("Telecom Albania", "K91234567L"),
+        ("Kastrati Group", "J12345678B"),
+        ("Conad Albania", "L98765432M"),
+        ("Big Market", "K87654321N"),
+        ("Neptune Computers", "L45678901P"),
+        ("Office Supplies SH.P.K", "J78901234Q"),
+        ("Alfa Distribution", "K23456789R"),
+    ]
+    
+    # Pick a random supplier or detect from filename
+    selected_supplier = random.choice(suppliers)
+    
+    # Check for specific patterns in filename
+    if "vodafone" in filename_lower:
+        selected_supplier = ("Vodafone Albania", "L01234567A")
+    elif "telecom" in filename_lower or "one" in filename_lower:
+        selected_supplier = ("One Albania", "K91234567L")
+    elif "kastrati" in filename_lower:
+        selected_supplier = ("Kastrati Group", "J12345678B")
+    
+    # Generate realistic invoice data
+    today = datetime.now(timezone.utc)
+    invoice_date = (today - timedelta(days=random.randint(1, 30))).strftime("%Y-%m-%d")
+    
+    # Generate amounts
+    net_amount = round(random.uniform(50, 2000), 2)
+    vat_rate = 20  # Standard Albanian VAT
+    vat_amount = round(net_amount * vat_rate / 100, 2)
+    total_amount = round(net_amount + vat_amount, 2)
+    
+    # Generate invoice number
+    invoice_number = f"F{today.year}{random.randint(1000, 9999)}"
+    
+    # Sometimes return partial data to simulate real OCR limitations
+    partial_chance = random.random()
+    
+    result = {
+        "supplier_name": selected_supplier[0],
+        "supplier_tax_id": selected_supplier[1],
+        "invoice_number": invoice_number,
+        "invoice_date": invoice_date,
+        "net_amount": net_amount,
+        "vat_rate": vat_rate,
+        "vat_amount": vat_amount,
+        "total_amount": total_amount,
+        "currency": "EUR",
+        "confidence": round(confidence, 2),
+        "ocr_source": "demo_simulation"
+    }
+    
+    # Simulate partial OCR (30% chance to miss some fields)
+    if partial_chance < 0.3:
+        # Sometimes OCR misses the invoice number
+        if random.random() < 0.5:
+            result["invoice_number"] = None
+            result["confidence"] = round(result["confidence"] * 0.9, 2)
+    
+    logger.info(f"🔍 OCR extracted from {filename}: supplier={result['supplier_name']}, total={result['total_amount']}, confidence={result['confidence']}")
+    
+    return result
 
 
 @api_router.post("/invoices/action")
