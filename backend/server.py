@@ -9561,6 +9561,17 @@ async def get_work_item_audit_log(work_item_id: str, user_id: str):
                 "details": "U dërgua për kontroll"
             })
     
+    # Add edit event if applicable
+    if work_item.get("edited_at"):
+        edited_by_name = work_item.get("edited_by_name") or "N/A"
+        audit_trail.append({
+            "action": "EDITED",
+            "user_name": edited_by_name,
+            "user_id": work_item.get("edited_by_user_id"),
+            "timestamp": work_item.get("edited_at"),
+            "details": "U rregullua pas refuzimit"
+        })
+    
     # Add review event if applicable
     if work_item.get("reviewed_at"):
         status = work_item.get("status")
