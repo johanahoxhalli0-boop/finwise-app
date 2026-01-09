@@ -2785,39 +2785,113 @@ const DashboardPage = () => {
             </TabsContent>
 
             {/* HISTORIA TAB */}
-            <TabsContent value="historia" className="py-4 space-y-4">
+            <TabsContent value="historia" className="py-4 space-y-4" data-testid="historia-tab-content">
               {auditLogsLoading ? (
                 <div className="flex items-center justify-center py-8">
                   <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                  <span className="ml-2 text-sm text-muted-foreground">Duke ngarkuar historinë...</span>
                 </div>
               ) : invoiceAuditLogs.length === 0 ? (
                 <div className="text-center py-8">
-                  <History className="w-12 h-12 mx-auto text-muted-foreground mb-3" />
+                  <History className="w-12 h-12 mx-auto text-muted-foreground/50 mb-3" />
                   <p className="text-muted-foreground">Asnjë histori e disponueshme</p>
+                  <p className="text-xs text-muted-foreground mt-1">Ndryshimet do të shfaqen këtu</p>
                 </div>
               ) : (
-                <div className="space-y-3">
-                  {invoiceAuditLogs.map((log, index) => (
-                    <div key={index} className="flex items-start gap-3 p-3 bg-muted/30 rounded-lg">
-                      <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
-                        <UserCircle className="w-4 h-4 text-blue-600" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 mb-1">
-                          <span className="font-medium text-sm">{log.action_type}</span>
-                          <span className="text-xs text-muted-foreground">
-                            {new Date(log.timestamp).toLocaleString('sq-AL')}
-                          </span>
+                <div className="relative">
+                  {/* Timeline line */}
+                  <div className="absolute left-4 top-0 bottom-0 w-0.5 bg-gradient-to-b from-blue-200 via-slate-200 to-transparent" />
+                  
+                  {/* Audit log entries */}
+                  <div className="space-y-4">
+                    {invoiceAuditLogs.map((log, index) => {
+                      // Determine icon and color based on action type
+                      const getActionStyle = (actionType) => {
+                        const type = actionType?.toLowerCase() || '';
+                        if (type.includes('create') || type.includes('krijua')) {
+                          return { bg: 'bg-emerald-100', icon: 'text-emerald-600', label: 'U krijua' };
+                        }
+                        if (type.includes('approve') || type.includes('aprovua')) {
+                          return { bg: 'bg-green-100', icon: 'text-green-600', label: 'U aprovua' };
+                        }
+                        if (type.includes('reject') || type.includes('problem')) {
+                          return { bg: 'bg-red-100', icon: 'text-red-600', label: 'Me probleme' };
+                        }
+                        if (type.includes('update') || type.includes('edit') || type.includes('ndrysh')) {
+                          return { bg: 'bg-blue-100', icon: 'text-blue-600', label: 'U modifikua' };
+                        }
+                        if (type.includes('submit') || type.includes('dorëzo')) {
+                          return { bg: 'bg-amber-100', icon: 'text-amber-600', label: 'U dorëzua' };
+                        }
+                        return { bg: 'bg-slate-100', icon: 'text-slate-600', label: actionType };
+                      };
+                      
+                      const style = getActionStyle(log.action_type);
+                      const timestamp = log.created_at || log.timestamp;
+                      
+                      return (
+                        <div key={log.id || index} className="relative pl-10" data-testid={`audit-log-${index}`}>
+                          {/* Timeline dot */}
+                          <div className={`absolute left-2 w-5 h-5 rounded-full ${style.bg} flex items-center justify-center ring-4 ring-white`}>
+                            <div className={`w-2 h-2 rounded-full ${style.icon.replace('text-', 'bg-')}`} />
+                          </div>
+                          
+                          {/* Log card */}
+                          <div className="bg-muted/30 rounded-lg p-3 border border-muted/50">
+                            <div className="flex items-center justify-between mb-2">
+                              <div className="flex items-center gap-2">
+                                <Badge variant="secondary" className={`text-xs ${style.bg} ${style.icon} border-0`}>
+                                  {style.label}
+                                </Badge>
+                                {log.actor_role && (
+                                  <span className="text-xs text-muted-foreground flex items-center gap-1">
+                                    <UserCircle className="w-3 h-3" />
+                                    {log.actor_name || log.actor_role}
+                                  </span>
+                                )}
+                              </div>
+                              <span className="text-xs text-muted-foreground">
+                                {timestamp ? new Date(timestamp).toLocaleString('sq-AL', {
+                                  day: '2-digit',
+                                  month: 'short',
+                                  year: 'numeric',
+                                  hour: '2-digit',
+                                  minute: '2-digit'
+                                }) : '-'}
+                              </span>
+                            </div>
+                            
+                            {/* Summary or changes */}
+                            {log.summary && (
+                              <p className="text-sm text-foreground">{log.summary}</p>
+                            )}
+                            
+                            {/* Field changes */}
+                            {log.changes && log.changes.length > 0 && (
+                              <div className="mt-2 space-y-1">
+                                {log.changes.map((change, cIndex) => (
+                                  <div key={cIndex} className="text-xs bg-white/50 rounded px-2 py-1 flex items-center gap-2">
+                                    <span className="font-medium text-slate-600">{change.field}:</span>
+                                    {change.old_value && (
+                                      <span className="line-through text-red-500/70">{String(change.old_value)}</span>
+                                    )}
+                                    <span className="text-emerald-600">→ {String(change.new_value)}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                            
+                            {/* Metadata comment */}
+                            {(log.metadata?.comment || log.metadata?.reason) && (
+                              <div className="mt-2 p-2 bg-blue-50 rounded border-l-2 border-blue-300 text-sm">
+                                <span className="text-blue-700">{log.metadata.comment || log.metadata.reason}</span>
+                              </div>
+                            )}
+                          </div>
                         </div>
-                        <p className="text-sm text-muted-foreground">{log.description}</p>
-                        {log.comment && (
-                          <p className="text-sm mt-1 p-2 bg-blue-50 rounded border-l-2 border-blue-200">
-                            💬 {log.comment}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  ))}
+                      );
+                    })}
+                  </div>
                 </div>
               )}
             </TabsContent>
