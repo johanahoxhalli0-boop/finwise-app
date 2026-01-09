@@ -9605,6 +9605,7 @@ def _get_audit_details(action_type: str, metadata: dict) -> str:
         "WORKITEM_SUBMITTED": "U dërgua për kontroll",
         "WORKITEM_APPROVED": f"U aprovua nga {metadata.get('approved_by', 'menaxheri')}",
         "WORKITEM_REJECTED": f"U refuzua: {metadata.get('reason', '')}",
+        "WORKITEM_EDITED": f"U rregullua nga {metadata.get('actor_name', 'N/A')}",
         "WORKITEM_UPDATED": "U përditësua",
         "INVOICE_ADDED": f"U shtua faturë: {metadata.get('invoice_id', '')}",
         "INVOICE_REMOVED": f"U hoq faturë: {metadata.get('invoice_id', '')}",
