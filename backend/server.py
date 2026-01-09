@@ -8880,7 +8880,7 @@ async def reject_firm_work_item(work_item_id: str, user_id: str, comment: str):
     
     now = datetime.now(timezone.utc)
     
-    # Update status
+    # Update status with rejected_by info
     await db.work_items.update_one(
         {"id": work_item_id},
         {"$set": {
@@ -8889,6 +8889,9 @@ async def reject_firm_work_item(work_item_id: str, user_id: str, comment: str):
             "reviewed_by_name": user.get("name", ""),
             "reviewed_at": now.isoformat(),
             "rejection_comment": comment,
+            "rejected_by_user_id": user_id,
+            "rejected_by_name": user.get("name", ""),
+            "rejected_at": now.isoformat(),
             "updated_at": now.isoformat()
         }}
     )
