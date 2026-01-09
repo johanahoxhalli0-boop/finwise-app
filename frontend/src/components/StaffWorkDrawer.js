@@ -291,7 +291,7 @@ const WorkItemDetail = ({ item, userId, onClose, onRefresh, userRole, isOwner })
                   </Button>
                 </div>
                 <p className="text-xs text-muted-foreground mt-2 text-center">
-                  Pas ruajtjes, statusi do të bëhet "Për Kontroll"
+                  Pas ruajtjes, statusi do të bëhet &ldquo;Për Kontroll&rdquo;
                 </p>
               </div>
             )}
