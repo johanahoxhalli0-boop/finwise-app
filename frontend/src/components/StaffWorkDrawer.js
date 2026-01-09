@@ -8,7 +8,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { useToast } from '@/hooks/use-toast';
 import { 
   User, Calendar, FileText, CheckCircle2, XCircle, Clock, AlertCircle,
-  Loader2, ChevronRight, History, Receipt, Building2
+  Loader2, ChevronRight, History, Receipt, Building2, Edit3, Save
 } from 'lucide-react';
 import axios from 'axios';
 
@@ -28,11 +28,13 @@ const StatusBadge = ({ status }) => {
 };
 
 // Work Item Detail Panel
-const WorkItemDetail = ({ item, userId, onClose, onRefresh }) => {
+const WorkItemDetail = ({ item, userId, onClose, onRefresh, userRole, isOwner }) => {
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [comment, setComment] = useState('');
   const [auditLog, setAuditLog] = useState([]);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editDescription, setEditDescription] = useState('');
   const [auditLoading, setAuditLoading] = useState(false);
 
   // Fetch audit log for this work item
