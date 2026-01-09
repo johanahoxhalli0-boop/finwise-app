@@ -232,10 +232,81 @@ const WorkItemDetail = ({ item, userId, onClose, onRefresh, userRole, isOwner })
                   Arsyeja e refuzimit
                 </div>
                 <p className="text-sm text-red-600">{item.rejection_comment}</p>
+                {item.rejected_by_name && (
+                  <p className="text-xs text-red-500 mt-1">
+                    Refuzuar nga: {item.rejected_by_name} • {item.rejected_at ? new Date(item.rejected_at).toLocaleString('sq-AL') : ''}
+                  </p>
+                )}
               </div>
             )}
 
-            {/* Review Section - Only for SUBMITTED items */}
+            {/* Edit Section - Only for REJECTED items (OWNER or item creator) */}
+            {canEdit && !isEditing && (
+              <div className="border-t pt-4 mt-4">
+                <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
+                  <p className="text-sm text-amber-800 mb-3">
+                    Kjo punë është refuzuar. Mund ta korrigjoni dhe ta ridërgoni për kontroll.
+                  </p>
+                  <Button
+                    className="w-full bg-amber-600 hover:bg-amber-700"
+                    onClick={() => {
+                      setIsEditing(true);
+                      setEditDescription(item.description || '');
+                    }}
+                  >
+                    <Edit3 className="w-4 h-4 mr-2" />
+                    Edit / Rregullo
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* Editing Mode - For REJECTED items */}
+            {canEdit && isEditing && (
+              <div className="border-t pt-4 mt-4">
+                <h4 className="text-sm font-medium mb-2">Korrigjo punën</h4>
+                <Textarea
+                  value={editDescription}
+                  onChange={(e) => setEditDescription(e.target.value)}
+                  placeholder="Përshkruaj korrigjimin ose shto shënime..."
+                  rows={3}
+                  className="mb-3"
+                />
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    onClick={() => setIsEditing(false)}
+                    disabled={loading}
+                    className="flex-1"
+                  >
+                    Anulo
+                  </Button>
+                  <Button
+                    className="flex-1 bg-emerald-600 hover:bg-emerald-700"
+                    onClick={handleSaveEdit}
+                    disabled={loading}
+                  >
+                    {loading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
+                    Ruaj & Ridërgo
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground mt-2 text-center">
+                  Pas ruajtjes, statusi do të bëhet "Për Kontroll"
+                </p>
+              </div>
+            )}
+
+            {/* Read-only notice for APPROVED items */}
+            {isReadOnly && (
+              <div className="border-t pt-4 mt-4">
+                <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-center">
+                  <CheckCircle2 className="w-5 h-5 text-emerald-600 mx-auto mb-1" />
+                  <p className="text-sm text-emerald-700">Kjo punë është aprovuar dhe nuk mund të editohet.</p>
+                </div>
+              </div>
+            )}
+
+            {/* Review Section - Only for SUBMITTED items and OWNER */}
             {canReview && (
               <div className="border-t pt-4 mt-4">
                 <h4 className="text-sm font-medium mb-2">Vlerëso punën</h4>
