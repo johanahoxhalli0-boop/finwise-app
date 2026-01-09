@@ -125,9 +125,37 @@ const WorkItemDetail = ({ item, userId, onClose, onRefresh, userRole, isOwner })
     }
   };
 
+  // Handle edit for rejected work items
+  const handleSaveEdit = async () => {
+    setLoading(true);
+    try {
+      await axios.post(`${API}/firm/work-items/${item.id}/edit`, 
+        { description: editDescription },
+        { params: { user_id: userId } }
+      );
+      toast({ 
+        title: "✅ U ruajt", 
+        description: "Puna u kthye në 'Për Kontroll'." 
+      });
+      setIsEditing(false);
+      onRefresh?.();
+      onClose();
+    } catch (err) {
+      toast({ 
+        title: "Gabim", 
+        description: err.response?.data?.detail || "Nuk u ruajt", 
+        variant: "destructive" 
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
   if (!item) return null;
 
-  const canReview = item.status === 'SUBMITTED';
+  const canReview = item.status === 'SUBMITTED' && isOwner;
+  const canEdit = item.status === 'REJECTED' && (isOwner || item.created_by_user_id === userId);
+  const isReadOnly = item.status === 'APPROVED';
 
   // Mock invoice data from summary
   const invoiceStats = {
