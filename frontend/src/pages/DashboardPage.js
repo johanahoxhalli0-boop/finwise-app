@@ -2919,6 +2919,8 @@ const DashboardPage = () => {
         staffMember={firmStaff.find(m => m.user_id === selectedStaffId)}
         workItems={staffWorkItems}
         userId={CURRENT_USER_ID}
+        userRole={userRole}
+        isOwner={isKontabilistPro}
         onRefresh={() => {
           fetchStaffWorkItems(selectedStaffId);
           fetchFirmActivity();
@@ -2938,6 +2940,8 @@ const DashboardPage = () => {
         } : null}
         workItems={selectedActivityItem ? [selectedActivityItem] : []}
         userId={CURRENT_USER_ID}
+        userRole={userRole}
+        isOwner={isKontabilistPro}
         onRefresh={() => {
           fetchFirmActivity();
         }}
