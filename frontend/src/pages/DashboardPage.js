@@ -2783,6 +2783,46 @@ const DashboardPage = () => {
               </div>
             )}
           </div>
+            </TabsContent>
+
+            {/* HISTORIA TAB */}
+            <TabsContent value="historia" className="py-4 space-y-4">
+              {auditLogsLoading ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                </div>
+              ) : invoiceAuditLogs.length === 0 ? (
+                <div className="text-center py-8">
+                  <History className="w-12 h-12 mx-auto text-muted-foreground mb-3" />
+                  <p className="text-muted-foreground">Asnjë histori e disponueshme</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {invoiceAuditLogs.map((log, index) => (
+                    <div key={index} className="flex items-start gap-3 p-3 bg-muted/30 rounded-lg">
+                      <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
+                        <UserCircle className="w-4 h-4 text-blue-600" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="font-medium text-sm">{log.action_type}</span>
+                          <span className="text-xs text-muted-foreground">
+                            {new Date(log.timestamp).toLocaleString('sq-AL')}
+                          </span>
+                        </div>
+                        <p className="text-sm text-muted-foreground">{log.description}</p>
+                        {log.comment && (
+                          <p className="text-sm mt-1 p-2 bg-blue-50 rounded border-l-2 border-blue-200">
+                            💬 {log.comment}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </TabsContent>
+          </Tabs>
 
           <DialogFooter className="flex gap-2">
             {editMode ? (
