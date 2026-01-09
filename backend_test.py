@@ -1305,9 +1305,63 @@ def test_rejected_edit_approved_workflow():
     else:
         results.add_result("STAFF edit own rejected work item - SUCCESS", False, "No rejected work item ID available")
     
-    # Test 5: Try to edit someone else's work item (should fail for STAFF)
-    print("\n5. Testing STAFF user editing someone else's work item (should fail)...")
-    if rejected_work_item_id:
+    # Test 5: Create another work item to test STAFF editing someone else's work
+    print("\n5. Creating another work item for RBAC testing...")
+    second_work_item_id = None
+    try:
+        work_item_data = {
+            "business_id": "test-business-rbac",
+            "business_name": "Test Business RBAC",
+            "period": "2026-02",
+            "description": "Test work item for RBAC testing"
+        }
+        
+        response = requests.post(
+            f"{BACKEND_URL}/firm/work-items",
+            params={"user_id": STAFF_USER},
+            json=work_item_data,
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            second_work_item_id = data.get("work_item_id")
+            
+            # Submit and reject this item too
+            if second_work_item_id:
+                # Submit
+                requests.post(
+                    f"{BACKEND_URL}/firm/work-items/{second_work_item_id}/submit",
+                    params={"user_id": STAFF_USER},
+                    timeout=30
+                )
+                
+                # Reject
+                requests.post(
+                    f"{BACKEND_URL}/firm/work-items/{second_work_item_id}/reject",
+                    params={"user_id": PRO_USER, "comment": "Test rejection for RBAC"},
+                    timeout=30
+                )
+            
+            results.add_result(
+                "Create second work item for RBAC testing", 
+                second_work_item_id is not None, 
+                f"Second work item created: {second_work_item_id}"
+            )
+        else:
+            results.add_result(
+                "Create second work item for RBAC testing", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Create second work item for RBAC testing", False, f"Exception: {str(e)}")
+    
+    # Test 6: Try to edit someone else's work item (should fail for STAFF)
+    print("\n6. Testing STAFF user editing someone else's work item (should fail)...")
+    if second_work_item_id:
         try:
             # Use a different staff user ID
             other_staff_user = "other-staff-user-001"
@@ -1316,7 +1370,7 @@ def test_rejected_edit_approved_workflow():
             }
             
             response = requests.post(
-                f"{BACKEND_URL}/firm/work-items/{rejected_work_item_id}/edit",
+                f"{BACKEND_URL}/firm/work-items/{second_work_item_id}/edit",
                 params={"user_id": other_staff_user},
                 json=edit_data,
                 timeout=30
@@ -1342,18 +1396,18 @@ def test_rejected_edit_approved_workflow():
         except Exception as e:
             results.add_result("STAFF edit other's work item - BLOCKED (403)", False, f"Exception: {str(e)}")
     else:
-        results.add_result("STAFF edit other's work item - BLOCKED (403)", False, "No rejected work item ID available")
+        results.add_result("STAFF edit other's work item - BLOCKED (403)", False, "No second work item ID available")
     
-    # Test 6: PRO user can edit any work item
-    print("\n6. Testing PRO user can edit any work item...")
-    if rejected_work_item_id:
+    # Test 7: PRO user can edit any work item
+    print("\n7. Testing PRO user can edit any work item...")
+    if second_work_item_id:
         try:
             edit_data = {
                 "description": "PRO user editing any work item"
             }
             
             response = requests.post(
-                f"{BACKEND_URL}/firm/work-items/{rejected_work_item_id}/edit",
+                f"{BACKEND_URL}/firm/work-items/{second_work_item_id}/edit",
                 params={"user_id": PRO_USER},
                 json=edit_data,
                 timeout=30
@@ -1379,7 +1433,7 @@ def test_rejected_edit_approved_workflow():
         except Exception as e:
             results.add_result("PRO user edit any work item - SUCCESS", False, f"Exception: {str(e)}")
     else:
-        results.add_result("PRO user edit any work item - SUCCESS", False, "No rejected work item ID available")
+        results.add_result("PRO user edit any work item - SUCCESS", False, "No second work item ID available")
     
     # Test 7: Try to edit non-REJECTED item (should fail)
     print("\n7. Testing edit on non-REJECTED item (should fail)...")
