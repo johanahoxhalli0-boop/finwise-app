@@ -436,7 +436,9 @@ const StaffWorkDrawer = ({
   staffMember, 
   workItems = [], 
   userId,
-  onRefresh 
+  onRefresh,
+  userRole = 'staff',
+  isOwner = false
 }) => {
   const [selectedWorkItem, setSelectedWorkItem] = useState(null);
 
@@ -469,6 +471,8 @@ const StaffWorkDrawer = ({
             <WorkItemDetail 
               item={selectedWorkItem} 
               userId={userId}
+              userRole={userRole}
+              isOwner={isOwner}
               onClose={() => {
                 setSelectedWorkItem(null);
                 onRefresh?.();
