@@ -2499,7 +2499,21 @@ const DashboardPage = () => {
             </div>
           </DialogHeader>
 
-          <div className="py-4 space-y-4">
+          {/* Tabs: Detajet | Historia */}
+          <Tabs value={invoiceModalTab} onValueChange={setInvoiceModalTab} className="w-full">
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="details" className="flex items-center gap-1.5" data-testid="tab-details">
+                <Receipt className="w-4 h-4" />
+                Detajet
+              </TabsTrigger>
+              <TabsTrigger value="historia" className="flex items-center gap-1.5" data-testid="tab-historia">
+                <History className="w-4 h-4" />
+                Historia
+              </TabsTrigger>
+            </TabsList>
+
+            {/* DETAJET TAB */}
+            <TabsContent value="details" className="py-4 space-y-4">
             {/* Locked Warning for Approved Invoices (Business only) */}
             {!isAccountantOrPro && selectedInvoice?.status === 'Aprovuar' && (
               <div className="flex items-center gap-2 p-3 bg-amber-50 rounded-lg border border-amber-200 text-amber-800 text-sm">
