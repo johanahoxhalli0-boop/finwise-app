@@ -8953,6 +8953,121 @@ async def reject_firm_work_item(work_item_id: str, user_id: str, comment: str):
     }
 
 
+class EditWorkItemRequest(BaseModel):
+    """Request model for editing a rejected work item"""
+    description: Optional[str] = None
+    # Can add more editable fields as needed
+
+
+@api_router.post("/firm/work-items/{work_item_id}/edit")
+async def edit_rejected_work_item(work_item_id: str, request: EditWorkItemRequest, user_id: str):
+    """
+    Edit a REJECTED work item and resubmit for review.
+    - Changes status from REJECTED → SUBMITTED (Për Kontroll)
+    - Clears rejection_comment (but keeps in audit history)
+    - Records edited_by and edited_at
+    
+    AUTHORIZATION:
+    - OWNER/ADMIN can edit any work item in their firm
+    - STAFF can only edit their own work items
+    """
+    await ensure_demo_data()
+    
+    # Get work item
+    work_item = await db.work_items.find_one({"id": work_item_id}, {"_id": 0})
+    if not work_item:
+        raise HTTPException(status_code=404, detail="Puna nuk u gjet")
+    
+    # Verify status is REJECTED
+    if work_item.get("status") != "REJECTED":
+        raise HTTPException(
+            status_code=400,
+            detail="Vetëm punët e refuzuara mund të editohen"
+        )
+    
+    # Get user and verify authorization
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    firm_id = work_item.get("firm_id")
+    
+    # Check membership
+    membership = await db.firm_members.find_one(
+        {"firm_id": firm_id, "user_id": user_id},
+        {"_id": 0}
+    )
+    
+    if not membership:
+        raise HTTPException(status_code=403, detail="Nuk jeni anëtar i kësaj zyre")
+    
+    role_in_firm = membership.get("role_in_firm", "STAFF")
+    
+    # RBAC: STAFF can only edit their own work items
+    if role_in_firm == "STAFF":
+        if work_item.get("created_by_user_id") != user_id:
+            raise HTTPException(
+                status_code=403,
+                detail="Stafi mund të editojë vetëm punët e veta"
+            )
+    
+    now = datetime.now(timezone.utc)
+    
+    # Build update document
+    update_doc = {
+        "status": "SUBMITTED",  # Back to "Për Kontroll"
+        "rejection_comment": None,  # Clear rejection comment
+        "edited_by_user_id": user_id,
+        "edited_by_name": user.get("name", user.get("email", "N/A")),
+        "edited_at": now.isoformat(),
+        "updated_at": now.isoformat(),
+        # Keep rejection history
+        "last_rejection_comment": work_item.get("rejection_comment"),
+        "last_rejected_by": work_item.get("rejected_by_user_id"),
+        "last_rejected_at": work_item.get("rejected_at"),
+    }
+    
+    # Update description if provided
+    if request.description is not None:
+        update_doc["description"] = request.description
+    
+    # Update work item
+    await db.work_items.update_one(
+        {"id": work_item_id},
+        {"$set": update_doc}
+    )
+    
+    # Create audit log entry
+    await db.unified_audit_logs.insert_one({
+        "id": str(uuid.uuid4()),
+        "entity_type": "WORK_ITEM",
+        "entity_id": work_item_id,
+        "action_type": "WORKITEM_EDITED",
+        "changes": [
+            {"field": "status", "from": "REJECTED", "to": "SUBMITTED"},
+            {"field": "edited_by", "to": user.get("name")}
+        ],
+        "metadata": {
+            "actor_name": user.get("name"),
+            "previous_status": "REJECTED",
+            "new_status": "SUBMITTED",
+            "edit_reason": "Korrigjim pas refuzimit"
+        },
+        "actor_user_id": user_id,
+        "created_at": now.isoformat()
+    })
+    
+    logger.info(f"✅ Work item {work_item_id} edited by {user_id}: REJECTED → SUBMITTED")
+    
+    return {
+        "ok": True,
+        "status": "SUBMITTED",
+        "edited_by": user.get("name"),
+        "edited_at": now.isoformat(),
+        "message": "U ruajt. Puna u kthye në 'Për Kontroll'."
+    }
+
+
 # ============================================
 # Staff Invite Endpoints
 # ============================================
