@@ -2866,20 +2866,43 @@ const DashboardPage = () => {
                               <p className="text-sm text-foreground">{log.summary}</p>
                             )}
                             
-                            {/* Field changes */}
-                            {log.changes && log.changes.length > 0 && (
-                              <div className="mt-2 space-y-1">
-                                {log.changes.map((change, cIndex) => (
-                                  <div key={cIndex} className="text-xs bg-white/50 rounded px-2 py-1 flex items-center gap-2">
-                                    <span className="font-medium text-slate-600">{change.field}:</span>
-                                    {change.old_value && (
-                                      <span className="line-through text-red-500/70">{String(change.old_value)}</span>
-                                    )}
-                                    <span className="text-emerald-600">→ {String(change.new_value)}</span>
-                                  </div>
-                                ))}
-                              </div>
-                            )}
+                            {/* Field changes - filter out undefined/null values */}
+                            {log.changes && log.changes.length > 0 && (() => {
+                              // Filter changes that have meaningful values
+                              const validChanges = log.changes.filter(change => {
+                                const newVal = change.new_value;
+                                const oldVal = change.old_value;
+                                // Skip if both are undefined/null/empty
+                                const hasNewValue = newVal !== undefined && newVal !== null && newVal !== '' && newVal !== 'undefined';
+                                const hasOldValue = oldVal !== undefined && oldVal !== null && oldVal !== '' && oldVal !== 'undefined';
+                                return hasNewValue || hasOldValue;
+                              });
+                              
+                              if (validChanges.length === 0) return null;
+                              
+                              return (
+                                <div className="mt-2 space-y-1">
+                                  {validChanges.map((change, cIndex) => {
+                                    const formatValue = (val) => {
+                                      if (val === undefined || val === null || val === '' || val === 'undefined') {
+                                        return '(bosh)';
+                                      }
+                                      return String(val);
+                                    };
+                                    
+                                    return (
+                                      <div key={cIndex} className="text-xs bg-white/50 rounded px-2 py-1 flex items-center gap-2">
+                                        <span className="font-medium text-slate-600">{change.field}:</span>
+                                        {change.old_value && change.old_value !== 'undefined' && (
+                                          <span className="line-through text-red-500/70">{formatValue(change.old_value)}</span>
+                                        )}
+                                        <span className="text-emerald-600">→ {formatValue(change.new_value)}</span>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              );
+                            })()}
                             
                             {/* Metadata comment */}
                             {(log.metadata?.comment || log.metadata?.reason) && (
