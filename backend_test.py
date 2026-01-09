@@ -1106,6 +1106,429 @@ def test_staff_invite_and_work_item_export():
     return results.summary()
 
 
+def test_rejected_edit_approved_workflow():
+    """
+    Test the complete "Refuzuar → Edit → Për Kontroll → Aprovuar" workflow for work items.
+    
+    This tests the specific workflow requested:
+    1. Edit Rejected Work Item (POST /api/firm/work-items/{id}/edit)
+    2. Reject Workflow Records Correct Data
+    3. Audit Log (GET /api/firm/work-items/{id}/audit-log)
+    4. RBAC for Approve/Reject
+    5. Full Workflow Test
+    """
+    print("\n🔄 TESTING REJECTED → EDIT → APPROVED WORKFLOW")
+    print("=" * 80)
+    
+    results = TestResults()
+    
+    # Test users based on review request
+    PRO_USER = "kontabilist-pro-001"     # Should have OWNER/ADMIN role
+    STAFF_USER = "staff-user-001"        # Should have STAFF role
+    
+    # Variables to store created data
+    created_work_item_id = None
+    rejected_work_item_id = None
+    
+    # Test 1: Create a work item to test with
+    print("\n1. Creating test work item...")
+    try:
+        work_item_data = {
+            "business_id": "test-business-workflow",
+            "business_name": "Test Business Workflow",
+            "period": "2026-01",
+            "description": "Test work item for workflow testing"
+        }
+        
+        response = requests.post(
+            f"{BACKEND_URL}/firm/work-items",
+            params={"user_id": STAFF_USER},
+            json=work_item_data,
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            created_work_item_id = data.get("work_item_id")
+            
+            results.add_result(
+                "Create test work item", 
+                created_work_item_id is not None, 
+                f"Work item created: {created_work_item_id}"
+            )
+        else:
+            results.add_result(
+                "Create test work item", 
+                False, 
+                f"HTTP {response.status_code}: {response.text}",
+                response.text
+            )
+            
+    except Exception as e:
+        results.add_result("Create test work item", False, f"Exception: {str(e)}")
+    
+    # Test 2: Submit work item for review
+    print("\n2. Submitting work item for review...")
+    if created_work_item_id:
+        try:
+            response = requests.post(
+                f"{BACKEND_URL}/firm/work-items/{created_work_item_id}/submit",
+                params={"user_id": STAFF_USER},
+                timeout=30
+            )
+            
+            if response.status_code == 200:
+                results.add_result(
+                    "Submit work item for review", 
+                    True, 
+                    "Work item submitted successfully"
+                )
+            else:
+                results.add_result(
+                    "Submit work item for review", 
+                    False, 
+                    f"HTTP {response.status_code}: {response.text}",
+                    response.text
+                )
+                
+        except Exception as e:
+            results.add_result("Submit work item for review", False, f"Exception: {str(e)}")
+    else:
+        results.add_result("Submit work item for review", False, "No work item ID available")
+    
+    # Test 3: Reject work item with reason (PRO user)
+    print("\n3. Testing reject workflow records correct data...")
+    if created_work_item_id:
+        try:
+            reject_comment = "Të dhënat nuk janë të plota. Ju lutem shtoni më shumë detaje."
+            
+            response = requests.post(
+                f"{BACKEND_URL}/firm/work-items/{created_work_item_id}/reject",
+                params={"user_id": PRO_USER, "comment": reject_comment},
+                timeout=30
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                status = data.get("status")
+                
+                # Now get the work item to verify rejection data
+                get_response = requests.get(
+                    f"{BACKEND_URL}/work-items",
+                    params={"user_id": PRO_USER},
+                    timeout=30
+                )
+                
+                if get_response.status_code == 200:
+                    work_items = get_response.json().get("work_items", [])
+                    rejected_item = None
+                    
+                    for item in work_items:
+                        if item.get("id") == created_work_item_id:
+                            rejected_item = item
+                            break
+                    
+                    if rejected_item:
+                        has_rejected_by = rejected_item.get("rejected_by_user_id") == PRO_USER
+                        has_rejected_name = rejected_item.get("rejected_by_name") is not None
+                        has_rejected_at = rejected_item.get("rejected_at") is not None
+                        has_rejection_comment = rejected_item.get("rejection_comment") == reject_comment
+                        
+                        results.add_result(
+                            "Reject workflow records correct data", 
+                            has_rejected_by and has_rejected_name and has_rejected_at and has_rejection_comment, 
+                            f"rejected_by_user_id: {has_rejected_by}, rejected_by_name: {has_rejected_name}, rejected_at: {has_rejected_at}, rejection_comment: {has_rejection_comment}"
+                        )
+                        
+                        rejected_work_item_id = created_work_item_id
+                    else:
+                        results.add_result(
+                            "Reject workflow records correct data", 
+                            False, 
+                            "Could not find rejected work item"
+                        )
+                else:
+                    results.add_result(
+                        "Reject workflow records correct data", 
+                        False, 
+                        f"Failed to get work items: {get_response.status_code}"
+                    )
+            else:
+                results.add_result(
+                    "Reject workflow records correct data", 
+                    False, 
+                    f"HTTP {response.status_code}: {response.text}",
+                    response.text
+                )
+                
+        except Exception as e:
+            results.add_result("Reject workflow records correct data", False, f"Exception: {str(e)}")
+    else:
+        results.add_result("Reject workflow records correct data", False, "No work item ID available")
+    
+    # Test 4: Edit rejected work item (STAFF user - own item)
+    print("\n4. Testing edit rejected work item (STAFF user - own item)...")
+    if rejected_work_item_id:
+        try:
+            edit_data = {
+                "description": "Updated description after rejection feedback"
+            }
+            
+            response = requests.post(
+                f"{BACKEND_URL}/firm/work-items/{rejected_work_item_id}/edit",
+                params={"user_id": STAFF_USER},
+                json=edit_data,
+                timeout=30
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                status = data.get("status")
+                edited_by = data.get("edited_by")
+                edited_at = data.get("edited_at")
+                
+                results.add_result(
+                    "STAFF edit own rejected work item - SUCCESS", 
+                    status == "SUBMITTED" and edited_by is not None and edited_at is not None, 
+                    f"Status: {status}, edited_by: {edited_by}, edited_at: {edited_at}"
+                )
+            else:
+                results.add_result(
+                    "STAFF edit own rejected work item - SUCCESS", 
+                    False, 
+                    f"HTTP {response.status_code}: {response.text}",
+                    response.text
+                )
+                
+        except Exception as e:
+            results.add_result("STAFF edit own rejected work item - SUCCESS", False, f"Exception: {str(e)}")
+    else:
+        results.add_result("STAFF edit own rejected work item - SUCCESS", False, "No rejected work item ID available")
+    
+    # Test 5: Try to edit someone else's work item (should fail for STAFF)
+    print("\n5. Testing STAFF user editing someone else's work item (should fail)...")
+    if rejected_work_item_id:
+        try:
+            # Use a different staff user ID
+            other_staff_user = "other-staff-user-001"
+            edit_data = {
+                "description": "Trying to edit someone else's work"
+            }
+            
+            response = requests.post(
+                f"{BACKEND_URL}/firm/work-items/{rejected_work_item_id}/edit",
+                params={"user_id": other_staff_user},
+                json=edit_data,
+                timeout=30
+            )
+            
+            if response.status_code == 403:
+                response_text = response.text
+                expected_message = "Stafi mund të editojë vetëm punët e veta"
+                
+                results.add_result(
+                    "STAFF edit other's work item - BLOCKED (403)", 
+                    expected_message in response_text, 
+                    f"403 Forbidden: {response_text}"
+                )
+            else:
+                results.add_result(
+                    "STAFF edit other's work item - BLOCKED (403)", 
+                    False, 
+                    f"Expected 403, got {response.status_code}: {response.text}",
+                    response.text
+                )
+                
+        except Exception as e:
+            results.add_result("STAFF edit other's work item - BLOCKED (403)", False, f"Exception: {str(e)}")
+    else:
+        results.add_result("STAFF edit other's work item - BLOCKED (403)", False, "No rejected work item ID available")
+    
+    # Test 6: PRO user can edit any work item
+    print("\n6. Testing PRO user can edit any work item...")
+    if rejected_work_item_id:
+        try:
+            edit_data = {
+                "description": "PRO user editing any work item"
+            }
+            
+            response = requests.post(
+                f"{BACKEND_URL}/firm/work-items/{rejected_work_item_id}/edit",
+                params={"user_id": PRO_USER},
+                json=edit_data,
+                timeout=30
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                status = data.get("status")
+                
+                results.add_result(
+                    "PRO user edit any work item - SUCCESS", 
+                    status == "SUBMITTED", 
+                    f"Status: {status}"
+                )
+            else:
+                results.add_result(
+                    "PRO user edit any work item - SUCCESS", 
+                    False, 
+                    f"HTTP {response.status_code}: {response.text}",
+                    response.text
+                )
+                
+        except Exception as e:
+            results.add_result("PRO user edit any work item - SUCCESS", False, f"Exception: {str(e)}")
+    else:
+        results.add_result("PRO user edit any work item - SUCCESS", False, "No rejected work item ID available")
+    
+    # Test 7: Try to edit non-REJECTED item (should fail)
+    print("\n7. Testing edit on non-REJECTED item (should fail)...")
+    if rejected_work_item_id:
+        try:
+            # The item should now be SUBMITTED after editing, so this should fail
+            edit_data = {
+                "description": "Trying to edit non-rejected item"
+            }
+            
+            response = requests.post(
+                f"{BACKEND_URL}/firm/work-items/{rejected_work_item_id}/edit",
+                params={"user_id": STAFF_USER},
+                json=edit_data,
+                timeout=30
+            )
+            
+            if response.status_code == 400:
+                response_text = response.text
+                expected_message = "Vetëm punët e refuzuara mund të editohen"
+                
+                results.add_result(
+                    "Edit non-REJECTED item - BLOCKED (400)", 
+                    expected_message in response_text, 
+                    f"400 Bad Request: {response_text}"
+                )
+            else:
+                results.add_result(
+                    "Edit non-REJECTED item - BLOCKED (400)", 
+                    False, 
+                    f"Expected 400, got {response.status_code}: {response.text}",
+                    response.text
+                )
+                
+        except Exception as e:
+            results.add_result("Edit non-REJECTED item - BLOCKED (400)", False, f"Exception: {str(e)}")
+    else:
+        results.add_result("Edit non-REJECTED item - BLOCKED (400)", False, "No work item ID available")
+    
+    # Test 8: RBAC for Approve (only OWNER/ADMIN can approve, not STAFF)
+    print("\n8. Testing RBAC for Approve (STAFF should be blocked)...")
+    if rejected_work_item_id:
+        try:
+            response = requests.post(
+                f"{BACKEND_URL}/firm/work-items/{rejected_work_item_id}/approve",
+                params={"user_id": STAFF_USER},
+                timeout=30
+            )
+            
+            if response.status_code == 403:
+                response_text = response.text
+                expected_message = "Vetëm menaxherët PRO mund të aprovuojnë"
+                
+                results.add_result(
+                    "STAFF approve - BLOCKED (403)", 
+                    expected_message in response_text, 
+                    f"403 Forbidden: {response_text}"
+                )
+            else:
+                results.add_result(
+                    "STAFF approve - BLOCKED (403)", 
+                    False, 
+                    f"Expected 403, got {response.status_code}: {response.text}",
+                    response.text
+                )
+                
+        except Exception as e:
+            results.add_result("STAFF approve - BLOCKED (403)", False, f"Exception: {str(e)}")
+    else:
+        results.add_result("STAFF approve - BLOCKED (403)", False, "No work item ID available")
+    
+    # Test 9: PRO user can approve SUBMITTED items
+    print("\n9. Testing PRO user can approve SUBMITTED items...")
+    if rejected_work_item_id:
+        try:
+            response = requests.post(
+                f"{BACKEND_URL}/firm/work-items/{rejected_work_item_id}/approve",
+                params={"user_id": PRO_USER, "comment": "Approved after corrections"},
+                timeout=30
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                status = data.get("status")
+                
+                results.add_result(
+                    "PRO user approve SUBMITTED item - SUCCESS", 
+                    status == "APPROVED", 
+                    f"Status: {status}"
+                )
+            else:
+                results.add_result(
+                    "PRO user approve SUBMITTED item - SUCCESS", 
+                    False, 
+                    f"HTTP {response.status_code}: {response.text}",
+                    response.text
+                )
+                
+        except Exception as e:
+            results.add_result("PRO user approve SUBMITTED item - SUCCESS", False, f"Exception: {str(e)}")
+    else:
+        results.add_result("PRO user approve SUBMITTED item - SUCCESS", False, "No work item ID available")
+    
+    # Test 10: Get audit log for complete workflow history
+    print("\n10. Testing audit log shows complete history...")
+    if rejected_work_item_id:
+        try:
+            response = requests.get(
+                f"{BACKEND_URL}/firm/work-items/{rejected_work_item_id}/audit-log",
+                params={"user_id": PRO_USER},
+                timeout=30
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                audit_log = data.get("audit_log", [])
+                
+                # Check for expected actions in audit log
+                actions = [entry.get("action") for entry in audit_log]
+                
+                has_created = any("CREATED" in action for action in actions)
+                has_submitted = any("SUBMITTED" in action for action in actions)
+                has_rejected = any("REJECTED" in action for action in actions)
+                has_edited = any("EDITED" in action for action in actions)
+                has_approved = any("APPROVED" in action for action in actions)
+                
+                complete_workflow = has_created and has_submitted and has_rejected and has_edited and has_approved
+                
+                results.add_result(
+                    "Audit log shows complete workflow history", 
+                    complete_workflow, 
+                    f"Actions found: {actions}, Complete: {complete_workflow}"
+                )
+            else:
+                results.add_result(
+                    "Audit log shows complete workflow history", 
+                    False, 
+                    f"HTTP {response.status_code}: {response.text}",
+                    response.text
+                )
+                
+        except Exception as e:
+            results.add_result("Audit log shows complete workflow history", False, f"Exception: {str(e)}")
+    else:
+        results.add_result("Audit log shows complete workflow history", False, "No work item ID available")
+    
+    return results.summary()
+
+
 def main():
     """Run all backend tests"""
     print("🧪 KONTABILIST PRO BACKEND TESTING SUITE")
@@ -1113,7 +1536,12 @@ def main():
     
     all_passed = True
     
-    # Run Staff Invite and Work Item Export tests (NEW)
+    # Run the new Rejected → Edit → Approved workflow tests (PRIORITY)
+    print("\n🔄 Running Rejected → Edit → Approved Workflow Tests...")
+    workflow_passed = test_rejected_edit_approved_workflow()
+    all_passed = all_passed and workflow_passed
+    
+    # Run Staff Invite and Work Item Export tests
     print("\n👥 Running Staff Invite & Work Item Export Tests...")
     staff_invite_passed = test_staff_invite_and_work_item_export()
     all_passed = all_passed and staff_invite_passed
@@ -1132,11 +1560,14 @@ def main():
     print("\n" + "=" * 80)
     if all_passed:
         print("🎉 ALL BACKEND TESTS PASSED!")
+        print("✅ Rejected → Edit → Approved Workflow: Working correctly")
         print("✅ Staff Invite & Work Item Export: Working correctly")
         print("✅ Staff Management Feature: Working correctly")
         print("✅ Notification Segregation: Security verified")
     else:
         print("❌ SOME TESTS FAILED")
+        if not workflow_passed:
+            print("🚨 Rejected → Edit → Approved Workflow: FAILED")
         if not staff_invite_passed:
             print("🚨 Staff Invite & Work Item Export: FAILED")
         if not staff_passed:
