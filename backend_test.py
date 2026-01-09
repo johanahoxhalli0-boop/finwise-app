@@ -1435,11 +1435,11 @@ def test_rejected_edit_approved_workflow():
     else:
         results.add_result("PRO user edit any work item - SUCCESS", False, "No second work item ID available")
     
-    # Test 7: Try to edit non-REJECTED item (should fail)
-    print("\n7. Testing edit on non-REJECTED item (should fail)...")
+    # Test 8: Try to edit non-REJECTED item (should fail)
+    print("\n8. Testing edit on non-REJECTED item (should fail)...")
     if rejected_work_item_id:
         try:
-            # The item should now be SUBMITTED after editing, so this should fail
+            # The first item should now be SUBMITTED after editing, so this should fail
             edit_data = {
                 "description": "Trying to edit non-rejected item"
             }
@@ -1473,8 +1473,8 @@ def test_rejected_edit_approved_workflow():
     else:
         results.add_result("Edit non-REJECTED item - BLOCKED (400)", False, "No work item ID available")
     
-    # Test 8: RBAC for Approve (only OWNER/ADMIN can approve, not STAFF)
-    print("\n8. Testing RBAC for Approve (STAFF should be blocked)...")
+    # Test 9: RBAC for Approve (only OWNER/ADMIN can approve, not STAFF)
+    print("\n9. Testing RBAC for Approve (STAFF should be blocked)...")
     if rejected_work_item_id:
         try:
             response = requests.post(
@@ -1505,8 +1505,8 @@ def test_rejected_edit_approved_workflow():
     else:
         results.add_result("STAFF approve - BLOCKED (403)", False, "No work item ID available")
     
-    # Test 9: PRO user can approve SUBMITTED items
-    print("\n9. Testing PRO user can approve SUBMITTED items...")
+    # Test 10: PRO user can approve SUBMITTED items
+    print("\n10. Testing PRO user can approve SUBMITTED items...")
     if rejected_work_item_id:
         try:
             response = requests.post(
@@ -1537,8 +1537,8 @@ def test_rejected_edit_approved_workflow():
     else:
         results.add_result("PRO user approve SUBMITTED item - SUCCESS", False, "No work item ID available")
     
-    # Test 10: Get audit log for complete workflow history
-    print("\n10. Testing audit log shows complete history...")
+    # Test 11: Get audit log for complete workflow history
+    print("\n11. Testing audit log shows complete history...")
     if rejected_work_item_id:
         try:
             response = requests.get(
