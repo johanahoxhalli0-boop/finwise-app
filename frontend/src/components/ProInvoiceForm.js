@@ -131,6 +131,10 @@ const ProInvoiceForm = ({
   const [uploadedAttachment, setUploadedAttachment] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState(null);
+  const [ocrApplied, setOcrApplied] = useState(false);
+  
+  // Track which fields user has manually touched (to avoid overwriting)
+  const [touchedFields, setTouchedFields] = useState({});
 
   // Initialize form when invoice changes
   useEffect(() => {
