@@ -2782,7 +2782,6 @@ const DashboardPage = () => {
                 )}
               </div>
             )}
-          </div>
             </TabsContent>
 
             {/* HISTORIA TAB */}
