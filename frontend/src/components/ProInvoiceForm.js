@@ -501,6 +501,14 @@ const ProInvoiceForm = ({
                 <Badge variant="secondary" className="text-xs">Opsional</Badge>
               </h3>
               
+              {/* OCR Auto-Fill Success Indicator */}
+              {ocrApplied && (
+                <div className="flex items-center gap-2 p-2 bg-purple-50 rounded-md border border-purple-200 text-purple-700 text-sm">
+                  <Sparkles className="w-4 h-4" />
+                  <span>Fushat u plotësuan automatikisht nga OCR. Kontrollo dhe ruaj.</span>
+                </div>
+              )}
+              
               {/* Hidden file input */}
               <input
                 ref={fileInputRef}
@@ -520,7 +528,10 @@ const ProInvoiceForm = ({
                       <p className="text-sm font-medium text-emerald-800">
                         {uploadedAttachment.filename}
                       </p>
-                      <p className="text-xs text-emerald-600">U ngarkua me sukses</p>
+                      <p className="text-xs text-emerald-600">
+                        U ngarkua me sukses
+                        {ocrApplied && ' • OCR u aplikua'}
+                      </p>
                     </div>
                   </div>
                   <Button
