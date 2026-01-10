@@ -624,7 +624,7 @@ const ProInvoiceForm = ({
         
         // If no country from OCR, try to infer from raw text
         if (!detectedCountry) {
-          const rawText = (response.data.raw_text_excerpt || '').toLowerCase();
+          const rawText = (responseData.raw_text_excerpt || '').toLowerCase();
           if (rawText.includes('kosovo') || rawText.includes('kosov') || rawText.includes('prishtina') || rawText.includes('+383')) {
             detectedCountry = 'XK';
           } else if (rawText.includes('albania') || rawText.includes('shqipëri') || rawText.includes('tiranë') || rawText.includes('+355')) {
