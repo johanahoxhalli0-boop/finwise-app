@@ -116,6 +116,14 @@ const DashboardPage = () => {
   const isAccountant = userRole === 'accountant';
   const isKontabilistPro = userRole === 'kontabilist_pro';
   const isAccountantOrPro = isAccountant || isKontabilistPro;
+  const isStaff = userType === 'staff';
+  
+  // STAFF: Rejected work items state
+  const [rejectedWorkItems, setRejectedWorkItems] = useState([]);
+  const [rejectedWorkLoading, setRejectedWorkLoading] = useState(false);
+  const [selectedRejectedItem, setSelectedRejectedItem] = useState(null);
+  const [rejectedItemModalOpen, setRejectedItemModalOpen] = useState(false);
+  const [resubmitLoading, setResubmitLoading] = useState(false);
   
   // Subscription state for trial expiration
   const [subscription, setSubscription] = useState(null);
