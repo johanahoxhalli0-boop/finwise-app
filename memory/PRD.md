@@ -53,3 +53,28 @@ Build a comprehensive invoice management platform for Albanian businesses with:
 - P1: Code refactoring (server.py, DashboardPage.js)
 - P2: Real JWT authentication
 - P2: Real OCR integration
+
+## Session Update (Jan 2026) - STAFF Workflow
+
+### Implemented: "Punë të Refuzuara" (STAFF Dashboard)
+- ✅ New section showing REJECTED work items for STAFF
+- ✅ Red badge "Refuzuar nga Owner" with rejection reason preview
+- ✅ Modal with full rejection details (reason, owner, timestamp)
+- ✅ "Ruaj & Ridërgo" button for resubmission
+- ✅ Status change: REJECTED → SUBMITTED (Për Kontroll)
+- ✅ OWNER sees resubmitted items in pending review
+- ✅ Full cycle: REJECTED → Edit → SUBMITTED → APPROVED
+
+### Status Rules Enforced
+- APROVUAR = read-only for everyone
+- REFUZUAR = editable ONLY by STAFF (own items only)
+- PËR_KONTROLL = read-only, only OWNER can decide
+
+### API Endpoints Used
+- GET /api/work-items?status=REJECTED - STAFF sees rejected items
+- POST /api/firm/work-items/{id}/edit - Resubmit rejected item
+
+### Test Coverage
+- 8 backend tests passed
+- Full workflow cycle verified
+- RBAC: STAFF can only edit own items
