@@ -305,6 +305,58 @@ const DashboardPage = () => {
     }
   }, [CURRENT_USER_ID, isKontabilistPro]);
 
+  // STAFF: Fetch rejected work items
+  const fetchRejectedWorkItems = useCallback(async () => {
+    if (!isStaff) return;
+    
+    setRejectedWorkLoading(true);
+    try {
+      const response = await axios.get(`${API}/work-items`, {
+        params: { 
+          user_id: CURRENT_USER_ID,
+          status: 'REJECTED'
+        }
+      });
+      setRejectedWorkItems(response.data.work_items || []);
+    } catch (err) {
+      console.error('Error fetching rejected work items:', err);
+      setRejectedWorkItems([]);
+    } finally {
+      setRejectedWorkLoading(false);
+    }
+  }, [CURRENT_USER_ID, isStaff]);
+
+  // STAFF: Resubmit rejected work item
+  const handleResubmitWorkItem = async (workItemId, description) => {
+    setResubmitLoading(true);
+    try {
+      const response = await axios.post(`${API}/firm/work-items/${workItemId}/edit`, {
+        description: description || undefined
+      }, {
+        params: { user_id: CURRENT_USER_ID }
+      });
+
+      toast({
+        title: "✅ Puna u ridërgua",
+        description: response.data.message || "Puna u kthye në 'Për Kontroll'",
+      });
+
+      // Close modal and refresh list
+      setRejectedItemModalOpen(false);
+      setSelectedRejectedItem(null);
+      fetchRejectedWorkItems();
+    } catch (err) {
+      console.error('Error resubmitting work item:', err);
+      toast({
+        title: "❌ Gabim",
+        description: err.response?.data?.detail || "Nuk u arrit të ridërgohet puna",
+        variant: "destructive",
+      });
+    } finally {
+      setResubmitLoading(false);
+    }
+  };
+
   // Create staff invite
   const handleCreateStaffInvite = async () => {
     if (!inviteEmail.trim()) {
