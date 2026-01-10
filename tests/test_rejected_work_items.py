@@ -273,11 +273,13 @@ class TestFullWorkflow:
         assert submit_response.status_code == 200
         print(f"Step 2: Submitted for review")
         
-        # Step 3: OWNER rejects it
+        # Step 3: OWNER rejects it (comment is a query param)
         reject_response = requests.post(
             f"{BASE_URL}/api/firm/work-items/{work_item_id}/reject",
-            params={"user_id": OWNER_USER_ID},
-            json={"comment": "Të dhënat nuk janë të plota. Ju lutem shtoni më shumë detaje."}
+            params={
+                "user_id": OWNER_USER_ID,
+                "comment": "Të dhënat nuk janë të plota. Ju lutem shtoni më shumë detaje."
+            }
         )
         assert reject_response.status_code == 200
         assert reject_response.json()["status"] == "REJECTED"
