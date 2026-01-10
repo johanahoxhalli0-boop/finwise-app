@@ -743,7 +743,7 @@ const ProInvoiceForm = ({
                 <Input
                   type="date"
                   value={form.invoice_date}
-                  onChange={(e) => setForm({ ...form, invoice_date: e.target.value })}
+                  onChange={(e) => handleFieldChange('invoice_date', e.target.value)}
                   className={validation.invoice_date ? 'border-red-500' : ''}
                 />
               </div>
