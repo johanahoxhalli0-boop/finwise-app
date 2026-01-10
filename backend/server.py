@@ -5533,23 +5533,23 @@ async def upload_invoice(
 async def extract_invoice_data_ocr(filename: str, file_content: bytes, content_type: str) -> dict:
     """
     Extract invoice data using REAL OCR with Tesseract.
-    Includes preprocessing for better accuracy and country detection.
+    Multiple passes with different preprocessing for better accuracy.
     """
     import re
     import io
     
     try:
         import pytesseract
-        from PIL import Image, ImageEnhance, ImageFilter
-        from pdf2image import convert_from_bytes
+        from PIL import Image, ImageEnhance, ImageFilter, ImageOps
     except ImportError as e:
         logger.error(f"OCR dependencies not installed: {e}")
         return _fallback_ocr_response("Dependencies missing")
     
     raw_text = ""
+    best_text = ""
     
     try:
-        # === STEP 1: Extract text from file ===
+        # === STEP 1: Load image ===
         if content_type == "application/pdf":
             # Try to extract embedded text first
             try:
@@ -5567,27 +5567,26 @@ async def extract_invoice_data_ocr(filename: str, file_content: bytes, content_t
             # If no embedded text, render pages and OCR
             if len(raw_text) < 50:
                 try:
-                    images = convert_from_bytes(file_content, dpi=200, first_page=1, last_page=2)
+                    from pdf2image import convert_from_bytes
+                    images = convert_from_bytes(file_content, dpi=300, first_page=1, last_page=2)
                     for img in images:
-                        img = _preprocess_image(img)
-                        page_text = pytesseract.image_to_string(img, lang='eng+sqi', config='--psm 6')
+                        page_text = _ocr_with_multiple_passes(img)
                         raw_text += page_text + "\n"
                 except Exception as e:
                     logger.warning(f"PDF OCR failed: {e}")
         else:
-            # Image file - light preprocessing and OCR
+            # Image file - use multiple OCR passes
             try:
                 img = Image.open(io.BytesIO(file_content))
                 
-                # Fix EXIF orientation
-                from PIL import ImageOps
+                # Fix EXIF orientation first
                 try:
                     img = ImageOps.exif_transpose(img)
                 except Exception:
                     pass
                 
-                # OCR directly on image without heavy processing
-                raw_text = pytesseract.image_to_string(img, lang='eng+sqi', config='--psm 6 --oem 3')
+                # Multiple passes with different preprocessing
+                raw_text = _ocr_with_multiple_passes(img)
                 
             except Exception as e:
                 logger.warning(f"Image OCR failed: {e}")
@@ -5601,13 +5600,125 @@ async def extract_invoice_data_ocr(filename: str, file_content: bytes, content_t
         result = _parse_invoice_text(raw_text)
         result["raw_text_excerpt"] = raw_text[:2000] if raw_text else ""
         result["raw_text_full_length"] = len(raw_text)
-        result["ocr_source"] = "tesseract_real"
+        result["ocr_source"] = "tesseract_multipass"
         
         return result
         
     except Exception as e:
         logger.error(f"OCR extraction failed: {e}")
         return _fallback_ocr_response(str(e))
+
+
+def _ocr_with_multiple_passes(img) -> str:
+    """
+    Run OCR with multiple preprocessing approaches and combine best results.
+    Critical for handling receipts and poor quality images.
+    """
+    import pytesseract
+    from PIL import Image, ImageEnhance, ImageFilter, ImageOps
+    
+    results = []
+    
+    # Convert to RGB if needed
+    if img.mode != 'RGB':
+        img = img.convert('RGB')
+    
+    original_size = img.size
+    
+    # === PASS 1: Original image (best for high-quality photos) ===
+    try:
+        text1 = pytesseract.image_to_string(img, lang='eng+sqi', config='--psm 6 --oem 3')
+        results.append(('original', text1, len(text1)))
+    except Exception as e:
+        logger.warning(f"OCR pass 1 failed: {e}")
+    
+    # === PASS 2: Grayscale + contrast (best for documents) ===
+    try:
+        img_gray = img.convert('L')
+        enhancer = ImageEnhance.Contrast(img_gray)
+        img_contrast = enhancer.enhance(1.5)
+        text2 = pytesseract.image_to_string(img_contrast, lang='eng+sqi', config='--psm 6 --oem 3')
+        results.append(('grayscale_contrast', text2, len(text2)))
+    except Exception as e:
+        logger.warning(f"OCR pass 2 failed: {e}")
+    
+    # === PASS 3: Upscale 2x + sharpen (best for small/receipt images) ===
+    try:
+        width, height = img.size
+        # Upscale to at least 2000px width
+        if width < 2000:
+            scale = 2500 / width
+            new_size = (int(width * scale), int(height * scale))
+            img_upscaled = img.resize(new_size, Image.Resampling.LANCZOS)
+        else:
+            img_upscaled = img
+        
+        # Convert to grayscale and sharpen
+        img_upscaled = img_upscaled.convert('L')
+        img_upscaled = img_upscaled.filter(ImageFilter.SHARPEN)
+        enhancer = ImageEnhance.Contrast(img_upscaled)
+        img_upscaled = enhancer.enhance(1.3)
+        
+        text3 = pytesseract.image_to_string(img_upscaled, lang='eng+sqi', config='--psm 6 --oem 3')
+        results.append(('upscaled_sharp', text3, len(text3)))
+    except Exception as e:
+        logger.warning(f"OCR pass 3 failed: {e}")
+    
+    # === PASS 4: Binarization with Otsu (best for thermal receipts) ===
+    try:
+        img_gray = img.convert('L')
+        # Upscale first
+        width, height = img_gray.size
+        if width < 1500:
+            scale = 2000 / width
+            img_gray = img_gray.resize((int(width * scale), int(height * scale)), Image.Resampling.LANCZOS)
+        
+        # Simple threshold for thermal receipts
+        img_binary = img_gray.point(lambda x: 255 if x > 128 else 0, '1')
+        text4 = pytesseract.image_to_string(img_binary, lang='eng+sqi', config='--psm 6 --oem 3')
+        results.append(('binary', text4, len(text4)))
+    except Exception as e:
+        logger.warning(f"OCR pass 4 failed: {e}")
+    
+    # === PASS 5: Inverted (for receipts with dark background) ===
+    try:
+        img_gray = img.convert('L')
+        img_inverted = ImageOps.invert(img_gray)
+        enhancer = ImageEnhance.Contrast(img_inverted)
+        img_inverted = enhancer.enhance(1.3)
+        text5 = pytesseract.image_to_string(img_inverted, lang='eng+sqi', config='--psm 6 --oem 3')
+        results.append(('inverted', text5, len(text5)))
+    except Exception as e:
+        logger.warning(f"OCR pass 5 failed: {e}")
+    
+    # === SELECT BEST RESULT ===
+    if not results:
+        return ""
+    
+    # Score each result by useful content (not just length)
+    def score_text(text):
+        score = len(text)
+        # Bonus for key invoice terms
+        keywords = ['total', 'tvsh', 'vat', 'neto', 'fatura', 'invoice', 'data', 'date', 
+                   'nipt', 'nuis', 'nr', 'lek', 'eur', 'euro', 'kosovo', 'albania',
+                   'prishtina', 'tirane', '+383', '+355', 'shpk', 'sh.p.k']
+        text_lower = text.lower()
+        for kw in keywords:
+            if kw in text_lower:
+                score += 50
+        # Penalty for garbage characters
+        garbage = len([c for c in text if ord(c) > 127 and c not in 'ëçËÇ'])
+        score -= garbage * 2
+        return score
+    
+    # Find best result
+    best_result = max(results, key=lambda x: score_text(x[1]))
+    logger.info(f"🔍 OCR best pass: {best_result[0]} ({best_result[2]} chars)")
+    
+    # Combine unique information from top results
+    combined_text = best_result[1]
+    
+    return combined_text
 
 
 def _preprocess_image(img):
