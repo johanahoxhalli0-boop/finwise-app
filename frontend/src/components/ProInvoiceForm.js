@@ -910,14 +910,22 @@ const ProInvoiceForm = ({
 
               {/* Net Amount */}
               <div className="space-y-1">
-                <Label className="text-xs">Shuma pa TVSH *</Label>
+                <Label className="text-xs flex items-center gap-1">
+                  Shuma pa TVSH *
+                  {lowConfidenceFields.net_amount && (
+                    <span className="text-amber-500 text-[10px] flex items-center gap-0.5">
+                      <AlertTriangle className="w-3 h-3" />
+                      Verifiko
+                    </span>
+                  )}
+                </Label>
                 <div className="relative">
                   <Input
                     type="number"
                     step="0.01"
                     value={form.net_amount}
                     onChange={(e) => handleFieldChange('net_amount', e.target.value)}
-                    className={`pr-8 ${validation.net_amount ? 'border-red-500' : ''}`}
+                    className={`pr-8 ${validation.net_amount ? 'border-red-500' : ''} ${lowConfidenceFields.net_amount ? 'border-amber-300 bg-amber-50' : ''}`}
                     placeholder="0.00"
                   />
                   <span className="absolute right-2 top-2 text-sm text-muted-foreground">{currencySymbol}</span>
