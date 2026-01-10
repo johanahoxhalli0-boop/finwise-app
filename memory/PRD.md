@@ -78,3 +78,32 @@ Build a comprehensive invoice management platform for Albanian businesses with:
 - 8 backend tests passed
 - Full workflow cycle verified
 - RBAC: STAFF can only edit own items
+
+## Session Update (Jan 2026) - OCR Improvements
+
+### Real OCR Implementation
+- ✅ Replaced mock OCR with real Tesseract OCR
+- ✅ Image preprocessing: grayscale, contrast, sharpen, denoise, binarization
+- ✅ PDF support: extracts embedded text or renders pages for OCR
+- ✅ Robust amount parsing: handles "1.003,82" / "1,003.82" / "1250 00"
+- ✅ Date normalization: DD/MM/YYYY, DD.MM.YYYY → YYYY-MM-DD
+
+### Country Auto-Detection (AL/XK/MK/ME)
+- ✅ Keyword-based detection for Albania, Kosovo, North Macedonia, Montenegro
+- ✅ Returns country_code with HIGH/MEDIUM/LOW confidence
+- ✅ Frontend auto-sets country dropdown when confidence is HIGH/MEDIUM
+
+### Confidence-Based Auto-Fill
+- ✅ Per-field confidence levels (HIGH/MEDIUM/LOW)
+- ✅ Only fills fields with HIGH/MEDIUM confidence
+- ✅ LOW confidence fields show warning: "Kërkon verifikim"
+- ✅ Touched fields are never overwritten by OCR
+
+### UI Warnings
+- ✅ Amber borders and "⚠️ Kërkon verifikim" labels for LOW confidence fields
+- ✅ Toast notification explains status after OCR
+
+### Tested
+- OCR extracts: supplier name, tax ID, invoice number, date, amounts, country
+- Country detection works for Albanian invoices (AL)
+- Amounts parsed correctly despite OCR spacing issues
