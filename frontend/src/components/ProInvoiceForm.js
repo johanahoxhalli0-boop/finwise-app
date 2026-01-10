@@ -461,33 +461,47 @@ const ProInvoiceForm = ({
   };
   
   // Upload file to server and auto-fill form with OCR data
-  // Renamed to doOcrUpload to avoid confusion and ensure it's called
   const doOcrUpload = async (file) => {
     if (!file) {
       console.log('❌ [OCR] No file to upload');
       return;
     }
     
-    console.log('🚀 [OCR] doOcrUpload called with file:', file.name);
+    console.log('🚀 [OCR] ========== STARTING OCR UPLOAD ==========');
+    console.log('🚀 [OCR] File:', file.name, 'Type:', file.type, 'Size:', file.size);
+    console.log('🚀 [OCR] API endpoint:', `${API}/invoices/upload`);
     
     setUploading(true);
     setUploadError(null);
     setLowConfidenceFields({});
+    setOcrApplied(false); // Reset OCR status
     
     try {
       const formData = new FormData();
       formData.append('file', file);
       formData.append('user_id', userId);
       
-      const response = await axios.post(`${API}/invoices/upload`, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
+      console.log('📤 [OCR] Sending POST request to:', `${API}/invoices/upload`);
+      
+      // Use fetch instead of axios for more explicit control
+      const fetchResponse = await fetch(`${API}/invoices/upload`, {
+        method: 'POST',
+        body: formData
       });
       
-      console.log('📤 [OCR] Upload response:', response.data);
+      console.log('📥 [OCR] Fetch response status:', fetchResponse.status);
       
-      if (response.data.ok) {
+      if (!fetchResponse.ok) {
+        throw new Error(`HTTP error! status: ${fetchResponse.status}`);
+      }
+      
+      const responseData = await fetchResponse.json();
+      console.log('📥 [OCR] Response data:', JSON.stringify(responseData, null, 2));
+      
+      if (responseData.ok) {
+        // Set uploaded attachment ONLY after successful response
         setUploadedAttachment({
-          invoice_id: response.data.invoice_id,
+          invoice_id: responseData.invoice_id,
           filename: file.name,
           type: file.type,
           size: file.size
@@ -496,12 +510,12 @@ const ProInvoiceForm = ({
         // ============================================
         // OCR AUTO-FILL with CONFIDENCE CHECKING
         // ============================================
-        const ocrData = response.data.extracted_fields || {};
-        const ocrConfidence = response.data.confidence || {};
+        const ocrData = responseData.extracted_fields || {};
+        const ocrConfidence = responseData.confidence || {};
         
-        console.log('🔍 [OCR] Extracted fields:', ocrData);
-        console.log('🔍 [OCR] Confidence levels:', ocrConfidence);
-        console.log('🔍 [OCR] Touched fields (protected):', touchedFields);
+        console.log('🔍 [OCR] Extracted fields:', JSON.stringify(ocrData, null, 2));
+        console.log('🔍 [OCR] Confidence levels:', JSON.stringify(ocrConfidence, null, 2));
+        console.log('🔍 [OCR] Touched fields (protected):', JSON.stringify(touchedFields, null, 2));
         
         const autoFillData = {};
         const lowConfFields = {};
