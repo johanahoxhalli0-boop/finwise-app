@@ -314,7 +314,8 @@ const ProInvoiceForm = ({
   const [saving, setSaving] = useState(false);
   
   // File upload state
-  const fileInputRef = useRef(null);
+  const cameraInputRef = useRef(null);  // For camera capture (mobile)
+  const fileInputRef = useRef(null);    // For gallery/file picker
   const [selectedFile, setSelectedFile] = useState(null);
   const [filePreview, setFilePreview] = useState(null);
   const [uploadedAttachment, setUploadedAttachment] = useState(null);
