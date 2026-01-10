@@ -666,6 +666,13 @@ const DashboardPage = () => {
     }
   }, [selectedStaffId, fetchStaffWorkItems]);
 
+  // STAFF: Fetch rejected work items on load
+  useEffect(() => {
+    if (isStaff) {
+      fetchRejectedWorkItems();
+    }
+  }, [isStaff, fetchRejectedWorkItems]);
+
   // Re-fetch when filter changes
   useEffect(() => {
     fetchInvoices(statusFilter);
