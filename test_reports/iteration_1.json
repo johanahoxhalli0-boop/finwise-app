@@ -1,0 +1,77 @@
+{
+  "summary": "Completed testing of STAFF rejected work items workflow (Punë të Refuzuara). All features working correctly: STAFF sees rejected items, modal shows rejection reason, resubmit changes status to SUBMITTED, OWNER sees resubmitted items.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/tests/test_rejected_work_items.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [],
+  "updated_files": [
+    "/app/tests/test_rejected_work_items.py"
+  ],
+  "success_rate": {
+    "backend": "100% (8/8 passed, 1 skipped)",
+    "frontend": "100%"
+  },
+  "test_credentials": {
+    "STAFF user": "?user=staff (maps to staff-user-001)",
+    "OWNER user": "?user=kontabilist_pro (maps to kontabilist-pro-001)"
+  },
+  "seed_data_creation": "Demo data with REJECTED work items already exists for staff-user-001",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "STAFF rejected work items workflow fully tested. Backend APIs: GET /api/work-items?status=REJECTED, POST /api/firm/work-items/{id}/edit for resubmission. Frontend: 'Punë të Refuzuara' section on STAFF dashboard, modal with rejection reason and 'Ruaj & Ridërgo' button. Full cycle REJECTED → SUBMITTED → APPROVED verified.",
+  "features_tested": {
+    "STAFF_dashboard_rejected_section": {
+      "status": "PASS",
+      "details": "Shows 'Punë të Refuzuara' section with badge count, lists rejected items with rejection comments"
+    },
+    "rejected_item_modal": {
+      "status": "PASS",
+      "details": "Modal shows rejection reason, owner info, work item details, and 'Ruaj & Ridërgo' button"
+    },
+    "resubmit_functionality": {
+      "status": "PASS",
+      "details": "Clicking 'Ruaj & Ridërgo' changes status from REJECTED to SUBMITTED, shows success toast"
+    },
+    "owner_sees_resubmitted": {
+      "status": "PASS",
+      "details": "OWNER can see resubmitted items in staff work drawer with 'Për Kontroll' status"
+    },
+    "full_workflow_cycle": {
+      "status": "PASS",
+      "details": "REJECTED → Edit → SUBMITTED → OWNER review cycle works end-to-end"
+    }
+  },
+  "api_endpoints_tested": [
+    {
+      "endpoint": "GET /api/work-items?status=REJECTED",
+      "status": "PASS",
+      "notes": "Returns rejected items for STAFF user"
+    },
+    {
+      "endpoint": "POST /api/firm/work-items/{id}/edit",
+      "status": "PASS",
+      "notes": "Changes status from REJECTED to SUBMITTED, clears rejection_comment, preserves history"
+    },
+    {
+      "endpoint": "GET /api/firm/work-items/submitted",
+      "status": "PASS",
+      "notes": "OWNER can see SUBMITTED items including resubmitted ones"
+    },
+    {
+      "endpoint": "POST /api/firm/work-items/{id}/approve",
+      "status": "PASS",
+      "notes": "OWNER can approve resubmitted items"
+    }
+  ]
+}
