@@ -942,6 +942,24 @@ const ProInvoiceForm = ({
                 </div>
               )}
               
+              {/* OCR CONFIDENCE WARNING BANNER */}
+              {ocrApplied && ocrConfidenceWarning && (
+                <div className="p-3 bg-amber-50 border border-amber-200 rounded-md">
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
+                    <div>
+                      <p className="text-sm font-medium text-amber-800">
+                        OCR nuk është i sigurt
+                      </p>
+                      <p className="text-xs text-amber-600 mt-0.5">
+                        Ju lutem kontrolloni të dhënat para se të ruani.
+                        {ocrConfidenceScore < 0.4 && ' Disa fusha mund të jenë gabim.'}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+              
               <p className="text-xs text-blue-600">
                 Ngarkoni faturën origjinale për ta ruajtur bashkë me të dhënat. Formatet: JPG, PNG, PDF (max 10MB)
               </p>
