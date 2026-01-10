@@ -5616,24 +5616,29 @@ def _preprocess_image(img):
         # Convert to grayscale
         img = img.convert('L')
         
-        # Increase contrast
+        # Slight contrast enhancement (not too aggressive)
         enhancer = ImageEnhance.Contrast(img)
-        img = enhancer.enhance(1.5)
+        img = enhancer.enhance(1.2)
         
-        # Sharpen
+        # Slight sharpening
         img = img.filter(ImageFilter.SHARPEN)
         
-        # Denoise (slight blur then sharpen)
-        img = img.filter(ImageFilter.MedianFilter(size=3))
-        
-        # Increase size if too small
+        # Resize if too small (helps OCR accuracy)
         width, height = img.size
-        if width < 1000:
+        if width < 1200:
             ratio = 1500 / width
-            img = img.resize((int(width * ratio), int(height * ratio)), Image.Resampling.LANCZOS)
+            new_width = int(width * ratio)
+            new_height = int(height * ratio)
+            img = img.resize((new_width, new_height), Image.Resampling.LANCZOS)
+        elif width > 3000:
+            # Downscale if too large
+            ratio = 2500 / width
+            new_width = int(width * ratio)
+            new_height = int(height * ratio)
+            img = img.resize((new_width, new_height), Image.Resampling.LANCZOS)
         
-        # Binarization (adaptive threshold simulation)
-        img = img.point(lambda x: 0 if x < 140 else 255, '1')
+        # NO binarization - it destroys receipt text
+        # Keep grayscale for better OCR on receipts
         
         return img
     except Exception as e:
