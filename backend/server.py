@@ -5499,24 +5499,32 @@ async def upload_invoice(
     
     logger.info(f"📤 Invoice uploaded with OCR: {invoice_id} by {user_id} - {file.filename}")
     
+    # Extract fields and confidence from new OCR format
+    ocr_fields = ocr_result.get("fields", ocr_result)  # Support both old and new format
+    ocr_confidence = ocr_result.get("confidence", {})
+    
     return {
         "ok": True,
         "invoice_id": invoice_id,
         "message": f"Fatura '{file.filename}' u ngarkua me sukses",
-        # OCR extracted fields for auto-fill
-        "ocr_data": ocr_result,
+        # OCR extracted fields for auto-fill (new format)
         "extracted_fields": {
-            "supplier_name": ocr_result.get("supplier_name"),
-            "supplier_tax_id": ocr_result.get("supplier_tax_id"),
-            "invoice_number": ocr_result.get("invoice_number"),
-            "invoice_date": ocr_result.get("invoice_date"),
-            "total_amount": ocr_result.get("total_amount"),
-            "net_amount": ocr_result.get("net_amount"),
-            "vat_amount": ocr_result.get("vat_amount"),
-            "vat_rate": ocr_result.get("vat_rate"),
-            "currency": ocr_result.get("currency", "EUR"),
-            "confidence": ocr_result.get("confidence", 0)
-        }
+            "supplier_name": ocr_fields.get("supplier_name"),
+            "supplier_tax_id": ocr_fields.get("supplier_tax_id"),
+            "invoice_number": ocr_fields.get("invoice_number"),
+            "invoice_date": ocr_fields.get("invoice_date"),
+            "total_amount": ocr_fields.get("total_amount"),
+            "net_amount": ocr_fields.get("net_amount"),
+            "vat_amount": ocr_fields.get("vat_amount"),
+            "vat_rate": ocr_fields.get("vat_rate"),
+            "currency": ocr_fields.get("currency", "EUR"),
+            "country_code": ocr_fields.get("country_code")
+        },
+        # Per-field confidence levels (HIGH/MEDIUM/LOW)
+        "confidence": ocr_confidence,
+        # Debug info
+        "ocr_source": ocr_result.get("ocr_source", "unknown"),
+        "raw_text_excerpt": ocr_result.get("raw_text_excerpt", "")[:200]
     }
 
 
