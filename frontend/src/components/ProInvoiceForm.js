@@ -17,6 +17,193 @@ import axios from 'axios';
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
+// ============================================
+// IMAGE NORMALIZATION HELPERS (Mobile Camera)
+// ============================================
+
+/**
+ * Normalize image for OCR: fix EXIF orientation, resize, convert to JPEG
+ * Critical for mobile camera captures which may have wrong orientation
+ */
+const normalizeImageForOcr = async (file) => {
+  return new Promise((resolve, reject) => {
+    // Skip if PDF
+    if (file.type === 'application/pdf') {
+      resolve(file);
+      return;
+    }
+
+    const img = new Image();
+    const reader = new FileReader();
+
+    reader.onload = (e) => {
+      img.onload = () => {
+        try {
+          // Get EXIF orientation
+          const orientation = getExifOrientation(e.target.result);
+          
+          // Calculate new dimensions (max 2000px width for good OCR)
+          const maxWidth = 2000;
+          const maxHeight = 2000;
+          let { width, height } = img;
+          
+          // Swap dimensions if rotated 90/270
+          if (orientation >= 5 && orientation <= 8) {
+            [width, height] = [height, width];
+          }
+          
+          // Scale down if needed
+          const scale = Math.min(1, maxWidth / width, maxHeight / height);
+          const newWidth = Math.round(img.width * scale);
+          const newHeight = Math.round(img.height * scale);
+          
+          // Create canvas and apply transformations
+          const canvas = document.createElement('canvas');
+          const ctx = canvas.getContext('2d');
+          
+          // Set canvas size based on orientation
+          if (orientation >= 5 && orientation <= 8) {
+            canvas.width = newHeight;
+            canvas.height = newWidth;
+          } else {
+            canvas.width = newWidth;
+            canvas.height = newHeight;
+          }
+          
+          // Apply EXIF orientation transforms
+          applyExifOrientation(ctx, orientation, newWidth, newHeight);
+          
+          // Draw image
+          ctx.drawImage(img, 0, 0, newWidth, newHeight);
+          
+          // Convert to JPEG blob
+          canvas.toBlob((blob) => {
+            if (!blob) {
+              resolve(file); // Fallback to original
+              return;
+            }
+            
+            // Create proper File object with correct name and type
+            const timestamp = Date.now();
+            const filename = `invoice_capture_${timestamp}.jpg`;
+            const normalizedFile = new File([blob], filename, { 
+              type: 'image/jpeg',
+              lastModified: timestamp
+            });
+            
+            console.log(`📸 [Mobile] Normalized image: ${newWidth}x${canvas.height}, orientation=${orientation}, size=${Math.round(blob.size/1024)}KB`);
+            resolve(normalizedFile);
+          }, 'image/jpeg', 0.85);
+        } catch (err) {
+          console.warn('Image normalization failed, using original:', err);
+          resolve(file);
+        }
+      };
+      
+      img.onerror = () => {
+        console.warn('Image load failed, using original file');
+        resolve(file);
+      };
+      
+      img.src = e.target.result;
+    };
+    
+    reader.onerror = () => reject(new Error('Failed to read file'));
+    reader.readAsDataURL(file);
+  });
+};
+
+/**
+ * Extract EXIF orientation from image data
+ */
+const getExifOrientation = (dataUrl) => {
+  try {
+    // Convert base64 to binary
+    const base64 = dataUrl.split(',')[1];
+    const binary = atob(base64);
+    const view = new DataView(new ArrayBuffer(binary.length));
+    for (let i = 0; i < binary.length; i++) {
+      view.setUint8(i, binary.charCodeAt(i));
+    }
+    
+    // Check for JPEG SOI marker
+    if (view.getUint16(0, false) !== 0xFFD8) return 1;
+    
+    let offset = 2;
+    while (offset < view.byteLength) {
+      if (view.getUint16(offset, false) === 0xFFE1) {
+        // Found EXIF marker
+        const exifLength = view.getUint16(offset + 2, false);
+        const exifData = new DataView(view.buffer, offset + 4, exifLength - 2);
+        
+        // Check for "Exif" string
+        if (String.fromCharCode(...[0,1,2,3].map(i => exifData.getUint8(i))) !== 'Exif') {
+          return 1;
+        }
+        
+        // Find orientation tag
+        const tiffOffset = 6;
+        const littleEndian = exifData.getUint16(tiffOffset) === 0x4949;
+        const ifdOffset = exifData.getUint32(tiffOffset + 4, littleEndian);
+        const numTags = exifData.getUint16(tiffOffset + ifdOffset, littleEndian);
+        
+        for (let i = 0; i < numTags; i++) {
+          const tagOffset = tiffOffset + ifdOffset + 2 + i * 12;
+          if (exifData.getUint16(tagOffset, littleEndian) === 0x0112) {
+            return exifData.getUint16(tagOffset + 8, littleEndian);
+          }
+        }
+        return 1;
+      }
+      offset += 2 + view.getUint16(offset + 2, false);
+    }
+    return 1;
+  } catch (e) {
+    return 1; // Default orientation
+  }
+};
+
+/**
+ * Apply EXIF orientation transforms to canvas context
+ */
+const applyExifOrientation = (ctx, orientation, width, height) => {
+  switch (orientation) {
+    case 2: ctx.transform(-1, 0, 0, 1, width, 0); break;
+    case 3: ctx.transform(-1, 0, 0, -1, width, height); break;
+    case 4: ctx.transform(1, 0, 0, -1, 0, height); break;
+    case 5: ctx.transform(0, 1, 1, 0, 0, 0); break;
+    case 6: ctx.transform(0, 1, -1, 0, height, 0); break;
+    case 7: ctx.transform(0, -1, -1, 0, height, width); break;
+    case 8: ctx.transform(0, -1, 1, 0, 0, width); break;
+    default: break;
+  }
+};
+
+/**
+ * Ensure file has proper name and type for upload
+ */
+const ensureProperFile = (file) => {
+  // If file has no name or wrong type, create a proper File object
+  const hasValidName = file.name && !file.name.startsWith('blob');
+  const hasValidType = file.type && file.type !== 'application/octet-stream';
+  
+  if (!hasValidName || !hasValidType) {
+    const timestamp = Date.now();
+    const extension = file.type?.includes('pdf') ? 'pdf' : 'jpg';
+    const mimeType = file.type?.includes('pdf') ? 'application/pdf' : 'image/jpeg';
+    const filename = `invoice_${timestamp}.${extension}`;
+    
+    console.log(`📎 [Mobile] Fixed file: ${file.name || 'blob'} -> ${filename}`);
+    return new File([file], filename, { type: mimeType, lastModified: timestamp });
+  }
+  
+  return file;
+};
+
+// ============================================
+// END IMAGE HELPERS
+// ============================================
+
 // Country options
 const COUNTRIES = [
   { value: 'AL', label: 'Shqipëri (AL)', flag: '🇦🇱' },
