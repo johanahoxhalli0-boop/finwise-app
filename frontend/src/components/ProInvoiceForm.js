@@ -685,7 +685,7 @@ const ProInvoiceForm = ({
                 </Label>
                 <Input
                   value={form.supplier_business_id}
-                  onChange={(e) => setForm({ ...form, supplier_business_id: e.target.value.toUpperCase() })}
+                  onChange={(e) => handleFieldChange('supplier_business_id', e.target.value.toUpperCase())}
                   onBlur={validateBusinessId}
                   placeholder={BUSINESS_ID_HINTS[form.supplier_country]}
                   className={validation.supplier_business_id ? 'border-red-500' : businessIdWarning ? 'border-amber-500' : ''}
