@@ -5738,11 +5738,13 @@ def _parse_invoice_text(text: str) -> dict:
                 break
     
     # === AMOUNTS ===
-    # Total amount patterns
+    # Total amount patterns - be more flexible for receipts
     total_patterns = [
-        r'(?:TOTAL|TOTALI|SHUMA\s*TOTALE?|GRAND\s*TOTAL|GJITHSEJ)[:\s]*([0-9\.\,\s]+)',
-        r'(?:TOTAL\s*ME\s*TVSH|TOTAL\s*WITH\s*VAT)[:\s]*([0-9\.\,\s]+)',
-        r'(?:PËR\s*PAGESË|TO\s*PAY|AMOUNT\s*DUE)[:\s]*([0-9\.\,\s]+)',
+        r'(?:TOTAL|TOTALI|SHUMA\s*TOTALE?|GRAND\s*TOTAL|GJITHSEJ)[:\s€]*([0-9\.\,\s]+)',
+        r'(?:TOTAL\s*ME\s*TVSH|TOTAL\s*WITH\s*VAT)[:\s€]*([0-9\.\,\s]+)',
+        r'(?:PËR\s*PAGESË|TO\s*PAY|AMOUNT\s*DUE)[:\s€]*([0-9\.\,\s]+)',
+        # Receipt style: just "Total" followed by amount on same/next line
+        r'TOTAL[:\s]*€?\s*([0-9]+[,\.][0-9]{2})',
     ]
     for pattern in total_patterns:
         match = re.search(pattern, text_upper)
@@ -5755,8 +5757,10 @@ def _parse_invoice_text(text: str) -> dict:
     
     # VAT amount patterns  
     vat_patterns = [
-        r'(?:TVSH|TVA|VAT|T\.V\.SH)[:\s]*([0-9\.\,\s]+)',
-        r'(?:TATIM|TAX)[:\s]*([0-9\.\,\s]+)',
+        r'(?:TVSH|TVA|VAT|T\.V\.SH)[:\s€%0-9]*?[:\s€]*([0-9]+[,\.][0-9]{2})',
+        r'(?:TATIM|TAX)[:\s€]*([0-9]+[,\.][0-9]{2})',
+        # Format: "18% TVSH: 11.65"
+        r'(?:\d{1,2}%?\s*(?:TVSH|TVA|VAT))[:\s€]*([0-9]+[,\.][0-9]{2})',
     ]
     for pattern in vat_patterns:
         match = re.search(pattern, text_upper)
@@ -5769,8 +5773,10 @@ def _parse_invoice_text(text: str) -> dict:
     
     # Net amount patterns
     net_patterns = [
-        r'(?:NETO|NET|SUBTOTAL|VLERA\s*PA\s*TVSH|BEFORE\s*(?:TAX|VAT))[:\s]*([0-9\.\,\s]+)',
-        r'(?:BAZA\s*TATIMORE|TAX\s*BASE)[:\s]*([0-9\.\,\s]+)',
+        r'(?:NETO|NET|SUBTOTAL|VLERA\s*PA\s*TVSH|BEFORE\s*(?:TAX|VAT))[:\s€]*([0-9]+[,\.][0-9]{2})',
+        r'(?:BAZA\s*TATIMORE|TAX\s*BASE)[:\s€]*([0-9]+[,\.][0-9]{2})',
+        # Format: "Subtotal: 64.74"
+        r'SUB\s*TOTAL[:\s€]*([0-9]+[,\.][0-9]{2})',
     ]
     for pattern in net_patterns:
         match = re.search(pattern, text_upper)
@@ -5785,13 +5791,14 @@ def _parse_invoice_text(text: str) -> dict:
     _calculate_missing_amounts(fields, confidence)
     
     # === SUPPLIER NAME ===
-    # Look for company identifiers
+    # Look for company identifiers - expanded patterns
     company_patterns = [
-        r'(?:SH\.?P\.?K\.?|SH\.?A\.?|LLC|LTD|INC)[,\.\s]+([A-Z][A-Za-z\s]{3,40})',
-        r'([A-Z][A-Za-z\s]{3,40})(?:\s+SH\.?P\.?K\.?|\s+SH\.?A\.?)',
-        r'^([A-Z][A-Za-z\s]{5,40})$',  # First line often company name
+        r'(?:SH\.?P\.?K\.?|SH\.?A\.?|LLC|LTD|INC|L\.?L\.?C\.?)[,\.\s]+([A-Z][A-Za-z\s]{3,40})',
+        r'([A-Z][A-Za-z\s]{3,40})(?:\s+SH\.?P\.?K\.?|\s+SH\.?A\.?|\s+L\.?L\.?C\.?)',
+        # Brand names like ZARA
+        r'^[\s-]*([A-Z]{2,15})[\s-]*$',
     ]
-    lines = text.split('\n')[:10]  # Check first 10 lines
+    lines = text.split('\n')[:15]  # Check first 15 lines
     for line in lines:
         line = line.strip()
         if len(line) > 5 and len(line) < 60:
