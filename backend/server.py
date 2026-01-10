@@ -3571,6 +3571,47 @@ async def ensure_demo_data():
                 "reviewed_at": now.isoformat(),
                 "created_at": now.isoformat(),
                 "updated_at": now.isoformat()
+            },
+            # REJECTED work item for STAFF workflow demo
+            {
+                "id": "work-004",
+                "firm_id": "demo-firm-001",
+                "business_id": "demo-business-001",
+                "business_name": "Demo Biznes SH.P.K",
+                "title": "Eksport Nëntor 2025 - Me gabime",
+                "period": "2025-11",
+                "type": "MONTHLY_EXPORT",
+                "created_by_user_id": "staff-user-001",
+                "created_by_name": "Demo Staff Kontabilist",
+                "status": "REJECTED",
+                "files": [{"kind": "EXCEL", "file_id": "file-003", "filename": "Export_Nentor_2025.xlsx"}],
+                "summary": {"total": 3150.00, "tvsh": 630.00, "invoices_count": 9},
+                "description": "Eksport mujor - Nëntor 2025",
+                "rejection_comment": "Mungon fatura F-2025-089 dhe TVSH nuk është llogaritur saktë për 3 fatura.",
+                "rejected_by": "kontabilist-pro-001",
+                "rejected_at": (now - timedelta(days=2)).isoformat(),
+                "created_at": (now - timedelta(days=5)).isoformat(),
+                "updated_at": (now - timedelta(days=2)).isoformat()
+            },
+            {
+                "id": "work-005",
+                "firm_id": "demo-firm-001",
+                "business_id": "demo-business-002",
+                "business_name": "Alfa Trading SH.P.K",
+                "title": "Korrigjim TVSH - Tetor 2025",
+                "period": "2025-10",
+                "type": "CORRECTION",
+                "created_by_user_id": "staff-user-001",
+                "created_by_name": "Demo Staff Kontabilist",
+                "status": "REJECTED",
+                "files": [{"kind": "PDF", "file_id": "file-004", "filename": "Korrigjim_TVSH_Tetor.pdf"}],
+                "summary": {"total": 450.00, "tvsh": 90.00, "invoices_count": 2},
+                "description": "Korrigjim i gabimeve të TVSH për periudhën Tetor",
+                "rejection_comment": "Dokumenti PDF nuk është i lexueshëm. Ju lutem ngarkoni version më të qartë.",
+                "rejected_by": "kontabilist-pro-001",
+                "rejected_at": (now - timedelta(days=1)).isoformat(),
+                "created_at": (now - timedelta(days=3)).isoformat(),
+                "updated_at": (now - timedelta(days=1)).isoformat()
             }
         ]
         await db.work_items.insert_many(demo_work_items)
