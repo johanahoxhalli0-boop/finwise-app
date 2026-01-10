@@ -288,22 +288,17 @@ const ProInvoiceForm = ({
             autoFillData.invoice_date = ocrData.invoice_date;
           }
           
-          // Total Amount (Gross)
-          if (ocrData.total_amount && !touchedFields.gross_amount) {
-            autoFillData.gross_amount = parseFloat(ocrData.total_amount) || 0;
-          }
-          
-          // Net Amount
+          // Net Amount (form expects string)
           if (ocrData.net_amount && !touchedFields.net_amount) {
-            autoFillData.net_amount = parseFloat(ocrData.net_amount) || 0;
+            autoFillData.net_amount = String(parseFloat(ocrData.net_amount) || '');
           }
           
-          // VAT Amount
+          // VAT Amount (form expects string)
           if (ocrData.vat_amount && !touchedFields.vat_amount) {
-            autoFillData.vat_amount = parseFloat(ocrData.vat_amount) || 0;
+            autoFillData.vat_amount = String(parseFloat(ocrData.vat_amount) || '');
           }
           
-          // VAT Rate
+          // VAT Rate (form expects number)
           if (ocrData.vat_rate && !touchedFields.vat_rate) {
             autoFillData.vat_rate = parseInt(ocrData.vat_rate) || 20;
           }
@@ -313,12 +308,17 @@ const ProInvoiceForm = ({
             autoFillData.currency = ocrData.currency;
           }
           
-          // Calculate missing amounts if possible
-          if (autoFillData.gross_amount && autoFillData.vat_rate && !autoFillData.net_amount && !touchedFields.net_amount) {
-            autoFillData.net_amount = parseFloat((autoFillData.gross_amount / (1 + autoFillData.vat_rate / 100)).toFixed(2));
-          }
-          if (autoFillData.gross_amount && autoFillData.net_amount && !autoFillData.vat_amount && !touchedFields.vat_amount) {
-            autoFillData.vat_amount = parseFloat((autoFillData.gross_amount - autoFillData.net_amount).toFixed(2));
+          // If we have total_amount but no net_amount, calculate net from total
+          if (ocrData.total_amount && !autoFillData.net_amount && !touchedFields.net_amount) {
+            const total = parseFloat(ocrData.total_amount) || 0;
+            const vatRate = autoFillData.vat_rate || 20;
+            const calculatedNet = total / (1 + vatRate / 100);
+            autoFillData.net_amount = String(calculatedNet.toFixed(2));
+            
+            // Also calculate VAT if not set
+            if (!autoFillData.vat_amount && !touchedFields.vat_amount) {
+              autoFillData.vat_amount = String((total - calculatedNet).toFixed(2));
+            }
           }
           
           console.log('✅ Auto-fill data to apply:', autoFillData); // Debug log
