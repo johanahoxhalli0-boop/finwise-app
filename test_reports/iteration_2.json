@@ -1,0 +1,82 @@
+{
+  "summary": "Tested OCR auto-fill for business invoice uploads with country detection (XK/AL). Backend OCR works correctly - returns country_code with HIGH confidence. Frontend has image normalization issue that degrades OCR quality for high-resolution images.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {
+        "flow": "Kosovo invoice upload",
+        "issue": "Image normalization degrades OCR quality - country_code not detected after resize",
+        "affected_selectors": ["input[type='file']"],
+        "root_cause": "normalizeImageForOcr() resizes images to 1500x1500 with JPEG quality 85%, which degrades text quality for OCR",
+        "priority": "HIGH"
+      }
+    ],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/tests/test_ocr_country_detection.py",
+    "/app/test_reports/pytest/ocr_country_results.xml"
+  ],
+  "action_items": [
+    "Fix image normalization in ProInvoiceForm.js - either skip for images < 1MB or increase max dimensions to 3000x3000 and JPEG quality to 95%",
+    "Alternative: Only apply normalization for mobile camera captures (check EXIF orientation != 1)"
+  ],
+  "critical_code_review_comments": [
+    "normalizeImageForOcr() in ProInvoiceForm.js (line 28-100) is too aggressive - resizing to 1500x1500 with 85% quality degrades OCR text extraction",
+    "Consider adding a size threshold: if file.size < 1MB, skip normalization entirely"
+  ],
+  "updated_files": [
+    "/app/tests/test_ocr_country_detection.py"
+  ],
+  "success_rate": {
+    "backend": "100% (5/5 tests passed)",
+    "frontend": "50% (Albania invoice works, Kosovo invoice fails due to image normalization)"
+  },
+  "test_credentials": {
+    "business_user": "?user=business (maps to demo-user-123)"
+  },
+  "seed_data_creation": "None - used existing test images at /tmp/invoice_xk_zara.jpg and /tmp/invoice_al_real.jpg",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Backend OCR is working correctly - tested via curl and pytest. Frontend image normalization is the issue. Test with smaller images (< 1MB) or fix normalizeImageForOcr() function.",
+  "features_tested": {
+    "backend_ocr_kosovo": {
+      "status": "PASS",
+      "details": "curl test returns country_code: XK with HIGH confidence"
+    },
+    "backend_ocr_albania": {
+      "status": "PASS",
+      "details": "curl test returns country_code: AL with MEDIUM confidence, invoice_number: 129/2020/NR041"
+    },
+    "frontend_ocr_albania": {
+      "status": "PASS",
+      "details": "Form auto-fills correctly: supplier_name=Esdp, business_id=L52101183A, invoice_number=129/2020/NR041, date=2020-12-16, country=AL"
+    },
+    "frontend_ocr_kosovo": {
+      "status": "FAIL",
+      "details": "Image normalization degrades quality - country_code not detected, form fields not auto-filled"
+    },
+    "touched_fields_protection": {
+      "status": "NOT_TESTED",
+      "details": "Could not fully test due to Kosovo invoice OCR failure"
+    }
+  },
+  "api_endpoints_tested": [
+    {
+      "endpoint": "POST /api/invoices/upload",
+      "status": "PASS",
+      "notes": "Backend OCR works correctly with original images"
+    }
+  ],
+  "technical_details": {
+    "issue_location": "/app/frontend/src/components/ProInvoiceForm.js lines 28-100",
+    "function_name": "normalizeImageForOcr()",
+    "current_behavior": "Resizes all images to max 1500x1500 (despite code saying 2000x2000) with JPEG quality 85%",
+    "expected_behavior": "Should preserve image quality for OCR, especially for high-resolution invoice images",
+    "suggested_fix": "Add size threshold check: if (file.size < 1024 * 1024) return file; // Skip normalization for < 1MB"
+  }
+}
