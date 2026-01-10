@@ -248,7 +248,7 @@ const ProInvoiceForm = ({
         headers: { 'Content-Type': 'multipart/form-data' }
       });
       
-      console.log('📤 Upload response:', response.data); // Debug log
+      console.log('📤 [OCR] Upload response:', response.data);
       
       if (response.data.ok) {
         setUploadedAttachment({
@@ -262,76 +262,76 @@ const ProInvoiceForm = ({
         // OCR AUTO-FILL: Map extracted fields to form
         // ============================================
         const ocrData = response.data.extracted_fields || response.data.ocr_data || {};
-        console.log('🔍 OCR data received:', ocrData); // Debug log
+        console.log('🔍 [OCR] Extracted fields:', ocrData);
+        console.log('🔍 [OCR] Touched fields (protected):', touchedFields);
         
         if (ocrData && Object.keys(ocrData).some(k => ocrData[k])) {
           // Build auto-fill object, respecting user's manually touched fields
           const autoFillData = {};
           
-          // Supplier Name
+          // Supplier Name => supplier_name
           if (ocrData.supplier_name && !touchedFields.supplier_name) {
-            autoFillData.supplier_name = ocrData.supplier_name;
+            autoFillData.supplier_name = String(ocrData.supplier_name);
           }
           
-          // Supplier Tax ID / Business Identifier
+          // Supplier Tax ID => supplier_business_id
           if (ocrData.supplier_tax_id && !touchedFields.supplier_business_id) {
-            autoFillData.supplier_business_id = ocrData.supplier_tax_id;
+            autoFillData.supplier_business_id = String(ocrData.supplier_tax_id);
           }
           
-          // Invoice Number
+          // Invoice Number => supplier_invoice_number
           if (ocrData.invoice_number && !touchedFields.supplier_invoice_number) {
-            autoFillData.supplier_invoice_number = ocrData.invoice_number;
+            autoFillData.supplier_invoice_number = String(ocrData.invoice_number);
           }
           
-          // Invoice Date
+          // Invoice Date => invoice_date
           if (ocrData.invoice_date && !touchedFields.invoice_date) {
-            autoFillData.invoice_date = ocrData.invoice_date;
+            autoFillData.invoice_date = String(ocrData.invoice_date);
           }
           
-          // Net Amount (form expects string)
-          if (ocrData.net_amount && !touchedFields.net_amount) {
-            autoFillData.net_amount = String(parseFloat(ocrData.net_amount) || '');
+          // Net Amount => net_amount (string for input)
+          if (ocrData.net_amount != null && !touchedFields.net_amount) {
+            autoFillData.net_amount = String(ocrData.net_amount);
           }
           
-          // VAT Amount (form expects string)
-          if (ocrData.vat_amount && !touchedFields.vat_amount) {
-            autoFillData.vat_amount = String(parseFloat(ocrData.vat_amount) || '');
+          // VAT Amount => vat_amount (string for input)
+          if (ocrData.vat_amount != null && !touchedFields.vat_amount) {
+            autoFillData.vat_amount = String(ocrData.vat_amount);
           }
           
-          // VAT Rate (form expects number)
-          if (ocrData.vat_rate && !touchedFields.vat_rate) {
+          // VAT Rate => vat_rate (number)
+          if (ocrData.vat_rate != null && !touchedFields.vat_rate) {
             autoFillData.vat_rate = parseInt(ocrData.vat_rate) || 20;
           }
           
-          // Currency
+          // Currency => currency
           if (ocrData.currency && !touchedFields.currency) {
-            autoFillData.currency = ocrData.currency;
+            autoFillData.currency = String(ocrData.currency);
           }
           
-          // If we have total_amount but no net_amount, calculate net from total
+          // Fallback: If we have total_amount but no net_amount, calculate
           if (ocrData.total_amount && !autoFillData.net_amount && !touchedFields.net_amount) {
             const total = parseFloat(ocrData.total_amount) || 0;
-            const vatRate = autoFillData.vat_rate || 20;
+            const vatRate = autoFillData.vat_rate || form.vat_rate || 20;
             const calculatedNet = total / (1 + vatRate / 100);
-            autoFillData.net_amount = String(calculatedNet.toFixed(2));
+            autoFillData.net_amount = calculatedNet.toFixed(2);
             
-            // Also calculate VAT if not set
             if (!autoFillData.vat_amount && !touchedFields.vat_amount) {
-              autoFillData.vat_amount = String((total - calculatedNet).toFixed(2));
+              autoFillData.vat_amount = (total - calculatedNet).toFixed(2);
             }
           }
           
-          console.log('✅ Auto-fill data to apply:', autoFillData); // Debug log
+          console.log('✅ [OCR] Auto-fill data to apply:', autoFillData);
           
-          // Apply auto-fill to form
+          // Apply auto-fill to form state
           if (Object.keys(autoFillData).length > 0) {
-            setForm(prev => ({
-              ...prev,
-              ...autoFillData
-            }));
+            setForm(prev => {
+              const nextState = { ...prev, ...autoFillData };
+              console.log('✅ [OCR] Form state after update:', nextState);
+              return nextState;
+            });
             setOcrApplied(true);
             
-            // Show success toast
             toast({
               title: "✅ OCR Auto-Fill",
               description: `U plotësuan ${Object.keys(autoFillData).length} fusha automatikisht. Kontrollo dhe ruaj.`,
@@ -344,7 +344,7 @@ const ProInvoiceForm = ({
         if (fileInputRef.current) fileInputRef.current.value = '';
       }
     } catch (err) {
-      console.error('❌ Upload error:', err);
+      console.error('❌ [OCR] Upload error:', err);
       setUploadError(err.response?.data?.detail || 'Gabim në ngarkim');
     } finally {
       setUploading(false);
