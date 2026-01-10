@@ -3351,6 +3351,131 @@ const DashboardPage = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* =========================================== */}
+      {/* STAFF: Rejected Work Item Modal */}
+      {/* =========================================== */}
+      <Dialog open={rejectedItemModalOpen} onOpenChange={setRejectedItemModalOpen}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="w-5 h-5 text-red-500" />
+              Punë e Refuzuar
+            </DialogTitle>
+            <DialogDescription>
+              Korrigjoni të dhënat dhe ridërgoni për aprovim
+            </DialogDescription>
+          </DialogHeader>
+
+          {selectedRejectedItem && (
+            <div className="space-y-4">
+              {/* Rejection Info - Read Only */}
+              <div className="p-4 rounded-lg bg-red-50 border border-red-200">
+                <h4 className="font-medium text-red-700 mb-2 flex items-center gap-2">
+                  <X className="w-4 h-4" />
+                  Arsyeja e Refuzimit
+                </h4>
+                <p className="text-sm text-red-600 italic">
+                  "{selectedRejectedItem.rejection_comment || 'Pa koment'}"
+                </p>
+                <div className="flex items-center gap-4 mt-3 text-xs text-red-500">
+                  <span className="flex items-center gap-1">
+                    <UserCircle className="w-3 h-3" />
+                    {selectedRejectedItem.rejected_by || 'Owner'}
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <Calendar className="w-3 h-3" />
+                    {selectedRejectedItem.rejected_at 
+                      ? new Date(selectedRejectedItem.rejected_at).toLocaleString('sq-AL')
+                      : '-'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Work Item Details */}
+              <div className="space-y-3">
+                <div>
+                  <Label className="text-xs text-muted-foreground">Titulli / Përshkrimi</Label>
+                  <p className="text-sm font-medium">{selectedRejectedItem.title || selectedRejectedItem.description || '-'}</p>
+                </div>
+                
+                <div>
+                  <Label className="text-xs text-muted-foreground">Lloji i Punës</Label>
+                  <p className="text-sm">{selectedRejectedItem.work_type || '-'}</p>
+                </div>
+
+                {/* Files/Documents */}
+                {selectedRejectedItem.files && selectedRejectedItem.files.length > 0 && (
+                  <div>
+                    <Label className="text-xs text-muted-foreground">Dokumentet</Label>
+                    <div className="flex flex-wrap gap-2 mt-1">
+                      {selectedRejectedItem.files.map((file, idx) => (
+                        <Badge key={idx} variant="secondary" className="text-xs">
+                          {file.filename || file.name || `Dokument ${idx + 1}`}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Associated Invoices */}
+                {selectedRejectedItem.invoice_ids && selectedRejectedItem.invoice_ids.length > 0 && (
+                  <div>
+                    <Label className="text-xs text-muted-foreground">Faturat e Lidhura</Label>
+                    <p className="text-sm">{selectedRejectedItem.invoice_ids.length} fatura</p>
+                  </div>
+                )}
+              </div>
+
+              {/* Edit Section */}
+              <div className="pt-4 border-t">
+                <Label className="text-xs text-muted-foreground mb-2 block">
+                  Koment për Ridërgesën (opsionale)
+                </Label>
+                <Textarea
+                  id="resubmit-comment"
+                  placeholder="Shpjegoni çfarë keni korrigjuar..."
+                  className="min-h-[80px]"
+                  defaultValue=""
+                />
+              </div>
+            </div>
+          )}
+
+          <DialogFooter className="flex gap-2 pt-4">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setRejectedItemModalOpen(false);
+                setSelectedRejectedItem(null);
+              }}
+            >
+              Mbyll
+            </Button>
+            <Button
+              onClick={() => {
+                const comment = document.getElementById('resubmit-comment')?.value || '';
+                handleResubmitWorkItem(selectedRejectedItem.id, comment);
+              }}
+              disabled={resubmitLoading}
+              className="bg-emerald-600 hover:bg-emerald-700"
+              data-testid="btn-resubmit-work"
+            >
+              {resubmitLoading ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Duke ridërguar...
+                </>
+              ) : (
+                <>
+                  <Send className="w-4 h-4 mr-2" />
+                  Ruaj & Ridërgo
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       
       {/* Toast notifications */}
       <Toaster />
