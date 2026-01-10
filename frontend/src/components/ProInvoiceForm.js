@@ -835,12 +835,21 @@ const ProInvoiceForm = ({
                 </div>
               )}
               
-              {/* Hidden file input - capture="environment" enables camera on mobile */}
+              {/* HIDDEN INPUT 1: Camera capture (mobile) - opens back camera */}
+              <input
+                ref={cameraInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={handleFileSelect}
+                className="hidden"
+              />
+              
+              {/* HIDDEN INPUT 2: Gallery/File picker - no capture attribute */}
               <input
                 ref={fileInputRef}
                 type="file"
                 accept="image/*,application/pdf"
-                capture="environment"
                 onChange={handleFileSelect}
                 className="hidden"
               />
@@ -899,6 +908,7 @@ const ProInvoiceForm = ({
                         setSelectedFile(null);
                         setFilePreview(null);
                         if (fileInputRef.current) fileInputRef.current.value = '';
+                        if (cameraInputRef.current) cameraInputRef.current.value = '';
                       }}
                     >
                       <X className="w-4 h-4" />
@@ -925,16 +935,52 @@ const ProInvoiceForm = ({
                   </Button>
                 </div>
               ) : (
-                // No file selected - show button
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="w-full border-dashed border-2 border-blue-300 hover:border-blue-400 hover:bg-blue-50"
-                >
-                  <FileImage className="w-4 h-4 mr-2 text-blue-500" />
-                  Ngarko Foto/PDF
-                </Button>
+                // No file selected - show TWO buttons
+                <div className="space-y-3">
+                  {/* PRIMARY: Camera button (for mobile) */}
+                  <div>
+                    <Button
+                      type="button"
+                      onClick={() => cameraInputRef.current?.click()}
+                      disabled={uploading}
+                      className="w-full bg-blue-600 hover:bg-blue-700 text-white"
+                      data-testid="camera-capture-btn"
+                    >
+                      {uploading ? (
+                        <>
+                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                          Duke procesuar...
+                        </>
+                      ) : (
+                        <>
+                          <FileImage className="w-4 h-4 mr-2" />
+                          Bëj foto
+                        </>
+                      )}
+                    </Button>
+                    <p className="text-xs text-center text-muted-foreground mt-1">
+                      Hap kamerën dhe fotografo faturën
+                    </p>
+                  </div>
+                  
+                  {/* SECONDARY: Gallery/File picker button */}
+                  <div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={uploading}
+                      className="w-full border-dashed border-2 border-blue-300 hover:border-blue-400 hover:bg-blue-50"
+                      data-testid="file-upload-btn"
+                    >
+                      <Upload className="w-4 h-4 mr-2 text-blue-500" />
+                      Ngarko nga galeria / PDF
+                    </Button>
+                    <p className="text-xs text-center text-muted-foreground mt-1">
+                      Zgjidh foto ose PDF nga pajisja
+                    </p>
+                  </div>
+                </div>
               )}
               
               {/* Error display */}
