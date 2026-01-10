@@ -800,12 +800,20 @@ const ProInvoiceForm = ({
 
               {/* Invoice Number */}
               <div className="space-y-1">
-                <Label className="text-xs">Nr. Faturës së Furnitorit *</Label>
+                <Label className="text-xs flex items-center gap-1">
+                  Nr. Faturës së Furnitorit *
+                  {lowConfidenceFields.supplier_invoice_number && (
+                    <span className="text-amber-500 text-[10px] flex items-center gap-0.5">
+                      <AlertTriangle className="w-3 h-3" />
+                      Kërkon verifikim
+                    </span>
+                  )}
+                </Label>
                 <Input
                   value={form.supplier_invoice_number}
                   onChange={(e) => handleFieldChange('supplier_invoice_number', e.target.value)}
                   placeholder="F-00123"
-                  className={validation.supplier_invoice_number ? 'border-red-500' : ''}
+                  className={`${validation.supplier_invoice_number ? 'border-red-500' : ''} ${lowConfidenceFields.supplier_invoice_number ? 'border-amber-300 bg-amber-50' : ''}`}
                 />
                 {validation.supplier_invoice_number && (
                   <span className="text-xs text-red-500">{validation.supplier_invoice_number}</span>
@@ -836,12 +844,20 @@ const ProInvoiceForm = ({
             <div className="grid grid-cols-2 gap-4">
               {/* Date */}
               <div className="space-y-1">
-                <Label className="text-xs">Data e Faturës *</Label>
+                <Label className="text-xs flex items-center gap-1">
+                  Data e Faturës *
+                  {lowConfidenceFields.invoice_date && (
+                    <span className="text-amber-500 text-[10px] flex items-center gap-0.5">
+                      <AlertTriangle className="w-3 h-3" />
+                      Kërkon verifikim
+                    </span>
+                  )}
+                </Label>
                 <Input
                   type="date"
                   value={form.invoice_date}
                   onChange={(e) => handleFieldChange('invoice_date', e.target.value)}
-                  className={validation.invoice_date ? 'border-red-500' : ''}
+                  className={`${validation.invoice_date ? 'border-red-500' : ''} ${lowConfidenceFields.invoice_date ? 'border-amber-300 bg-amber-50' : ''}`}
                 />
               </div>
 
