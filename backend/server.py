@@ -5699,15 +5699,21 @@ def _parse_invoice_text(text: str) -> dict:
     
     # === INVOICE NUMBER ===
     invoice_patterns = [
-        r'(?:FATUR[AË]|INVOICE|NR\.?\s*FATUR[AË]S?|INVOICE\s*(?:NO|NR|NUMBER))[:\s#]*([A-Z0-9\-/]{3,20})',
-        r'(?:Nr\.|No\.|#)\s*([A-Z]?[0-9]{4,12})',
-        r'\b(F[0-9]{4,10})\b',
+        # Albanian style: "Fatura Nr. 129/2020/nr041"
+        r'(?:FATURA?\s*NR\.?|FATURË\s*NR\.?)[:\s]*([A-Z0-9\-/]{3,30})',
+        r'(?:FATUR[AË]|INVOICE|NR\.?\s*FATUR[AË]S?|INVOICE\s*(?:NO|NR|NUMBER))[:\s#]*([A-Z0-9\-/]{3,25})',
+        r'(?:Nr\.|No\.|#)\s*([A-Z0-9\-/]{4,20})',
+        r'\b(F[0-9\-/]{4,15})\b',
         r'\b(INV[0-9\-/]{4,15})\b',
+        # Receipt style transaction number
+        r'(?:TRANS(?:ACTION)?|FIS(?:CAL)?)[:\s#]*([0-9]{6,20})',
     ]
     for pattern in invoice_patterns:
         match = re.search(pattern, text_upper)
         if match:
             inv_num = match.group(1).strip()
+            # Clean up common OCR artifacts
+            inv_num = re.sub(r'^[:\s#]+', '', inv_num)
             if len(inv_num) >= 3:
                 fields["invoice_number"] = inv_num
                 confidence["invoice_number"] = "HIGH" if len(inv_num) >= 5 else "MEDIUM"
