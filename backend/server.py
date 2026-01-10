@@ -5443,6 +5443,8 @@ async def upload_invoice(
     # Validate file size (max 10MB)
     max_size = 10 * 1024 * 1024  # 10MB
     file_content = await file.read()
+    logger.info(f"📁 File upload: {file.filename}, size={len(file_content)} bytes, content_type={file.content_type}")
+    
     if len(file_content) > max_size:
         raise HTTPException(status_code=400, detail="Skedari është shumë i madh. Maksimumi: 10MB")
     
