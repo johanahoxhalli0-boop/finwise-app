@@ -675,6 +675,7 @@ const ProInvoiceForm = ({
     setSelectedFile(null);
     setFilePreview(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
+    if (cameraInputRef.current) cameraInputRef.current.value = '';
   };
 
   // Track when user manually touches a field (to protect from OCR overwrite)
