@@ -726,7 +726,12 @@ const ProInvoiceForm = ({
       }
     } catch (err) {
       console.error('❌ [OCR] Upload error:', err);
-      setUploadError(err.response?.data?.detail || 'Gabim në ngarkim');
+      setUploadError(err.message || 'Gabim në ngarkim');
+      toast({
+        title: "❌ Gabim OCR",
+        description: "Ngarkimi dështoi. Provo përsëri.",
+        variant: "destructive",
+      });
     } finally {
       setUploading(false);
     }
