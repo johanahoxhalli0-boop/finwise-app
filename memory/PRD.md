@@ -107,3 +107,29 @@ Build a comprehensive invoice management platform for Albanian businesses with:
 - OCR extracts: supplier name, tax ID, invoice number, date, amounts, country
 - Country detection works for Albanian invoices (AL)
 - Amounts parsed correctly despite OCR spacing issues
+
+## Session Update (Jan 2026) - Mobile OCR & Country Detection
+
+### Implemented
+- ✅ Mobile camera capture with `capture="environment"` for iOS/Android
+- ✅ Image normalization (EXIF orientation fix, resize, JPEG conversion)  
+- ✅ Country auto-detection from phone prefixes (+383=XK, +355=AL, +389=MK, +382=ME)
+- ✅ Country keyword detection (Prishtina, Tirane, Kosovo, Albania, etc.)
+- ✅ OCR confidence warning banner when score < 0.6
+- ✅ Per-field LOW confidence warnings ("Kërkon verifikim")
+- ✅ Touched fields protection - manual edits not overwritten
+
+### Country Detection Results
+- XK (Kosovo): Detects +383, "kosov", "prishtina", "itx kosovo"
+- AL (Albania): Detects +355, "shqiperi", "tirana", "nipt/nuis"
+- MK (North Macedonia): Detects +389, "maqedoni", "skopje"
+- ME (Montenegro): Detects +382, "crna gora", "podgorica"
+
+### OCR Limitations (Known)
+- Tesseract struggles with thermal receipts and low-resolution images
+- Works best with clear document photos (invoices, not receipts)
+- Country detection is reliable via phone prefixes
+
+### Files Modified
+- `/app/backend/server.py` - Real OCR with Tesseract, country detection
+- `/app/frontend/src/components/ProInvoiceForm.js` - Mobile capture, confidence UI
