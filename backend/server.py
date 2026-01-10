@@ -5907,6 +5907,8 @@ def _normalize_date(date_str: str) -> str:
 
 def _parse_amount(amount_str: str) -> float:
     """Parse amount string handling Balkan number formats"""
+    import re
+    
     if not amount_str:
         return None
     
