@@ -5522,88 +5522,477 @@ async def upload_invoice(
 
 async def extract_invoice_data_ocr(filename: str, file_content: bytes, content_type: str) -> dict:
     """
-    Extract invoice data using OCR/parsing.
-    
-    For DEMO: Returns simulated OCR results.
-    For PRODUCTION: Integrate with:
-    - Google Cloud Vision API
-    - Azure Form Recognizer
-    - AWS Textract
-    - Tesseract OCR
+    Extract invoice data using REAL OCR with Tesseract.
+    Includes preprocessing for better accuracy and country detection.
     """
-    import random
+    import re
+    import io
+    
+    try:
+        import pytesseract
+        from PIL import Image, ImageEnhance, ImageFilter
+        from pdf2image import convert_from_bytes
+    except ImportError as e:
+        logger.error(f"OCR dependencies not installed: {e}")
+        return _fallback_ocr_response("Dependencies missing")
+    
+    raw_text = ""
+    
+    try:
+        # === STEP 1: Extract text from file ===
+        if content_type == "application/pdf":
+            # Try to extract embedded text first
+            try:
+                import subprocess
+                result = subprocess.run(
+                    ['pdftotext', '-', '-'],
+                    input=file_content,
+                    capture_output=True,
+                    timeout=30
+                )
+                raw_text = result.stdout.decode('utf-8', errors='ignore').strip()
+            except Exception:
+                raw_text = ""
+            
+            # If no embedded text, render pages and OCR
+            if len(raw_text) < 50:
+                try:
+                    images = convert_from_bytes(file_content, dpi=200, first_page=1, last_page=2)
+                    for img in images:
+                        img = _preprocess_image(img)
+                        page_text = pytesseract.image_to_string(img, lang='eng+sqi', config='--psm 6')
+                        raw_text += page_text + "\n"
+                except Exception as e:
+                    logger.warning(f"PDF OCR failed: {e}")
+        else:
+            # Image file - preprocess and OCR
+            try:
+                img = Image.open(io.BytesIO(file_content))
+                img = _preprocess_image(img)
+                raw_text = pytesseract.image_to_string(img, lang='eng+sqi', config='--psm 6')
+            except Exception as e:
+                logger.warning(f"Image OCR failed: {e}")
+        
+        if not raw_text or len(raw_text) < 10:
+            return _fallback_ocr_response("No text extracted")
+        
+        logger.info(f"🔍 OCR extracted {len(raw_text)} chars from {filename}")
+        
+        # === STEP 2: Parse extracted text ===
+        result = _parse_invoice_text(raw_text)
+        result["raw_text_excerpt"] = raw_text[:500] if raw_text else ""
+        result["ocr_source"] = "tesseract_real"
+        
+        return result
+        
+    except Exception as e:
+        logger.error(f"OCR extraction failed: {e}")
+        return _fallback_ocr_response(str(e))
+
+
+def _preprocess_image(img):
+    """Preprocess image for better OCR accuracy"""
+    from PIL import Image, ImageEnhance, ImageFilter, ImageOps
+    
+    try:
+        # Convert to RGB if needed
+        if img.mode != 'RGB':
+            img = img.convert('RGB')
+        
+        # Auto-rotate based on EXIF
+        try:
+            img = ImageOps.exif_transpose(img)
+        except Exception:
+            pass
+        
+        # Convert to grayscale
+        img = img.convert('L')
+        
+        # Increase contrast
+        enhancer = ImageEnhance.Contrast(img)
+        img = enhancer.enhance(1.5)
+        
+        # Sharpen
+        img = img.filter(ImageFilter.SHARPEN)
+        
+        # Denoise (slight blur then sharpen)
+        img = img.filter(ImageFilter.MedianFilter(size=3))
+        
+        # Increase size if too small
+        width, height = img.size
+        if width < 1000:
+            ratio = 1500 / width
+            img = img.resize((int(width * ratio), int(height * ratio)), Image.Resampling.LANCZOS)
+        
+        # Binarization (adaptive threshold simulation)
+        img = img.point(lambda x: 0 if x < 140 else 255, '1')
+        
+        return img
+    except Exception as e:
+        logger.warning(f"Image preprocessing failed: {e}")
+        return img
+
+
+def _parse_invoice_text(text: str) -> dict:
+    """Parse OCR text to extract invoice fields with confidence levels"""
     import re
     
-    # Simulated OCR confidence based on file type
-    base_confidence = 0.85 if content_type == "application/pdf" else 0.75
-    confidence = base_confidence + random.uniform(-0.1, 0.1)
-    
-    # Extract hints from filename
-    filename_lower = filename.lower()
-    
-    # Simulated supplier names based on common patterns
-    suppliers = [
-        ("Vodafone Albania", "L01234567A"),
-        ("Telecom Albania", "K91234567L"),
-        ("Kastrati Group", "J12345678B"),
-        ("Conad Albania", "L98765432M"),
-        ("Big Market", "K87654321N"),
-        ("Neptune Computers", "L45678901P"),
-        ("Office Supplies SH.P.K", "J78901234Q"),
-        ("Alfa Distribution", "K23456789R"),
-    ]
-    
-    # Pick a random supplier or detect from filename
-    selected_supplier = random.choice(suppliers)
-    
-    # Check for specific patterns in filename
-    if "vodafone" in filename_lower:
-        selected_supplier = ("Vodafone Albania", "L01234567A")
-    elif "telecom" in filename_lower or "one" in filename_lower:
-        selected_supplier = ("One Albania", "K91234567L")
-    elif "kastrati" in filename_lower:
-        selected_supplier = ("Kastrati Group", "J12345678B")
-    
-    # Generate realistic invoice data
-    today = datetime.now(timezone.utc)
-    invoice_date = (today - timedelta(days=random.randint(1, 30))).strftime("%Y-%m-%d")
-    
-    # Generate amounts
-    net_amount = round(random.uniform(50, 2000), 2)
-    vat_rate = 20  # Standard Albanian VAT
-    vat_amount = round(net_amount * vat_rate / 100, 2)
-    total_amount = round(net_amount + vat_amount, 2)
-    
-    # Generate invoice number
-    invoice_number = f"F{today.year}{random.randint(1000, 9999)}"
-    
-    # Sometimes return partial data to simulate real OCR limitations
-    partial_chance = random.random()
-    
-    result = {
-        "supplier_name": selected_supplier[0],
-        "supplier_tax_id": selected_supplier[1],
-        "invoice_number": invoice_number,
-        "invoice_date": invoice_date,
-        "net_amount": net_amount,
-        "vat_rate": vat_rate,
-        "vat_amount": vat_amount,
-        "total_amount": total_amount,
-        "currency": "EUR",
-        "confidence": round(confidence, 2),
-        "ocr_source": "demo_simulation"
+    fields = {
+        "supplier_name": None,
+        "supplier_tax_id": None,
+        "invoice_number": None,
+        "invoice_date": None,
+        "net_amount": None,
+        "vat_amount": None,
+        "total_amount": None,
+        "vat_rate": None,
+        "currency": None,
+        "country_code": None
     }
     
-    # Simulate partial OCR (30% chance to miss some fields)
-    if partial_chance < 0.3:
-        # Sometimes OCR misses the invoice number
-        if random.random() < 0.5:
-            result["invoice_number"] = None
-            result["confidence"] = round(result["confidence"] * 0.9, 2)
+    confidence = {
+        "supplier_name": "LOW",
+        "supplier_tax_id": "LOW",
+        "invoice_number": "LOW",
+        "invoice_date": "LOW",
+        "net_amount": "LOW",
+        "vat_amount": "LOW",
+        "total_amount": "LOW",
+        "country_code": "LOW"
+    }
     
-    logger.info(f"🔍 OCR extracted from {filename}: supplier={result['supplier_name']}, total={result['total_amount']}, confidence={result['confidence']}")
+    text_upper = text.upper()
+    text_lower = text.lower()
     
-    return result
+    # === COUNTRY DETECTION ===
+    country_code, country_conf = _detect_country(text)
+    fields["country_code"] = country_code
+    confidence["country_code"] = country_conf
+    
+    # === TAX ID / NIPT / NUIS ===
+    # Albanian format: [A-Z][0-9]{8}[A-Z] or similar
+    tax_patterns = [
+        r'(?:NIPT|NUIS|NUI|TVA|VAT|TAX\s*ID)[:\s]*([A-Z][0-9]{8}[A-Z])',
+        r'(?:NIPT|NUIS)[:\s]*([A-Z][0-9]{7,9}[A-Z]?)',
+        r'\b([JKLM][0-9]{8}[A-Z])\b',  # Albanian NIPT format
+        r'(?:Numri\s+fiskal|Nr\.\s*fiskal)[:\s]*([A-Z0-9]{8,12})',
+    ]
+    for pattern in tax_patterns:
+        match = re.search(pattern, text_upper)
+        if match:
+            fields["supplier_tax_id"] = match.group(1)
+            confidence["supplier_tax_id"] = "HIGH"
+            break
+    
+    # === INVOICE NUMBER ===
+    invoice_patterns = [
+        r'(?:FATUR[AË]|INVOICE|NR\.?\s*FATUR[AË]S?|INVOICE\s*(?:NO|NR|NUMBER))[:\s#]*([A-Z0-9\-/]{3,20})',
+        r'(?:Nr\.|No\.|#)\s*([A-Z]?[0-9]{4,12})',
+        r'\b(F[0-9]{4,10})\b',
+        r'\b(INV[0-9\-/]{4,15})\b',
+    ]
+    for pattern in invoice_patterns:
+        match = re.search(pattern, text_upper)
+        if match:
+            inv_num = match.group(1).strip()
+            if len(inv_num) >= 3:
+                fields["invoice_number"] = inv_num
+                confidence["invoice_number"] = "HIGH" if len(inv_num) >= 5 else "MEDIUM"
+                break
+    
+    # === DATE ===
+    date_patterns = [
+        # DD/MM/YYYY or DD.MM.YYYY
+        r'(?:DAT[AË]|DATE|DATA\s*E\s*FATUR[AË]S)[:\s]*(\d{1,2}[/\.\-]\d{1,2}[/\.\-]\d{2,4})',
+        r'\b(\d{1,2}[/\.\-]\d{1,2}[/\.\-](?:20\d{2}|202\d))\b',
+        # YYYY-MM-DD
+        r'\b(20\d{2}[\-/]\d{1,2}[\-/]\d{1,2})\b',
+    ]
+    for pattern in date_patterns:
+        match = re.search(pattern, text_upper)
+        if match:
+            date_str = match.group(1)
+            normalized = _normalize_date(date_str)
+            if normalized:
+                fields["invoice_date"] = normalized
+                confidence["invoice_date"] = "HIGH"
+                break
+    
+    # === AMOUNTS ===
+    # Total amount patterns
+    total_patterns = [
+        r'(?:TOTAL|TOTALI|SHUMA\s*TOTALE?|GRAND\s*TOTAL|GJITHSEJ)[:\s]*([0-9\.\,\s]+)',
+        r'(?:TOTAL\s*ME\s*TVSH|TOTAL\s*WITH\s*VAT)[:\s]*([0-9\.\,\s]+)',
+        r'(?:PËR\s*PAGESË|TO\s*PAY|AMOUNT\s*DUE)[:\s]*([0-9\.\,\s]+)',
+    ]
+    for pattern in total_patterns:
+        match = re.search(pattern, text_upper)
+        if match:
+            amount = _parse_amount(match.group(1))
+            if amount and amount > 0:
+                fields["total_amount"] = amount
+                confidence["total_amount"] = "HIGH" if amount > 1 else "MEDIUM"
+                break
+    
+    # VAT amount patterns  
+    vat_patterns = [
+        r'(?:TVSH|TVA|VAT|T\.V\.SH)[:\s]*([0-9\.\,\s]+)',
+        r'(?:TATIM|TAX)[:\s]*([0-9\.\,\s]+)',
+    ]
+    for pattern in vat_patterns:
+        match = re.search(pattern, text_upper)
+        if match:
+            amount = _parse_amount(match.group(1))
+            if amount and amount > 0:
+                fields["vat_amount"] = amount
+                confidence["vat_amount"] = "HIGH" if amount > 0.5 else "MEDIUM"
+                break
+    
+    # Net amount patterns
+    net_patterns = [
+        r'(?:NETO|NET|SUBTOTAL|VLERA\s*PA\s*TVSH|BEFORE\s*(?:TAX|VAT))[:\s]*([0-9\.\,\s]+)',
+        r'(?:BAZA\s*TATIMORE|TAX\s*BASE)[:\s]*([0-9\.\,\s]+)',
+    ]
+    for pattern in net_patterns:
+        match = re.search(pattern, text_upper)
+        if match:
+            amount = _parse_amount(match.group(1))
+            if amount and amount > 0:
+                fields["net_amount"] = amount
+                confidence["net_amount"] = "HIGH" if amount > 1 else "MEDIUM"
+                break
+    
+    # === CALCULATE MISSING AMOUNTS ===
+    _calculate_missing_amounts(fields, confidence)
+    
+    # === SUPPLIER NAME ===
+    # Look for company identifiers
+    company_patterns = [
+        r'(?:SH\.?P\.?K\.?|SH\.?A\.?|LLC|LTD|INC)[,\.\s]+([A-Z][A-Za-z\s]{3,40})',
+        r'([A-Z][A-Za-z\s]{3,40})(?:\s+SH\.?P\.?K\.?|\s+SH\.?A\.?)',
+        r'^([A-Z][A-Za-z\s]{5,40})$',  # First line often company name
+    ]
+    lines = text.split('\n')[:10]  # Check first 10 lines
+    for line in lines:
+        line = line.strip()
+        if len(line) > 5 and len(line) < 60:
+            # Skip lines that look like addresses or numbers
+            if re.search(r'\d{5,}', line):
+                continue
+            if any(kw in line.upper() for kw in ['FATURA', 'INVOICE', 'DATA', 'NR.', 'NIPT', 'NUIS']):
+                continue
+            # Check if it looks like a company name
+            for pattern in company_patterns:
+                match = re.search(pattern, line, re.IGNORECASE)
+                if match:
+                    name = match.group(1).strip()
+                    if len(name) > 3:
+                        fields["supplier_name"] = name.title()
+                        confidence["supplier_name"] = "MEDIUM"
+                        break
+            if fields["supplier_name"]:
+                break
+    
+    # If still no supplier name, take first substantial line
+    if not fields["supplier_name"]:
+        for line in lines:
+            line = line.strip()
+            if len(line) > 5 and len(line) < 50 and not re.search(r'\d{4,}', line):
+                fields["supplier_name"] = line.title()
+                confidence["supplier_name"] = "LOW"
+                break
+    
+    # === CURRENCY ===
+    if 'EUR' in text_upper or '€' in text:
+        fields["currency"] = "EUR"
+    elif 'ALL' in text_upper or 'LEK' in text_upper:
+        fields["currency"] = "ALL"
+    elif 'USD' in text_upper or '$' in text:
+        fields["currency"] = "USD"
+    else:
+        fields["currency"] = "EUR"  # Default for Balkans
+    
+    # === VAT RATE ===
+    vat_rate_match = re.search(r'(?:TVSH|VAT|TVA)[:\s]*(\d{1,2})\s*%', text_upper)
+    if vat_rate_match:
+        fields["vat_rate"] = int(vat_rate_match.group(1))
+    elif fields["net_amount"] and fields["vat_amount"]:
+        calculated_rate = round((fields["vat_amount"] / fields["net_amount"]) * 100)
+        if calculated_rate in [18, 20, 21, 25]:  # Common VAT rates
+            fields["vat_rate"] = calculated_rate
+    
+    return {"fields": fields, "confidence": confidence}
+
+
+def _detect_country(text: str) -> tuple:
+    """Detect country from invoice text. Returns (country_code, confidence)"""
+    text_lower = text.lower()
+    text_upper = text.upper()
+    
+    # Albania indicators
+    al_keywords = ['shqipëri', 'albania', 'tiranë', 'tirana', 'durrës', 'durres', 
+                   'vlorë', 'vlora', 'shkodër', 'shkoder', 'elbasan', 'fier', 'korçë',
+                   'nipt', 'nuis', 'republika e shqipërisë']
+    al_score = sum(1 for kw in al_keywords if kw in text_lower)
+    
+    # Kosovo indicators
+    xk_keywords = ['kosovë', 'kosova', 'kosovo', 'prishtinë', 'prishtina', 'pristina',
+                   'prizren', 'pejë', 'gjakovë', 'mitrovicë', 'ferizaj',
+                   'republika e kosovës', 'republic of kosovo']
+    xk_score = sum(1 for kw in xk_keywords if kw in text_lower)
+    
+    # North Macedonia indicators
+    mk_keywords = ['maqedoni', 'macedonia', 'shkup', 'skopje', 'tetovë', 'tetova',
+                   'gostivar', 'kumanovë', 'ohër', 'ohrid', 'bitola', 'manastir',
+                   'северна македонија', 'north macedonia', 'република македонија']
+    mk_score = sum(1 for kw in mk_keywords if kw in text_lower)
+    
+    # Montenegro indicators
+    me_keywords = ['mali i zi', 'crna gora', 'montenegro', 'podgoricë', 'podgorica',
+                   'nikšić', 'niksic', 'bar', 'herceg novi', 'budva', 'kotor',
+                   'ulcinj', 'ulqin']
+    me_score = sum(1 for kw in me_keywords if kw in text_lower)
+    
+    # Determine winner
+    scores = {'AL': al_score, 'XK': xk_score, 'MK': mk_score, 'ME': me_score}
+    max_score = max(scores.values())
+    
+    if max_score == 0:
+        return (None, "LOW")
+    
+    winner = max(scores, key=scores.get)
+    
+    # Check if it's a clear winner
+    second_best = sorted(scores.values(), reverse=True)[1]
+    if max_score >= 3:
+        return (winner, "HIGH")
+    elif max_score >= 2 and second_best <= 1:
+        return (winner, "MEDIUM")
+    elif max_score >= 1 and second_best == 0:
+        return (winner, "MEDIUM")
+    else:
+        return (winner, "LOW")
+
+
+def _normalize_date(date_str: str) -> str:
+    """Normalize date to YYYY-MM-DD format"""
+    import re
+    
+    date_str = date_str.strip()
+    
+    # DD/MM/YYYY or DD.MM.YYYY or DD-MM-YYYY
+    match = re.match(r'(\d{1,2})[/\.\-](\d{1,2})[/\.\-](\d{2,4})', date_str)
+    if match:
+        day, month, year = match.groups()
+        if len(year) == 2:
+            year = '20' + year
+        return f"{year}-{int(month):02d}-{int(day):02d}"
+    
+    # YYYY-MM-DD or YYYY/MM/DD
+    match = re.match(r'(\d{4})[/\.\-](\d{1,2})[/\.\-](\d{1,2})', date_str)
+    if match:
+        year, month, day = match.groups()
+        return f"{year}-{int(month):02d}-{int(day):02d}"
+    
+    return None
+
+
+def _parse_amount(amount_str: str) -> float:
+    """Parse amount string handling Balkan number formats"""
+    if not amount_str:
+        return None
+    
+    # Clean up
+    amount_str = amount_str.strip()
+    amount_str = re.sub(r'[€$£]', '', amount_str)
+    amount_str = re.sub(r'\s+', '', amount_str)
+    
+    # Handle different formats
+    # 1.003,82 (European) -> 1003.82
+    # 1,003.82 (US) -> 1003.82
+    
+    if ',' in amount_str and '.' in amount_str:
+        # Determine which is decimal separator
+        if amount_str.rfind(',') > amount_str.rfind('.'):
+            # European: 1.003,82
+            amount_str = amount_str.replace('.', '').replace(',', '.')
+        else:
+            # US: 1,003.82
+            amount_str = amount_str.replace(',', '')
+    elif ',' in amount_str:
+        # Could be European decimal (3,82) or thousands (1,000)
+        parts = amount_str.split(',')
+        if len(parts) == 2 and len(parts[1]) <= 2:
+            # Likely decimal: 123,45
+            amount_str = amount_str.replace(',', '.')
+        else:
+            # Likely thousands: 1,000
+            amount_str = amount_str.replace(',', '')
+    
+    try:
+        return round(float(amount_str), 2)
+    except ValueError:
+        return None
+
+
+def _calculate_missing_amounts(fields: dict, confidence: dict):
+    """Calculate missing amounts from available ones"""
+    net = fields.get("net_amount")
+    vat = fields.get("vat_amount")
+    total = fields.get("total_amount")
+    
+    # If we have 2 of 3, calculate the third
+    if net and vat and not total:
+        fields["total_amount"] = round(net + vat, 2)
+        confidence["total_amount"] = "MEDIUM"
+    elif total and vat and not net:
+        fields["net_amount"] = round(total - vat, 2)
+        confidence["net_amount"] = "MEDIUM"
+    elif total and net and not vat:
+        fields["vat_amount"] = round(total - net, 2)
+        confidence["vat_amount"] = "MEDIUM"
+    
+    # Consistency check
+    if net and vat and total:
+        calculated_total = net + vat
+        tolerance = max(total * 0.02, 0.5)  # 2% or 0.50
+        if abs(calculated_total - total) > tolerance:
+            # Mismatch - reduce confidence
+            confidence["net_amount"] = "LOW"
+            confidence["vat_amount"] = "LOW"
+            confidence["total_amount"] = "LOW"
+
+
+def _fallback_ocr_response(reason: str) -> dict:
+    """Return empty response when OCR fails"""
+    logger.warning(f"OCR fallback: {reason}")
+    return {
+        "fields": {
+            "supplier_name": None,
+            "supplier_tax_id": None,
+            "invoice_number": None,
+            "invoice_date": None,
+            "net_amount": None,
+            "vat_amount": None,
+            "total_amount": None,
+            "vat_rate": None,
+            "currency": "EUR",
+            "country_code": None
+        },
+        "confidence": {
+            "supplier_name": "LOW",
+            "supplier_tax_id": "LOW",
+            "invoice_number": "LOW",
+            "invoice_date": "LOW",
+            "net_amount": "LOW",
+            "vat_amount": "LOW",
+            "total_amount": "LOW",
+            "country_code": "LOW"
+        },
+        "raw_text_excerpt": "",
+        "ocr_source": "fallback",
+        "fallback_reason": reason
+    }
 
 
 @api_router.post("/invoices/action")
