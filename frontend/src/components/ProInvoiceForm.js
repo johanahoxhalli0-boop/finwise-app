@@ -628,6 +628,26 @@ const ProInvoiceForm = ({
           });
         }
         
+        // CALCULATE OCR CONFIDENCE SCORE
+        // Start at 1.0, subtract 0.2 for each missing key field
+        let confidenceScore = 1.0;
+        const keyFields = ['supplier_name', 'invoice_number', 'invoice_date', 'total_amount'];
+        keyFields.forEach(field => {
+          if (!ocrData[field] && !autoFillData[field.replace('total_amount', 'net_amount')]) {
+            confidenceScore -= 0.2;
+          }
+        });
+        // Additional penalty for LOW confidence fields
+        Object.values(ocrConfidence).forEach(conf => {
+          if (conf === 'LOW') confidenceScore -= 0.1;
+        });
+        confidenceScore = Math.max(0, Math.min(1, confidenceScore));
+        setOcrConfidenceScore(confidenceScore);
+        
+        // Show warning banner if confidence < 0.6 or key fields missing
+        const hasMissingKeyFields = keyFields.some(f => !ocrData[f] && !autoFillData[f === 'total_amount' ? 'net_amount' : f]);
+        setOcrConfidenceWarning(confidenceScore < 0.6 || hasMissingKeyFields);
+        
         // Clear file selection after successful upload
         setSelectedFile(null);
         if (fileInputRef.current) fileInputRef.current.value = '';
