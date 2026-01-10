@@ -398,11 +398,17 @@ const ProInvoiceForm = ({
 
   // Handle file selection and auto-upload
   const handleFileSelect = async (e) => {
+    console.log('📁 [FILE] handleFileSelect triggered');
+    
     let file = e.target.files?.[0];
-    if (!file) return;
+    if (!file) {
+      console.log('❌ [FILE] No file selected');
+      return;
+    }
+    
+    console.log(`📁 [FILE] Selected: ${file.name}, type=${file.type}, size=${file.size}`);
     
     // MOBILE CAMERA FIX: Ensure file has proper name and type
-    // Camera captures may return Blob with missing/wrong metadata
     file = ensureProperFile(file);
     
     // Validate file type (be permissive for mobile camera captures)
@@ -411,12 +417,14 @@ const ProInvoiceForm = ({
     const isPdf = file.type === 'application/pdf';
     
     if (!validTypes.includes(file.type) && !isImage) {
+      console.log('❌ [FILE] Invalid file type:', file.type);
       setUploadError('Tipi i skedarit nuk lejohet. Lejohen: JPG, PNG, PDF');
       return;
     }
     
     // Validate file size (max 10MB)
     if (file.size > 10 * 1024 * 1024) {
+      console.log('❌ [FILE] File too large:', file.size);
       setUploadError('Skedari është shumë i madh. Max: 10MB');
       return;
     }
@@ -427,11 +435,11 @@ const ProInvoiceForm = ({
     let normalizedFile = file;
     if (isImage && !isPdf) {
       try {
-        setUploading(true); // Show loading while normalizing
+        console.log('📸 [FILE] Normalizing image...');
         normalizedFile = await normalizeImageForOcr(file);
-        console.log(`📸 [Upload] File ready: name=${normalizedFile.name}, type=${normalizedFile.type}, size=${Math.round(normalizedFile.size/1024)}KB`);
+        console.log(`📸 [FILE] Normalized: name=${normalizedFile.name}, type=${normalizedFile.type}, size=${Math.round(normalizedFile.size/1024)}KB`);
       } catch (err) {
-        console.warn('Image normalization failed:', err);
+        console.warn('⚠️ [FILE] Normalization failed:', err);
         normalizedFile = file;
       }
     }
@@ -439,21 +447,28 @@ const ProInvoiceForm = ({
     setSelectedFile(normalizedFile);
     
     // Create preview for images
-    if (normalizedFile.type.startsWith('image/')) {
+    if (normalizedFile.type && normalizedFile.type.startsWith('image/')) {
       const reader = new FileReader();
-      reader.onload = (e) => setFilePreview(e.target.result);
+      reader.onload = (ev) => setFilePreview(ev.target.result);
       reader.readAsDataURL(normalizedFile);
     } else {
       setFilePreview(null);
     }
     
-    // AUTO-UPLOAD immediately after selection
-    await uploadFileWithOcr(normalizedFile);
+    // AUTO-UPLOAD immediately after selection - call directly, don't check uploading flag
+    console.log('🚀 [FILE] Starting OCR upload...');
+    await doOcrUpload(normalizedFile);
   };
   
   // Upload file to server and auto-fill form with OCR data
-  const uploadFileWithOcr = async (file) => {
-    if (!file || uploading) return;
+  // Renamed to doOcrUpload to avoid confusion and ensure it's called
+  const doOcrUpload = async (file) => {
+    if (!file) {
+      console.log('❌ [OCR] No file to upload');
+      return;
+    }
+    
+    console.log('🚀 [OCR] doOcrUpload called with file:', file.name);
     
     setUploading(true);
     setUploadError(null);
