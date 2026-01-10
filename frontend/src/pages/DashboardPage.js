@@ -1363,6 +1363,73 @@ const DashboardPage = () => {
           </Card>
         </div>
 
+        {/* =========================================== */}
+        {/* STAFF: Punë të Refuzuara Section */}
+        {/* =========================================== */}
+        {isStaff && (
+          <Card className="mb-6 border-red-200 bg-red-50/30">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-red-700">
+                <AlertTriangle className="w-5 h-5" />
+                Punë të Refuzuara
+                {rejectedWorkItems.length > 0 && (
+                  <Badge variant="destructive" className="ml-2">{rejectedWorkItems.length}</Badge>
+                )}
+              </CardTitle>
+              <CardDescription className="text-red-600/80">
+                Punët e kthyera nga pronari për korrigjim
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {rejectedWorkLoading ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="w-6 h-6 animate-spin text-red-400" />
+                </div>
+              ) : rejectedWorkItems.length === 0 ? (
+                <div className="text-center py-8">
+                  <CheckCircle2 className="w-12 h-12 mx-auto text-emerald-400 mb-3" />
+                  <p className="text-muted-foreground">Nuk keni punë të refuzuara</p>
+                  <p className="text-xs text-muted-foreground mt-1">Të gjitha punët janë në rregull</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {rejectedWorkItems.map((item) => (
+                    <div 
+                      key={item.id}
+                      onClick={() => {
+                        setSelectedRejectedItem(item);
+                        setRejectedItemModalOpen(true);
+                      }}
+                      className="p-4 rounded-lg bg-white border border-red-200 hover:border-red-300 hover:shadow-md cursor-pointer transition-all"
+                      data-testid={`rejected-item-${item.id}`}
+                    >
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2 mb-1">
+                            <Badge variant="destructive" className="text-xs">
+                              Refuzuar nga Owner
+                            </Badge>
+                            <span className="text-xs text-muted-foreground">
+                              {item.rejected_at ? new Date(item.rejected_at).toLocaleDateString('sq-AL') : ''}
+                            </span>
+                          </div>
+                          <h4 className="font-medium text-sm">{item.title || item.description || 'Punë pa titull'}</h4>
+                          {item.rejection_comment && (
+                            <p className="text-xs text-red-600 mt-1 line-clamp-2 italic">
+                              "{item.rejection_comment}"
+                            </p>
+                          )}
+                        </div>
+                        <ChevronRight className="w-5 h-5 text-muted-foreground flex-shrink-0" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
+
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Invoices List */}
           <div className="lg:col-span-2">
