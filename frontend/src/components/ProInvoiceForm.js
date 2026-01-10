@@ -338,6 +338,8 @@ const ProInvoiceForm = ({
       setTouchedFields({});
       setLowConfidenceFields({});
       setOcrApplied(false);
+      setOcrConfidenceWarning(false);
+      setOcrConfidenceScore(1.0);
       setUploadedAttachment(null);
       setSelectedFile(null);
       setFilePreview(null);
