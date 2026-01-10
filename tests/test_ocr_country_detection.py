@@ -109,9 +109,11 @@ class TestOCRCountryDetection:
         for field in required_fields:
             assert field in extracted, f"extracted_fields should have '{field}'"
         
-        # Verify confidence structure
+        # Verify confidence structure (currency doesn't have confidence level)
         confidence = result['confidence']
-        for field in required_fields:
+        confidence_fields = ['supplier_name', 'supplier_tax_id', 'invoice_number', 
+                            'invoice_date', 'country_code']
+        for field in confidence_fields:
             assert field in confidence, f"confidence should have '{field}'"
             assert confidence[field] in ['HIGH', 'MEDIUM', 'LOW'], f"confidence[{field}] should be HIGH/MEDIUM/LOW"
         
