@@ -5837,32 +5837,46 @@ def _detect_country(text: str) -> tuple:
     text_lower = text.lower()
     text_upper = text.upper()
     
-    # Albania indicators (include variants without special chars)
-    al_keywords = ['shqipëri', 'shqiperi', 'albania', 'tiranë', 'tirana', 'durrës', 'durres', 
-                   'vlorë', 'vlora', 'shkodër', 'shkoder', 'elbasan', 'fier', 'korçë', 'korce',
-                   'nipt', 'nuis', 'republika e shqipërisë', 'republika e shqiperise']
-    al_score = sum(1 for kw in al_keywords if kw in text_lower)
+    # Phone prefix detection (highest priority - most reliable)
+    phone_scores = {'AL': 0, 'XK': 0, 'MK': 0, 'ME': 0}
+    if '+383' in text or '00383' in text:
+        phone_scores['XK'] = 5  # Kosovo phone prefix
+    if '+355' in text or '00355' in text:
+        phone_scores['AL'] = 5  # Albania phone prefix
+    if '+389' in text or '00389' in text:
+        phone_scores['MK'] = 5  # North Macedonia phone prefix
+    if '+382' in text or '00382' in text:
+        phone_scores['ME'] = 5  # Montenegro phone prefix
     
-    # Kosovo indicators (include variants without special chars and common OCR mistakes)
-    xk_keywords = ['kosovë', 'kosove', 'kosova', 'kosovo', 'prishtinë', 'prishtina', 'pristina',
-                   'prizren', 'pejë', 'peje', 'gjakovë', 'gjakove', 'mitrovicë', 'mitrovice', 'ferizaj',
-                   'republika e kosovës', 'republika e kosoves', 'republic of kosovo',
-                   'telekomi i kosovës', 'telekomi i kosoves', 'telecom kosovo',
-                   'nrf', 'numri fiskal', 'xk']
-    xk_score = sum(1 for kw in xk_keywords if kw in text_lower)
+    # Albania indicators (include variants without special chars and OCR errors)
+    al_keywords = ['shqipëri', 'shqiperi', 'albania', 'tiranë', 'tirana', 'tirane',
+                   'durrës', 'durres', 'vlorë', 'vlora', 'shkodër', 'shkoder', 
+                   'elbasan', 'fier', 'korçë', 'korce', 'nipt', 'nuis', 
+                   'republika e shqipërisë', 'republika e shqiperise']
+    al_score = sum(1 for kw in al_keywords if kw in text_lower) + phone_scores['AL']
+    
+    # Kosovo indicators (include variants and common OCR errors)
+    xk_keywords = ['kosovë', 'kosove', 'kosova', 'kosovo', 'kusoves', 'kosovës',
+                   'prishtinë', 'prishtina', 'prishtine', 'pristina',
+                   'prizren', 'pejë', 'peje', 'gjakovë', 'gjakove', 
+                   'mitrovicë', 'mitrovice', 'ferizaj',
+                   'republika e kosovës', 'republika e kosoves', 'repuhi tka',
+                   'republic of kosovo', 'itx kosovo', 'telekomi i kosovës', 
+                   'telekomi i kosoves', 'telecom kosovo', 'nrf', 'xk']
+    xk_score = sum(1 for kw in xk_keywords if kw in text_lower) + phone_scores['XK']
     
     # North Macedonia indicators  
-    mk_keywords = ['maqedoni', 'macedonia', 'shkup', 'skopje', 'tetovë', 'tetova', 'tetove',
-                   'gostivar', 'kumanovë', 'kumanove', 'ohër', 'oher', 'ohrid', 'bitola', 'manastir',
-                   'северна македонија', 'north macedonia', 'република македонија',
-                   'makedonija', 'mkd']
-    mk_score = sum(1 for kw in mk_keywords if kw in text_lower)
+    mk_keywords = ['maqedoni', 'macedonia', 'makedonija', 'shkup', 'skopje', 
+                   'tetovë', 'tetova', 'tetove', 'gostivar', 'kumanovë', 'kumanove', 
+                   'ohër', 'oher', 'ohrid', 'bitola', 'manastir',
+                   'северна македонија', 'north macedonia', 'република македонија', 'mkd']
+    mk_score = sum(1 for kw in mk_keywords if kw in text_lower) + phone_scores['MK']
     
     # Montenegro indicators
     me_keywords = ['mali i zi', 'crna gora', 'montenegro', 'podgoricë', 'podgorica',
                    'nikšić', 'niksic', 'bar', 'herceg novi', 'budva', 'kotor',
                    'ulcinj', 'ulqin', 'cg', 'mne']
-    me_score = sum(1 for kw in me_keywords if kw in text_lower)
+    me_score = sum(1 for kw in me_keywords if kw in text_lower) + phone_scores['ME']
     
     # Determine winner
     scores = {'AL': al_score, 'XK': xk_score, 'MK': mk_score, 'ME': me_score}
