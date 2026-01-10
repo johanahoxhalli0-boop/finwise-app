@@ -5588,7 +5588,8 @@ async def extract_invoice_data_ocr(filename: str, file_content: bytes, content_t
         
         # === STEP 2: Parse extracted text ===
         result = _parse_invoice_text(raw_text)
-        result["raw_text_excerpt"] = raw_text[:1500] if raw_text else ""
+        result["raw_text_excerpt"] = raw_text[:2000] if raw_text else ""
+        result["raw_text_full_length"] = len(raw_text)
         result["ocr_source"] = "tesseract_real"
         
         return result
