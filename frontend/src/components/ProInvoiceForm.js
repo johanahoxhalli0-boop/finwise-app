@@ -366,6 +366,17 @@ const ProInvoiceForm = ({
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
+  // Track when user manually touches a field (to protect from OCR overwrite)
+  const markFieldTouched = (fieldName) => {
+    setTouchedFields(prev => ({ ...prev, [fieldName]: true }));
+  };
+
+  // Handle form field change with touched tracking
+  const handleFieldChange = (fieldName, value) => {
+    markFieldTouched(fieldName);
+    setForm(prev => ({ ...prev, [fieldName]: value }));
+  };
+
   // Handle country change - update defaults
   const handleCountryChange = (country) => {
     setForm(prev => ({
