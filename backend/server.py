@@ -5575,30 +5575,19 @@ async def extract_invoice_data_ocr(filename: str, file_content: bytes, content_t
                 except Exception as e:
                     logger.warning(f"PDF OCR failed: {e}")
         else:
-            # Image file - preprocess and OCR
+            # Image file - light preprocessing and OCR
             try:
                 img = Image.open(io.BytesIO(file_content))
                 
-                # Light preprocessing - just EXIF fix and grayscale
+                # Fix EXIF orientation
                 from PIL import ImageOps
                 try:
                     img = ImageOps.exif_transpose(img)
                 except Exception:
                     pass
                 
-                # Convert to RGB then grayscale for OCR
-                if img.mode != 'RGB':
-                    img = img.convert('RGB')
-                img_gray = img.convert('L')
-                
-                # Try OCR with grayscale first
-                raw_text = pytesseract.image_to_string(img_gray, lang='eng+sqi', config='--psm 6')
-                
-                # If not much text, try with original
-                if len(raw_text) < 100:
-                    raw_text_orig = pytesseract.image_to_string(img, lang='eng+sqi', config='--psm 6')
-                    if len(raw_text_orig) > len(raw_text):
-                        raw_text = raw_text_orig
+                # OCR directly on image without heavy processing
+                raw_text = pytesseract.image_to_string(img, lang='eng+sqi', config='--psm 6 --oem 3')
                 
             except Exception as e:
                 logger.warning(f"Image OCR failed: {e}")
