@@ -238,6 +238,7 @@ const ProInvoiceForm = ({
     
     setUploading(true);
     setUploadError(null);
+    setLowConfidenceFields({});
     
     try {
       const formData = new FormData();
@@ -259,60 +260,83 @@ const ProInvoiceForm = ({
         });
         
         // ============================================
-        // OCR AUTO-FILL: Map extracted fields to form
+        // OCR AUTO-FILL with CONFIDENCE CHECKING
         // ============================================
-        const ocrData = response.data.extracted_fields || response.data.ocr_data || {};
+        const ocrData = response.data.extracted_fields || {};
+        const ocrConfidence = response.data.confidence || {};
+        
         console.log('🔍 [OCR] Extracted fields:', ocrData);
+        console.log('🔍 [OCR] Confidence levels:', ocrConfidence);
         console.log('🔍 [OCR] Touched fields (protected):', touchedFields);
         
-        if (ocrData && Object.keys(ocrData).some(k => ocrData[k])) {
-          // Build auto-fill object, respecting user's manually touched fields
-          const autoFillData = {};
-          
-          // Supplier Name => supplier_name
-          if (ocrData.supplier_name && !touchedFields.supplier_name) {
+        const autoFillData = {};
+        const lowConfFields = {};
+        
+        // Helper: Check if confidence allows auto-fill
+        const canAutoFill = (fieldKey) => {
+          const conf = ocrConfidence[fieldKey];
+          return conf === 'HIGH' || conf === 'MEDIUM';
+        };
+        
+        // Supplier Name
+        if (ocrData.supplier_name && !touchedFields.supplier_name) {
+          if (canAutoFill('supplier_name')) {
             autoFillData.supplier_name = String(ocrData.supplier_name);
+          } else {
+            lowConfFields.supplier_name = true;
           }
-          
-          // Supplier Tax ID => supplier_business_id
-          if (ocrData.supplier_tax_id && !touchedFields.supplier_business_id) {
+        }
+        
+        // Supplier Tax ID
+        if (ocrData.supplier_tax_id && !touchedFields.supplier_business_id) {
+          if (canAutoFill('supplier_tax_id')) {
             autoFillData.supplier_business_id = String(ocrData.supplier_tax_id);
+          } else {
+            lowConfFields.supplier_business_id = true;
           }
-          
-          // Invoice Number => supplier_invoice_number
-          if (ocrData.invoice_number && !touchedFields.supplier_invoice_number) {
+        }
+        
+        // Invoice Number
+        if (ocrData.invoice_number && !touchedFields.supplier_invoice_number) {
+          if (canAutoFill('invoice_number')) {
             autoFillData.supplier_invoice_number = String(ocrData.invoice_number);
+          } else {
+            lowConfFields.supplier_invoice_number = true;
           }
-          
-          // Invoice Date => invoice_date
-          if (ocrData.invoice_date && !touchedFields.invoice_date) {
+        }
+        
+        // Invoice Date
+        if (ocrData.invoice_date && !touchedFields.invoice_date) {
+          if (canAutoFill('invoice_date')) {
             autoFillData.invoice_date = String(ocrData.invoice_date);
+          } else {
+            lowConfFields.invoice_date = true;
           }
-          
-          // Net Amount => net_amount (string for input)
-          if (ocrData.net_amount != null && !touchedFields.net_amount) {
+        }
+        
+        // Net Amount
+        if (ocrData.net_amount != null && !touchedFields.net_amount) {
+          if (canAutoFill('net_amount')) {
             autoFillData.net_amount = String(ocrData.net_amount);
+          } else {
+            lowConfFields.net_amount = true;
           }
-          
-          // VAT Amount => vat_amount (string for input)
-          if (ocrData.vat_amount != null && !touchedFields.vat_amount) {
+        }
+        
+        // VAT Amount
+        if (ocrData.vat_amount != null && !touchedFields.vat_amount) {
+          if (canAutoFill('vat_amount')) {
             autoFillData.vat_amount = String(ocrData.vat_amount);
+          } else {
+            lowConfFields.vat_amount = true;
           }
-          
-          // VAT Rate => vat_rate (number)
-          if (ocrData.vat_rate != null && !touchedFields.vat_rate) {
-            autoFillData.vat_rate = parseInt(ocrData.vat_rate) || 20;
-          }
-          
-          // Currency => currency
-          if (ocrData.currency && !touchedFields.currency) {
-            autoFillData.currency = String(ocrData.currency);
-          }
-          
-          // Fallback: If we have total_amount but no net_amount, calculate
-          if (ocrData.total_amount && !autoFillData.net_amount && !touchedFields.net_amount) {
+        }
+        
+        // Total Amount -> Calculate net if needed
+        if (ocrData.total_amount != null && canAutoFill('total_amount')) {
+          if (!autoFillData.net_amount && !touchedFields.net_amount) {
             const total = parseFloat(ocrData.total_amount) || 0;
-            const vatRate = autoFillData.vat_rate || form.vat_rate || 20;
+            const vatRate = ocrData.vat_rate || form.vat_rate || 20;
             const calculatedNet = total / (1 + vatRate / 100);
             autoFillData.net_amount = calculatedNet.toFixed(2);
             
@@ -320,23 +344,70 @@ const ProInvoiceForm = ({
               autoFillData.vat_amount = (total - calculatedNet).toFixed(2);
             }
           }
-          
-          console.log('✅ [OCR] Auto-fill data to apply:', autoFillData);
-          
-          // Apply auto-fill to form state
-          if (Object.keys(autoFillData).length > 0) {
-            setForm(prev => {
-              const nextState = { ...prev, ...autoFillData };
-              console.log('✅ [OCR] Form state after update:', nextState);
-              return nextState;
-            });
-            setOcrApplied(true);
-            
-            toast({
-              title: "✅ OCR Auto-Fill",
-              description: `U plotësuan ${Object.keys(autoFillData).length} fusha automatikisht. Kontrollo dhe ruaj.`,
-            });
+        }
+        
+        // VAT Rate
+        if (ocrData.vat_rate != null && !touchedFields.vat_rate) {
+          autoFillData.vat_rate = parseInt(ocrData.vat_rate) || 20;
+        }
+        
+        // Currency
+        if (ocrData.currency && !touchedFields.currency) {
+          autoFillData.currency = String(ocrData.currency);
+        }
+        
+        // COUNTRY AUTO-SET (AL/XK/MK/ME)
+        if (ocrData.country_code && !touchedFields.supplier_country) {
+          if (canAutoFill('country_code')) {
+            autoFillData.supplier_country = ocrData.country_code;
+          } else {
+            lowConfFields.supplier_country = true;
           }
+        }
+        
+        console.log('✅ [OCR] Auto-fill data to apply:', autoFillData);
+        console.log('⚠️ [OCR] Low confidence fields:', lowConfFields);
+        
+        // Apply auto-fill to form state
+        if (Object.keys(autoFillData).length > 0) {
+          setForm(prev => {
+            const nextState = { ...prev, ...autoFillData };
+            console.log('✅ [OCR] Form state after update:', nextState);
+            return nextState;
+          });
+          setOcrApplied(true);
+        }
+        
+        // Set low confidence warnings
+        setLowConfidenceFields(lowConfFields);
+        
+        // Show appropriate toast
+        const hasLowConf = Object.keys(lowConfFields).length > 0;
+        const filledCount = Object.keys(autoFillData).length;
+        
+        if (filledCount > 0 && hasLowConf) {
+          toast({
+            title: "⚠️ OCR u aplikua",
+            description: `U plotësuan ${filledCount} fusha. Verifiko fushat me shenjë paralajmërimi.`,
+            variant: "default",
+          });
+        } else if (filledCount > 0) {
+          toast({
+            title: "✅ OCR Auto-Fill",
+            description: `U plotësuan ${filledCount} fusha automatikisht. Kontrollo dhe ruaj.`,
+          });
+        } else if (hasLowConf) {
+          toast({
+            title: "⚠️ OCR me besueshmëri të ulët",
+            description: "Fushat nuk u plotësuan automatikisht. Plotësoji manualisht.",
+            variant: "default",
+          });
+        } else {
+          toast({
+            title: "ℹ️ OCR",
+            description: "Nuk u gjetën të dhëna në faturë. Plotëso manualisht.",
+            variant: "default",
+          });
         }
         
         // Clear file selection after successful upload
