@@ -5915,6 +5915,14 @@ def _parse_amount(amount_str: str) -> float:
     # Clean up
     amount_str = amount_str.strip()
     amount_str = re.sub(r'[€$£]', '', amount_str)
+    amount_str = re.sub(r'EUR|ALL|USD|LEK', '', amount_str, flags=re.IGNORECASE)
+    amount_str = amount_str.strip()
+    
+    # Handle OCR artifacts: "1250 00" -> "1250.00" (space instead of dot/comma)
+    if re.match(r'^\d+\s+\d{2}$', amount_str):
+        amount_str = amount_str.replace(' ', '.')
+    
+    # Remove all spaces
     amount_str = re.sub(r'\s+', '', amount_str)
     
     # Handle different formats
