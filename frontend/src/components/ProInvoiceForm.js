@@ -491,110 +491,151 @@ const ProInvoiceForm = ({
         const autoFillData = {};
         const lowConfFields = {};
         
-        // Helper: Check if confidence allows auto-fill
-        const canAutoFill = (fieldKey) => {
+        // Helper: Check confidence level (used for warnings only, not blocking)
+        const isLowConfidence = (fieldKey) => {
           const conf = ocrConfidence[fieldKey];
-          return conf === 'HIGH' || conf === 'MEDIUM';
+          return conf === 'LOW';
         };
         
-        // Supplier Name
+        // ============================================
+        // APPLY OCR DATA - ALWAYS fill if data exists
+        // Show warnings for LOW confidence, but still fill
+        // ============================================
+        
+        console.log('🔍 [OCR DEBUG] Starting auto-fill mapping...');
+        console.log('🔍 [OCR DEBUG] Raw ocrData:', JSON.stringify(ocrData, null, 2));
+        console.log('🔍 [OCR DEBUG] Touched fields:', JSON.stringify(touchedFields, null, 2));
+        
+        // Supplier Name - ALWAYS fill if present
         if (ocrData.supplier_name && !touchedFields.supplier_name) {
-          if (canAutoFill('supplier_name')) {
-            autoFillData.supplier_name = String(ocrData.supplier_name);
-          } else {
-            lowConfFields.supplier_name = true;
-          }
+          autoFillData.supplier_name = String(ocrData.supplier_name);
+          if (isLowConfidence('supplier_name')) lowConfFields.supplier_name = true;
+          console.log('✅ [OCR] Mapped supplier_name:', autoFillData.supplier_name);
         }
         
-        // Supplier Tax ID
+        // Supplier Tax ID - ALWAYS fill if present
         if (ocrData.supplier_tax_id && !touchedFields.supplier_business_id) {
-          if (canAutoFill('supplier_tax_id')) {
-            autoFillData.supplier_business_id = String(ocrData.supplier_tax_id);
-          } else {
-            lowConfFields.supplier_business_id = true;
-          }
+          autoFillData.supplier_business_id = String(ocrData.supplier_tax_id);
+          if (isLowConfidence('supplier_tax_id')) lowConfFields.supplier_business_id = true;
+          console.log('✅ [OCR] Mapped supplier_business_id:', autoFillData.supplier_business_id);
         }
         
-        // Invoice Number
+        // Invoice Number - ALWAYS fill if present
         if (ocrData.invoice_number && !touchedFields.supplier_invoice_number) {
-          if (canAutoFill('invoice_number')) {
-            autoFillData.supplier_invoice_number = String(ocrData.invoice_number);
-          } else {
-            lowConfFields.supplier_invoice_number = true;
-          }
+          autoFillData.supplier_invoice_number = String(ocrData.invoice_number);
+          if (isLowConfidence('invoice_number')) lowConfFields.supplier_invoice_number = true;
+          console.log('✅ [OCR] Mapped supplier_invoice_number:', autoFillData.supplier_invoice_number);
         }
         
-        // Invoice Date
+        // Invoice Date - ALWAYS fill if present (ensure YYYY-MM-DD format)
         if (ocrData.invoice_date && !touchedFields.invoice_date) {
-          if (canAutoFill('invoice_date')) {
-            autoFillData.invoice_date = String(ocrData.invoice_date);
-          } else {
-            lowConfFields.invoice_date = true;
-          }
-        }
-        
-        // Net Amount
-        if (ocrData.net_amount != null && !touchedFields.net_amount) {
-          if (canAutoFill('net_amount')) {
-            autoFillData.net_amount = String(ocrData.net_amount);
-          } else {
-            lowConfFields.net_amount = true;
-          }
-        }
-        
-        // VAT Amount
-        if (ocrData.vat_amount != null && !touchedFields.vat_amount) {
-          if (canAutoFill('vat_amount')) {
-            autoFillData.vat_amount = String(ocrData.vat_amount);
-          } else {
-            lowConfFields.vat_amount = true;
-          }
-        }
-        
-        // Total Amount -> Calculate net if needed
-        if (ocrData.total_amount != null && canAutoFill('total_amount')) {
-          if (!autoFillData.net_amount && !touchedFields.net_amount) {
-            const total = parseFloat(ocrData.total_amount) || 0;
-            const vatRate = ocrData.vat_rate || form.vat_rate || 20;
-            const calculatedNet = total / (1 + vatRate / 100);
-            autoFillData.net_amount = calculatedNet.toFixed(2);
-            
-            if (!autoFillData.vat_amount && !touchedFields.vat_amount) {
-              autoFillData.vat_amount = (total - calculatedNet).toFixed(2);
+          let dateVal = String(ocrData.invoice_date);
+          // Normalize date format for input[type="date"] which expects YYYY-MM-DD
+          if (dateVal && !dateVal.match(/^\d{4}-\d{2}-\d{2}$/)) {
+            // Try to parse DD/MM/YYYY or DD.MM.YYYY
+            const parts = dateVal.split(/[/.\-]/);
+            if (parts.length === 3) {
+              const [d, m, y] = parts;
+              if (d.length <= 2 && m.length <= 2) {
+                dateVal = `${y.length === 2 ? '20' + y : y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+              }
             }
           }
+          autoFillData.invoice_date = dateVal;
+          if (isLowConfidence('invoice_date')) lowConfFields.invoice_date = true;
+          console.log('✅ [OCR] Mapped invoice_date:', autoFillData.invoice_date);
         }
         
-        // VAT Rate
-        if (ocrData.vat_rate != null && !touchedFields.vat_rate) {
-          autoFillData.vat_rate = parseInt(ocrData.vat_rate) || 20;
+        // Net Amount - ALWAYS fill if present
+        if (ocrData.net_amount != null && !touchedFields.net_amount) {
+          autoFillData.net_amount = String(ocrData.net_amount);
+          if (isLowConfidence('net_amount')) lowConfFields.net_amount = true;
+          console.log('✅ [OCR] Mapped net_amount:', autoFillData.net_amount);
         }
         
-        // Currency
-        if (ocrData.currency && !touchedFields.currency) {
-          autoFillData.currency = String(ocrData.currency);
+        // VAT Amount - ALWAYS fill if present
+        if (ocrData.vat_amount != null && !touchedFields.vat_amount) {
+          autoFillData.vat_amount = String(ocrData.vat_amount);
+          if (isLowConfidence('vat_amount')) lowConfFields.vat_amount = true;
+          console.log('✅ [OCR] Mapped vat_amount:', autoFillData.vat_amount);
         }
         
-        // COUNTRY AUTO-SET (AL/XK/MK/ME)
-        if (ocrData.country_code && !touchedFields.supplier_country) {
-          if (canAutoFill('country_code')) {
-            autoFillData.supplier_country = ocrData.country_code;
-          } else {
-            lowConfFields.supplier_country = true;
+        // Total Amount -> Calculate net if net not available
+        if (ocrData.total_amount != null && !autoFillData.net_amount && !touchedFields.net_amount) {
+          const total = parseFloat(ocrData.total_amount) || 0;
+          const vatRate = ocrData.vat_rate || form.vat_rate || 18;
+          const calculatedNet = total / (1 + vatRate / 100);
+          autoFillData.net_amount = calculatedNet.toFixed(2);
+          if (isLowConfidence('total_amount')) lowConfFields.net_amount = true;
+          console.log('✅ [OCR] Calculated net_amount from total:', autoFillData.net_amount);
+          
+          if (!autoFillData.vat_amount && !touchedFields.vat_amount) {
+            autoFillData.vat_amount = (total - calculatedNet).toFixed(2);
+            console.log('✅ [OCR] Calculated vat_amount:', autoFillData.vat_amount);
           }
         }
         
-        console.log('✅ [OCR] Auto-fill data to apply:', autoFillData);
-        console.log('⚠️ [OCR] Low confidence fields:', lowConfFields);
+        // VAT Rate - ALWAYS fill if present
+        if (ocrData.vat_rate != null && !touchedFields.vat_rate) {
+          autoFillData.vat_rate = parseInt(ocrData.vat_rate) || 18;
+          console.log('✅ [OCR] Mapped vat_rate:', autoFillData.vat_rate);
+        }
+        
+        // Currency - ALWAYS fill if present
+        if (ocrData.currency && !touchedFields.currency) {
+          autoFillData.currency = String(ocrData.currency);
+          console.log('✅ [OCR] Mapped currency:', autoFillData.currency);
+        }
+        
+        // ============================================
+        // COUNTRY AUTO-SET - CRITICAL FOR USER
+        // ============================================
+        // Try from OCR first
+        let detectedCountry = ocrData.country_code;
+        
+        // If no country from OCR, try to infer from raw text
+        if (!detectedCountry) {
+          const rawText = (response.data.raw_text_excerpt || '').toLowerCase();
+          if (rawText.includes('kosovo') || rawText.includes('kosov') || rawText.includes('prishtina') || rawText.includes('+383')) {
+            detectedCountry = 'XK';
+          } else if (rawText.includes('albania') || rawText.includes('shqipëri') || rawText.includes('tiranë') || rawText.includes('+355')) {
+            detectedCountry = 'AL';
+          } else if (rawText.includes('macedonia') || rawText.includes('shkup') || rawText.includes('+389')) {
+            detectedCountry = 'MK';
+          } else if (rawText.includes('montenegro') || rawText.includes('podgorica') || rawText.includes('+382')) {
+            detectedCountry = 'ME';
+          }
+          if (detectedCountry) {
+            console.log('🌍 [OCR] Inferred country from raw text:', detectedCountry);
+          }
+        }
+        
+        if (detectedCountry && !touchedFields.supplier_country) {
+          // Validate country code
+          const validCountries = ['AL', 'XK', 'MK', 'ME'];
+          if (validCountries.includes(detectedCountry.toUpperCase())) {
+            autoFillData.supplier_country = detectedCountry.toUpperCase();
+            if (isLowConfidence('country_code')) lowConfFields.supplier_country = true;
+            console.log('🌍 [OCR] AUTO-SET country to:', autoFillData.supplier_country);
+          }
+        }
+        
+        console.log('✅ [OCR] Final auto-fill data to apply:', JSON.stringify(autoFillData, null, 2));
+        console.log('⚠️ [OCR] Low confidence fields:', Object.keys(lowConfFields));
         
         // Apply auto-fill to form state
-        if (Object.keys(autoFillData).length > 0) {
+        const fieldsToFill = Object.keys(autoFillData).length;
+        if (fieldsToFill > 0) {
           setForm(prev => {
+            console.log('📝 [OCR] Form BEFORE update:', JSON.stringify(prev, null, 2));
             const nextState = { ...prev, ...autoFillData };
-            console.log('✅ [OCR] Form state after update:', nextState);
+            console.log('📝 [OCR] Form AFTER update:', JSON.stringify(nextState, null, 2));
             return nextState;
           });
           setOcrApplied(true);
+          console.log(`✅ [OCR] Successfully applied ${fieldsToFill} fields to form`);
+        } else {
+          console.log('⚠️ [OCR] No fields to auto-fill');
         }
         
         // Set low confidence warnings
