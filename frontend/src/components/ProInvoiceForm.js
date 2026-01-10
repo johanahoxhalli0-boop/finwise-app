@@ -721,7 +721,7 @@ const ProInvoiceForm = ({
   // Legacy upload handler (kept for manual upload button if needed)
   const handleUploadFile = async () => {
     if (selectedFile) {
-      await uploadFileWithOcr(selectedFile);
+      await doOcrUpload(selectedFile);
     }
   };
   
