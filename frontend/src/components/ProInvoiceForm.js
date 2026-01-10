@@ -391,12 +391,19 @@ const ProInvoiceForm = ({
 
   // Handle file selection and auto-upload
   const handleFileSelect = async (e) => {
-    const file = e.target.files?.[0];
+    let file = e.target.files?.[0];
     if (!file) return;
     
-    // Validate file type
-    const validTypes = ['image/jpeg', 'image/jpg', 'image/png', 'application/pdf'];
-    if (!validTypes.includes(file.type)) {
+    // MOBILE CAMERA FIX: Ensure file has proper name and type
+    // Camera captures may return Blob with missing/wrong metadata
+    file = ensureProperFile(file);
+    
+    // Validate file type (be permissive for mobile camera captures)
+    const validTypes = ['image/jpeg', 'image/jpg', 'image/png', 'application/pdf', 'image/heic', 'image/heif'];
+    const isImage = file.type.startsWith('image/') || !file.type || file.type === 'application/octet-stream';
+    const isPdf = file.type === 'application/pdf';
+    
+    if (!validTypes.includes(file.type) && !isImage) {
       setUploadError('Tipi i skedarit nuk lejohet. Lejohen: JPG, PNG, PDF');
       return;
     }
@@ -407,20 +414,34 @@ const ProInvoiceForm = ({
       return;
     }
     
-    setSelectedFile(file);
     setUploadError(null);
     
+    // MOBILE: Normalize image for better OCR (fix EXIF orientation, resize)
+    let normalizedFile = file;
+    if (isImage && !isPdf) {
+      try {
+        setUploading(true); // Show loading while normalizing
+        normalizedFile = await normalizeImageForOcr(file);
+        console.log(`📸 [Upload] File ready: name=${normalizedFile.name}, type=${normalizedFile.type}, size=${Math.round(normalizedFile.size/1024)}KB`);
+      } catch (err) {
+        console.warn('Image normalization failed:', err);
+        normalizedFile = file;
+      }
+    }
+    
+    setSelectedFile(normalizedFile);
+    
     // Create preview for images
-    if (file.type.startsWith('image/')) {
+    if (normalizedFile.type.startsWith('image/')) {
       const reader = new FileReader();
       reader.onload = (e) => setFilePreview(e.target.result);
-      reader.readAsDataURL(file);
+      reader.readAsDataURL(normalizedFile);
     } else {
       setFilePreview(null);
     }
     
     // AUTO-UPLOAD immediately after selection
-    await uploadFileWithOcr(file);
+    await uploadFileWithOcr(normalizedFile);
   };
   
   // Upload file to server and auto-fill form with OCR data
