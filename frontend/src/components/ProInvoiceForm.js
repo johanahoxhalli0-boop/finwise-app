@@ -652,7 +652,7 @@ const ProInvoiceForm = ({
                 <Label className="text-xs">Emri i Furnitorit *</Label>
                 <Input
                   value={form.supplier_name}
-                  onChange={(e) => setForm({ ...form, supplier_name: e.target.value })}
+                  onChange={(e) => handleFieldChange('supplier_name', e.target.value)}
                   placeholder="Emri i kompanisë"
                   className={validation.supplier_name ? 'border-red-500' : ''}
                 />
