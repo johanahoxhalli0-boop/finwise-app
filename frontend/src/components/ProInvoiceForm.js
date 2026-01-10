@@ -724,12 +724,20 @@ const ProInvoiceForm = ({
             <div className="grid grid-cols-2 gap-4">
               {/* Supplier Name */}
               <div className="space-y-1">
-                <Label className="text-xs">Emri i Furnitorit *</Label>
+                <Label className="text-xs flex items-center gap-1">
+                  Emri i Furnitorit *
+                  {lowConfidenceFields.supplier_name && (
+                    <span className="text-amber-500 text-[10px] flex items-center gap-0.5">
+                      <AlertTriangle className="w-3 h-3" />
+                      Kërkon verifikim
+                    </span>
+                  )}
+                </Label>
                 <Input
                   value={form.supplier_name}
                   onChange={(e) => handleFieldChange('supplier_name', e.target.value)}
                   placeholder="Emri i kompanisë"
-                  className={validation.supplier_name ? 'border-red-500' : ''}
+                  className={`${validation.supplier_name ? 'border-red-500' : ''} ${lowConfidenceFields.supplier_name ? 'border-amber-300 bg-amber-50' : ''}`}
                 />
                 {validation.supplier_name && (
                   <span className="text-xs text-red-500">{validation.supplier_name}</span>
@@ -738,11 +746,19 @@ const ProInvoiceForm = ({
 
               {/* Country */}
               <div className="space-y-1">
-                <Label className="text-xs">Vendi *</Label>
+                <Label className="text-xs flex items-center gap-1">
+                  Vendi *
+                  {lowConfidenceFields.supplier_country && (
+                    <span className="text-amber-500 text-[10px] flex items-center gap-0.5">
+                      <AlertTriangle className="w-3 h-3" />
+                      Zgjidhe manualisht
+                    </span>
+                  )}
+                </Label>
                 <select
                   value={form.supplier_country}
-                  onChange={(e) => handleCountryChange(e.target.value)}
-                  className="w-full p-2 border rounded-md text-sm"
+                  onChange={(e) => { markFieldTouched('supplier_country'); handleCountryChange(e.target.value); }}
+                  className={`w-full p-2 border rounded-md text-sm ${lowConfidenceFields.supplier_country ? 'border-amber-300 bg-amber-50' : ''}`}
                 >
                   {COUNTRIES.map(c => (
                     <option key={c.value} value={c.value}>{c.flag} {c.label}</option>
@@ -757,13 +773,19 @@ const ProInvoiceForm = ({
                 <Label className="text-xs flex items-center gap-1">
                   Business Identifier *
                   <span className="text-muted-foreground">({BUSINESS_ID_HINTS[form.supplier_country]})</span>
+                  {lowConfidenceFields.supplier_business_id && (
+                    <span className="text-amber-500 text-[10px] flex items-center gap-0.5 ml-1">
+                      <AlertTriangle className="w-3 h-3" />
+                      Kërkon verifikim
+                    </span>
+                  )}
                 </Label>
                 <Input
                   value={form.supplier_business_id}
                   onChange={(e) => handleFieldChange('supplier_business_id', e.target.value.toUpperCase())}
                   onBlur={validateBusinessId}
                   placeholder={BUSINESS_ID_HINTS[form.supplier_country]}
-                  className={validation.supplier_business_id ? 'border-red-500' : businessIdWarning ? 'border-amber-500' : ''}
+                  className={`${validation.supplier_business_id ? 'border-red-500' : businessIdWarning ? 'border-amber-500' : ''} ${lowConfidenceFields.supplier_business_id ? 'border-amber-300 bg-amber-50' : ''}`}
                 />
                 {validation.supplier_business_id && (
                   <span className="text-xs text-red-500">{validation.supplier_business_id}</span>
