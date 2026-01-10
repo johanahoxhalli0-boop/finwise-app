@@ -47,6 +47,11 @@ Build a comprehensive invoice management platform for Albanian businesses with:
 1. ✅ Historia tab in Invoice Modal - Timeline with audit logs
 2. ✅ Fixed undefined values display in audit logs  
 3. ✅ OCR Auto-Fill verified working visually
+4. ✅ Dual Upload Buttons UX (Jan 2026):
+   - Primary: "Bëj foto" - opens camera on mobile (capture="environment")
+   - Secondary: "Ngarko nga galeria / PDF" - opens file picker
+   - Both use same OCR flow: upload → OCR → auto-fill + country auto-switch
+   - Mobile-friendly with proper EXIF rotation handling
 
 ## Backlog
 - P1: Admin Verification UI
