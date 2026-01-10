@@ -819,7 +819,7 @@ const ProInvoiceForm = ({
                 <Label className="text-xs">Norma TVSH *</Label>
                 <select
                   value={form.vat_rate}
-                  onChange={(e) => setForm({ ...form, vat_rate: parseInt(e.target.value) })}
+                  onChange={(e) => { markFieldTouched('vat_rate'); setForm({ ...form, vat_rate: parseInt(e.target.value) }); }}
                   className="w-full p-2 border rounded-md text-sm"
                 >
                   {VAT_RATES[form.supplier_country]?.map(r => (
@@ -850,7 +850,7 @@ const ProInvoiceForm = ({
                     type="number"
                     step="0.01"
                     value={form.vat_amount}
-                    onChange={(e) => setForm({ ...form, vat_amount: e.target.value })}
+                    onChange={(e) => handleFieldChange('vat_amount', e.target.value)}
                     disabled={!form.vat_manual_override}
                     className="pr-8 bg-white"
                   />
