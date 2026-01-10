@@ -5471,7 +5471,7 @@ async def upload_invoice(
         "original_filename": file.filename,
         "file_type": file.content_type,
         "file_size": len(file_content),
-        "ocr_extracted": True if ocr_result.get("confidence", 0) > 0 else False,
+        "ocr_extracted": ocr_result.get("ocr_source") != "fallback",
         "created_at": now.isoformat(),
         "updated_at": now.isoformat()
     }
@@ -5491,7 +5491,7 @@ async def upload_invoice(
             "filename": file.filename,
             "file_type": file.content_type,
             "file_size": len(file_content),
-            "ocr_confidence": ocr_result.get("confidence", 0)
+            "ocr_source": ocr_result.get("ocr_source", "unknown")
         },
         "source": "upload",
         "created_at": now.isoformat()
