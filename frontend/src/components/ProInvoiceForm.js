@@ -803,7 +803,7 @@ const ProInvoiceForm = ({
                     type="number"
                     step="0.01"
                     value={form.net_amount}
-                    onChange={(e) => setForm({ ...form, net_amount: e.target.value })}
+                    onChange={(e) => handleFieldChange('net_amount', e.target.value)}
                     className={`pr-8 ${validation.net_amount ? 'border-red-500' : ''}`}
                     placeholder="0.00"
                   />
