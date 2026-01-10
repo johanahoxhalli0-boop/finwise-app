@@ -1,156 +1,157 @@
 <analysis>**original_problem_statement:**
-The user's primary goal for this session was to introduce a multi-business management capability for the  role. This involved several smaller, dependent tasks.
+The user's primary goal is to fix and enhance the invoice OCR functionality for  users. The core issues are:
+1.  **Inaccurate OCR**: The existing OCR (previously simulated, now a real Tesseract implementation) provides incorrect or incomplete data, especially from real-world invoices and thermal receipts.
+2.  **Failed Country Auto-Detection**: The Vendi (Country) dropdown does not automatically switch from the default AL to XK, MK, or ME based on the content of the uploaded invoice.
+3.  **Poor Mobile Experience**: Using Take a photo on mobile devices results in very low-quality OCR results.
 
 **PRODUCT REQUIREMENTS:**
-1.  **Multi-Business for Accountant (P0):** Create a My Businesses dashboard for the  role, seeded with 10 demo businesses. The UI should feature a searchable list. Selecting a business must make the Download Excel action specific to that selected business, with the modal clearly showing the business's name, ID, and country. The download button should be disabled if no business is selected.
-2.  **Download Modal UX Improvment:** Refine the Download Excel modal to be more compact, use vertical scrolling for the invoice table, and display role-aware text (e.g., hide certain messages for the  role).
-3.  **UI Permission Cleanup:** Ensure the NIPT Verification card and its related functionality are hidden from the  role and are only visible to  and  roles. The user's role should be sourced reliably from the  endpoint.
-4.  **Add Business Flow:** Implement a flow for  and  users to add new businesses by providing a name, country, and a unique identifier. These new businesses require  verification. The flow should include sending email invites.
-5.  **Accountant Free Plan Logic:** Implement a progress counter for accountants () that tracks verified businesses. Upon reaching 10, the accountant's plan should automatically become free. The counter should continue to track progress through higher tiers (e.g., 10-49, 50-99).
-6.  **Unified Audit Log:** Implement a comprehensive, write-only audit log for all sensitive actions (invoice edits, approvals, status changes, Excel exports).
-7.  **Rebrand Enterprise Plan:** Rename the Enterprise plan to Kontabilist PRO throughout the application, including pricing pages, UI copy, and backend logic.
-8.  **Filter Notifications:** The current task is to filter notifications so that  users only see alerts relevant to their own business, while accountants see notifications for all their linked businesses.
+1.  **Backend - Real & Robust OCR (P0):**
+    *   Replace the simulated OCR with a real, robust implementation using Tesseract.
+    *   Implement advanced image preprocessing (deskew, contrast, sharpening, auto-rotation) to improve accuracy on low-quality images and thermal receipts.
+    *   For PDFs, extract digital text if available; otherwise, render and OCR.
+    *   Implement robust country detection for Albania (AL), Kosovo (XK), North Macedonia (MK), and Montenegro (ME) using keywords (e.g., Tiranë, Prishtinë) and phone prefixes (e.g., , ).
+    *   The OCR endpoint () must return a normalized JSON object including all key invoice fields (, , , amounts), a , and per-field confidence levels (//).
+    *   Amounts must be parsed correctly, handling Balkan separators (, ) and be returned as numbers.
+2.  **Frontend - Safe & Full Auto-Fill (P0):**
+    *   In the  modal, immediately after a file upload or mobile photo capture, the UI must visually update.
+    *   Auto-fill fields only if the OCR confidence is  or . Leave fields with  confidence empty and flag them with a Kërkon verifikim (Requires verification) warning.
+    *   The Vendi (Country) dropdown MUST automatically switch to the detected country if confidence is sufficient.
+    *   Implement a touched fields rule: if the user manually edits a field, OCR must NOT overwrite it.
+    *   Show a general warning banner (OCR nuk është i sigurt) if overall confidence is low.
+3.  **Mobile Camera Workflow (P0):**
+    *   The Take a photo input must directly open the device camera ().
+    *   The captured image (Blob) must be converted into a proper  object with a filename and  MIME type before upload.
+    *   The captured image must undergo client-side normalization (EXIF rotation correction, resizing) before being sent to the backend to improve OCR quality.
 
 **User's preferred language**: Albanian. The next agent MUST respond in Albanian.
 
 **what currently exists?**
-The application is a full-stack project (React/FastAPI/MongoDB). In this session, the agent successfully implemented a multi-business dashboard for accountants, including a per-business Excel export function. A complete Add Business flow with admin verification and progress tiers for the accountant's free plan was also built. The Enterprise plan was successfully rebranded to Kontabilist PRO. A comprehensive backend for a new unified audit logging system has been put in place. The agent has just started working on filtering notifications by user role.
+The application now has a full-stack, real OCR pipeline using Tesseract on the backend and an intelligent auto-fill mechanism on the frontend. The agent has completed two major features in this session:
+1.  **Staff Workflow**: A complete workflow for staff to correct and resubmit  work items has been implemented and successfully tested.
+2.  **OCR Overhaul**: The initial simulated OCR has been replaced with a powerful, multi-pass Tesseract implementation on the backend. This includes advanced image preprocessing and country detection logic. The frontend  has been updated to handle confidence scores, display warnings for low-confidence fields, and includes client-side image normalization logic for mobile uploads.
+
+Despite the significant backend improvements, the user reports that the end-to-end flow is still not working correctly.
 
 **Last working item**:
--   **Last item agent was working**: Fixing a bug in the notification system. The  endpoint was returning notifications for other businesses to  users, which is incorrect. The agent attempted to fix this by adding a more specific MongoDB query filter in .
+-   **Last item agent was working**: Fixing the end-to-end OCR auto-fill and country auto-detection workflow. The user reported that OCR was still inaccurate and the country dropdown wasn't changing. The agent performed a deep dive, significantly improving the backend OCR engine with advanced preprocessing and multiple parsing passes. This resulted in much better data extraction from the user's sample invoices in backend tests.
 -   **Status**: IN PROGRESS
--   **Agent Testing Done**: N (Agent's  test confirmed the bug still exists).
--   **Which testing method agent to use?**: backend testing agent
+-   **Agent Testing Done**: Y (Backend OCR endpoint tested extensively with  and  scripts, confirming improved data extraction). N (Full end-to-end visual flow remains unverified).
+-   **Which testing method agent to use?**: Frontend testing agent. The agent must simulate the upload of the user's provided test invoices (, ) and visually confirm that the form fields, especially the Vendi (Country) dropdown, update correctly in the UI.
 -   **User Testing Done**: N
 
 **All Pending/In progress Issue list**:
--   **Issue 1: Incorrect Notification Filtering for Business Role (P0)**
-    -   **Attempted fixes**: The agent modified the  endpoint in  to include an  clause in the MongoDB query, intending to fetch notifications specific to the business user's  or user-specific notification types. However, testing showed that business users are still seeing notifications for other businesses (e.g., verification events).
+-   **Issue 1: OCR and Country Auto-Fill E2E Flow (P0)**
+    -   **Description**: The user reports that after uploading an invoice (especially from Kosovo), the  (Country) dropdown does not switch from AL to XK, and other fields are filled incorrectly. The core of the problem seems to be the connection between the (now improved) backend response and the frontend state update.
+    -   **Attempted fixes**: The agent completely rewrote the backend OCR logic in , adding a multi-pass approach with advanced image preprocessing (deskew, contrast, binarization adjustments) and more robust regex for parsing. This has proven successful in backend-only tests, which now correctly identify the country and extract more data. Frontend logic in  was also updated to handle confidence levels.
     -   **Next debug checklist**:
-        1.  In , review the logic inside the  endpoint. The query logic for the  role is likely too broad.
-        2.  The query should strictly filter by the user's . The condition should be structured to ensure notifications without a  (like ) are still fetched if they are user-specific, but global or other-business notifications are excluded.
-        3.  Refine the MongoDB query to be more restrictive. It should look something like this for a business user: .
-        4.  Verify the fix by running a  command for a business user () and ensuring only relevant notifications are returned.
-    -   **Why fix this issue and what will be achieved with the fix?**: This is a data privacy and UX issue. Fixing it will ensure users only see notifications relevant to them, completing the user's latest request.
+        1.  **Confirm Backend Output**: Run one final test on the  endpoint with  to ensure it returns .
+        2.  **Trace Frontend Logic**: Add detailed  statements inside the  function in . Log the following:
+            *    immediately after the  call returns.
+            *    to check the confidence condition.
+            *    to verify the touched-field guard.
+            *    right before calling .
+        3.  **Verify State Update**: The most likely point of failure is that the  update for  is being skipped or overwritten. The investigation should focus there.
+    -   **Why fix this issue and what will be achieved with the fix?**: This is the user's highest priority (P0) feature. Fixing it will make the invoice creation process significantly faster and more accurate for users.
     -   **Status**: IN PROGRESS
-    -   **Is recurring issue?**: N
-    -   **Should Test frontend/backend/both after fix?**: backend
-    -   **Blocked on other issue**: No.
+    -   **Is recurring issue?**: Y
+    -   **Should Test frontend/backend/both after fix?**: Frontend.
+    -   **Blocked on other issue**: None.
 
 **In progress Task List**:
--   **Task 1: Complete Notification Filtering (P0)**
-    -   **Where to resume**: Debugging the MongoDB query in the  and  endpoints in .
-    -   **What will be achieved with this?**: A correctly functioning notification system where users see role-appropriate alerts.
-    -   **Status**: IN PROGRESS
-    -   **Should Test frontend/backend/both after fix?**: backend
-    -   **Blocked on something**: Blocked on fixing Issue #1.
+The OCR fix is the only in-progress task and is detailed above as the main pending issue.
 
 **Upcoming and Future Tasks**
 -   **Upcoming Tasks:**
-    -   **(P1) Frontend for Audit Log**: Implement the Historia (History) tab in the Invoice Modal in . This UI will fetch and display data from the  endpoint.
-    -   **(P1) Admin Verification UI**: Create a new admin page to display pending business verifications from  and allow approval/rejection via .
-    -   **(P1) Business Invite Acceptance Flow**: Create a frontend page at  to handle user signup/login for invited businesses.
+    -   **(P1) Frontend for Audit Log**: The initial implementation is done, but it could be enhanced with more details as originally planned.
+    -   **(P1) Admin Verification UI**: Create an admin page to display and manage pending business verifications from .
 -   **Future Tasks:**
-    -   **(P2) Complete Business Onboarding Flow**: Force new  users to a setup form after their first login (backend is partially ready).
-    -   **(P2) Real User Authentication**: Replace the mock authentication system with a secure JWT-based implementation.
-    -   **(P2) Full API Akses Implementation**: Build out the API features promised in the Kontabilist PRO plan.
-    -   **(P2) Code Refactoring**: Modularize the monolithic  and .
+    -   **(P2) Real User Authentication**: Replace the mock URL-based authentication with a secure JWT-based system.
+    -   **(P2) Code Refactoring**: Modularize the monolithic  and . This is becoming critical.
 
 **Completed work in this session**
--   **Multi-Business Dashboard**: Implemented the Bizneset e mia UI for accountants with search, selection, and context-aware Excel exports.
--   **Add Business & Invite System**: Built the complete backend/frontend flow for accountants to add new businesses, which then await admin verification. This included progress tiers for the free plan.
--   **Unified Audit Log (Backend)**: Created and integrated a new, unified audit logging system for all major invoice and export actions. Created new endpoints (, ) to access this data.
--   **Rebranded Enterprise to Kontabilist PRO**: Systematically replaced all instances of Enterprise with Kontabilist PRO in the UI, backend logic, and database models.
--   **NIPT UI Cleanup**: Successfully restricted the NIPT verification UI to  and  roles, hiding it from  users.
+-   **Staff Rejected Work Workflow (DONE)**: Implemented the full UI and backend logic for staff to view, edit, and resubmit rejected work items. The feature was validated with the testing subagent.
+-   **Invoice History (Audit Log) Tab (DONE)**: Added a Historia tab to the invoice modal, showing a timeline of changes with role-based visibility.
+-   **Real OCR Backend Implementation (DONE)**: Replaced the simulated OCR with a real, multi-pass Tesseract engine in , including advanced image pre-processing and country detection logic.
+-   **OCR Confidence UI (DONE)**: The frontend  was updated to process confidence scores from the backend, showing warnings for low-confidence fields and an overall status banner.
+-   **Mobile Image Normalization (DONE)**: Added client-side logic to normalize images (EXIF rotation, resizing) captured from a mobile device before uploading for OCR.
 
 **Earlier issues found/mentioned but not fixed**
--   **Issue 1: Demo User Role Instability**: The  (business user) has its role incorrectly reset to  intermittently, likely due to flawed logic in the  function in . This caused multiple test failures that required manual database corrections.
--   **Issue 2: Code Refactoring**: User has explicitly deferred refactoring of  and .
--   **Issue 3: Linting Errors**: User has asked to ignore linting errors for now.
+-   **Issue 1: Code Refactoring**: The user has consistently deferred refactoring. The monoliths  and  are now critically complex and should be prioritized for refactoring. The  file now contains extremely complex OCR logic that should be in a separate module.
 
 **Known issue recurrence from previous fork**
--   **Issue recurrence**: Role-based rendering bugs. The previous fork had an issue with the Enterprise dashboard UI. This session saw a similar pattern where the  role was consistently misidentified, causing the wrong UI to be rendered.
--   **Recurrence count**: This type of bug appeared at least 4 times in this session.
--   **Status**: RESOLVED on a case-by-case basis, but the underlying fragility in role management and seed data logic remains a risk.
+-   None.
 
 **Code Architecture**
 
 
 **Key Technical Concepts**
--   **Backend**: FastAPI, Pydantic, MongoDB (motor).
--   **Frontend**: React (Hooks, Context), , .
--   **Core Logic**: Heavy reliance on Role-Based Access Control (RBAC) to conditionally render UI and protect API endpoints. The roles are , , , .
--   **Data Seeding**: A startup function  in  creates demo users and data, but has a recurring bug that corrupts user roles.
+-   **Backend**: FastAPI, Pydantic, Motor, **Tesseract (pytesseract)**, **Pillow (PIL)** for advanced image preprocessing (deskew, contrast, multi-pass OCR), complex RegEx for parsing invoice text.
+-   **Frontend**: React (Hooks), , , complex conditional state management in  based on OCR confidence scores and user-touched fields, client-side image manipulation with Canvas API.
 
 **key DB schema**
--   **users**: 
--   **businesses**: 
--   **unified_audit_logs**: (New Collection) 
--   **notifications**: 
-
-**changes in tech stack**
--   None.
+-   No schema changes were made in this session.
 
 **All files of reference**
--   : The single source of all backend logic. All new features from this session are in this file.
--   : The central component for all frontend changes, including the multi-business UI and new modals.
--   : Contains the pricing page, which was updated for the Kontabilist PRO rebrand.
--   : Contains test plans and results used for invoking testing sub-agents.
+-   : Critically important. Contains the entire new, real OCR implementation and staff workflow endpoints.
+-   : The core of the user's current issue. Contains all frontend logic for handling OCR uploads, state updates, and confidence UI.
+-   : Modified to add the Punë të Refuzuara (Rejected Work) section and modals for the  user.
 
 **Areas that need refactoring**:
--   : This monolithic file is now over 5,000 lines and is extremely difficult to maintain. It needs to be broken down into multiple files by feature (e.g., , , ).
--   : This component is over 2,000 lines and handles logic for all user roles. It should be broken down into smaller, role-specific components and custom hooks.
+-   **/app/backend/server.py**: **CRITICAL PRIORITY**. This file is unmaintainable. The entire OCR pipeline (image preprocessing, Tesseract calls, parsing logic) must be extracted into its own dedicated service module (e.g., ).
+-   **/app/frontend/src/pages/DashboardPage.js**: Remains overly complex. The logic for different user roles (, , ) should be broken into smaller, role-specific components.
 
 **key api endpoints**
--   : Creates a new business invite.
--   : Allows an admin to verify a new business.
--   : Fetches unified audit logs with filters.
--   : Fetches the audit history for a single invoice.
--   : (Currently being fixed) Fetches notifications for a user.
--   : Fetches linked businesses and progress stats for accountants.
+-   : **Completely overhauled**. Now runs a real, multi-pass Tesseract OCR pipeline and returns a detailed JSON object with fields and confidence scores.
+-   : Now used by STAFF to resubmit rejected work, which changes its status to .
+-   : Used to fetch the list of rejected work items for the STAFF dashboard.
 
 **Critical Info for New Agent**
--   **Language**: Respond in Albanian.
--   **Priority**: Follow the user's explicit instructions. The current priority is fixing the notification filtering bug.
--   **Demo User Bug**: Be aware that the  (for ) is unstable. Its role often incorrectly flips to  after a server restart. If you see unexpected UI for the business user, the first step is to manually check and correct this user's role in the database.
--   **No Refactoring**: The user has strictly forbidden refactoring. You must work within the existing monolithic file structure.
+-   **Language**: You MUST respond in Albanian.
+-   **Top Priority**: Your only focus should be fixing the OCR auto-fill and country auto-set feature end-to-end. The user is frustrated with this issue.
+-   **Problem Location**: Evidence suggests the backend is now providing the correct data. The problem is very likely in the frontend state management within . You must trace the data flow from the  response to the  call to find why the  is not being updated in the UI.
+-   **User's Test Files**: The user has provided two key test files:  and . You must use these to validate your fix.
 
 **documents and test reports created in this job**
 -   
+-   
+-   
 
 **Last 10 User Messages and any pending HUMAN messages**
-1.  **[LATEST - PENDING]** User requested to filter notifications by context:  users should only see their own notifications.
-2.  **[COMPLETE]** Agent finished renaming Enterprise to Kontabilist PRO.
-3.  **[USER]** User requested to replace Enterprise plan with Kontabilist PRO, providing detailed requirements for the new plan's features and UI copy.
-4.  **[COMPLETE]** Agent finished implementing the unified audit log system (backend part).
-5.  **[USER]** User requested a unified audit log for all sensitive actions, providing a detailed data model and list of actions to log.
-6.  **[COMPLETE]** Agent finished the Add Business invite system.
-7.  **[USER]** User requested the full Add Business flow, including admin verification, accountant progress tiers, and email invites.
-8.  **[COMPLETE]** Agent finished the NIPT UI cleanup task.
-9.  **[USER]** User requested to hide the NIPT UI from the  role, making it an accountant-only feature.
-10. **[COMPLETE]** Agent finished the multi-business dashboard for accountants.
+1.  **[LATEST - PENDING]** User reiterates the OCR feature is not working. They demand real testing with two attached invoices (ZARA XK, ESDP AL) and proof that the UI auto-fills and the country dropdown changes automatically. They reject Tesseract limitation as an excuse.
+2.  **[AGENT]** Agent states the fix is ready for testing.
+3.  **[USER]** User confirms the visual auto-fill is working and they can proceed. (This seems to have been a premature confirmation).
+4.  **[AGENT]** Agent provides a Testo me një faturë message after making fixes to OCR mapping.
+5.  **[USER]** User provides extremely detailed requirements for the OCR fix: real OCR, robust parsing, automatic country detection, and safe frontend auto-fill logic.
+6.  **[AGENT]** Finishes the Staff Workflow task.
+7.  **[USER]** User provides requirements for the Staff Punë të Refuzuara (Rejected Work) workflow.
+8.  **[AGENT]** Finishes the previous OCR/Audit Log task.
+9.  **[USER]** User confirms OCR is working visually. (Again, seems premature or related to an earlier, simpler fix).
+10. **[AGENT]** Asks the user to test the Faturë e Re button and confirm OCR functionality.
 
 **Project Health Check:**
--   **Broken**: Notification filtering by user role.
--   **Mocked**: User authentication is still done via URL parameters.
--   **Technical Debt**: A recurring bug in the  function causes the  role to be unstable, leading to repeated test failures and manual fixes.
+-   **Broken**: The OCR auto-fill and country auto-set feature is functionally broken from the user's perspective, despite backend improvements. This is a P0 issue.
+-   **Mocked**: User authentication remains URL-based.
+-   **Technical Debt**: **CRITICAL**.  is a massive monolith that is difficult to debug and maintain. It urgently needs refactoring.
 
 **3rd Party Integrations**
--   **Stripe**: Used in Test Mode for subscriptions.
+-   **Stripe**: Test Mode for subscriptions.
 -   **openpyxl**: Used for generating Excel files.
 -   **apscheduler**: Used for background jobs.
+-   **Tesseract (pytesseract)**: For Optical Character Recognition.
+-   **Pillow (PIL)**: For image processing and manipulation.
 
 **Testing status**
--   **Testing agent used after significant changes**: YES. Backend and frontend testing agents were used to validate the multi-business dashboard, NIPT cleanup, Add Business flow, and audit log features.
--   **Troubleshoot agent used after agent stuck in loop**: NO
--   **Test files created**:  was updated before each testing agent invocation.
--   **Known regressions**: None active, but the demo user role instability is a high risk for future regressions.
+-   **Testing agent used after significant changes**: YES. A testing agent was used successfully to validate the Staff Workflow feature. A second run was initiated for the OCR feature but appears to have only added test scaffolding rather than verifying the visual outcome.
+-   **Troubleshoot agent used after agent stuck in loop**: NO.
+-   **Test files created**: , . Test files were also added by the agent in .
+-   **Known regressions**: None.
 
 **Credentials to test flow:**
 -   Business: 
 -   Accountant: 
 -   Kontabilist PRO: 
 -   Admin: 
+-   Staff: 
 
 **What agent forgot to execute**
--   The agent did not implement a permanent fix for the recurring  role instability. The issue was patched manually each time it appeared, but the root cause in the  startup script was never addressed, leaving a significant source of potential bugs.</analysis>
+The agent did not provide visual proof (via screenshot or testing agent) that the frontend UI, specifically the country dropdown, was correctly updating based on the improved backend OCR response. The user explicitly asked for this verification, and the agent has not yet delivered it, leading to the current loop. The agent declared the task finished multiple times without full end-to-end validation.</analysis>
