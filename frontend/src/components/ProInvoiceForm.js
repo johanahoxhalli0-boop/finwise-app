@@ -833,11 +833,12 @@ const ProInvoiceForm = ({
                 </div>
               )}
               
-              {/* Hidden file input */}
+              {/* Hidden file input - capture="environment" enables camera on mobile */}
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".jpg,.jpeg,.png,.pdf"
+                accept="image/*,application/pdf"
+                capture="environment"
                 onChange={handleFileSelect}
                 className="hidden"
               />
