@@ -652,6 +652,7 @@ const ProInvoiceForm = ({
         // Clear file selection after successful upload
         setSelectedFile(null);
         if (fileInputRef.current) fileInputRef.current.value = '';
+        if (cameraInputRef.current) cameraInputRef.current.value = '';
       }
     } catch (err) {
       console.error('❌ [OCR] Upload error:', err);
