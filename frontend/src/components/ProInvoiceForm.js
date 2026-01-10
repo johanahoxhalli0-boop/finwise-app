@@ -706,7 +706,7 @@ const ProInvoiceForm = ({
                 <Label className="text-xs">Nr. Faturës së Furnitorit *</Label>
                 <Input
                   value={form.supplier_invoice_number}
-                  onChange={(e) => setForm({ ...form, supplier_invoice_number: e.target.value })}
+                  onChange={(e) => handleFieldChange('supplier_invoice_number', e.target.value)}
                   placeholder="F-00123"
                   className={validation.supplier_invoice_number ? 'border-red-500' : ''}
                 />
