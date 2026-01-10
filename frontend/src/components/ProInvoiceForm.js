@@ -137,11 +137,15 @@ const ProInvoiceForm = ({
   
   // Track which fields user has manually touched (to avoid overwriting)
   const [touchedFields, setTouchedFields] = useState({});
+  
+  // Track which fields have LOW confidence from OCR (show warning)
+  const [lowConfidenceFields, setLowConfidenceFields] = useState({});
 
   // Reset state when modal opens/closes
   useEffect(() => {
     if (isOpen) {
       setTouchedFields({});
+      setLowConfidenceFields({});
       setOcrApplied(false);
       setUploadedAttachment(null);
       setSelectedFile(null);
