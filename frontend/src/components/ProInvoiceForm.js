@@ -955,7 +955,15 @@ const ProInvoiceForm = ({
               {/* VAT Amount */}
               <div className="space-y-1">
                 <div className="flex items-center justify-between">
-                  <Label className="text-xs">TVSH</Label>
+                  <Label className="text-xs flex items-center gap-1">
+                    TVSH
+                    {lowConfidenceFields.vat_amount && (
+                      <span className="text-amber-500 text-[10px] flex items-center gap-0.5">
+                        <AlertTriangle className="w-3 h-3" />
+                        Verifiko
+                      </span>
+                    )}
+                  </Label>
                   <label className="flex items-center gap-1 text-xs text-muted-foreground">
                     <input
                       type="checkbox"
@@ -973,7 +981,7 @@ const ProInvoiceForm = ({
                     value={form.vat_amount}
                     onChange={(e) => handleFieldChange('vat_amount', e.target.value)}
                     disabled={!form.vat_manual_override}
-                    className="pr-8 bg-white"
+                    className={`pr-8 bg-white ${lowConfidenceFields.vat_amount ? 'border-amber-300 bg-amber-50' : ''}`}
                   />
                   <span className="absolute right-2 top-2 text-sm text-muted-foreground">{currencySymbol}</span>
                 </div>
