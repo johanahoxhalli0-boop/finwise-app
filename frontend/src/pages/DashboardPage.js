@@ -1416,7 +1416,7 @@ const DashboardPage = () => {
                           <h4 className="font-medium text-sm">{item.title || item.description || 'Punë pa titull'}</h4>
                           {item.rejection_comment && (
                             <p className="text-xs text-red-600 mt-1 line-clamp-2 italic">
-                              "{item.rejection_comment}"
+                              &ldquo;{item.rejection_comment}&rdquo;
                             </p>
                           )}
                         </div>
