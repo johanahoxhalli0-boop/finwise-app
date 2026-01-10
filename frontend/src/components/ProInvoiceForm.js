@@ -322,6 +322,10 @@ const ProInvoiceForm = ({
   const [uploadError, setUploadError] = useState(null);
   const [ocrApplied, setOcrApplied] = useState(false);
   
+  // OCR confidence tracking
+  const [ocrConfidenceWarning, setOcrConfidenceWarning] = useState(false);
+  const [ocrConfidenceScore, setOcrConfidenceScore] = useState(1.0);
+  
   // Track which fields user has manually touched (to avoid overwriting)
   const [touchedFields, setTouchedFields] = useState({});
   
