@@ -52,12 +52,18 @@ Build a comprehensive invoice management platform for Albanian businesses with:
    - Secondary: "Ngarko nga galeria / PDF" - opens file picker
    - Both use same OCR flow: upload → OCR → auto-fill + country auto-switch
    - Mobile-friendly with proper EXIF rotation handling
+5. ✅ **OCR END-TO-END FIX (Jan 2026)**:
+   - Installed Tesseract OCR system dependency
+   - Fixed frontend auto-fill logic - now ALWAYS fills fields if data present
+   - Country auto-switch works: Kosovo (XK), Albania (AL), Macedonia (MK), Montenegro (ME)
+   - Touched fields protection verified working
+   - Debug logging added for troubleshooting
+   - Tested with Kosovo XK and Albanian AL invoices - all fields populate correctly
 
 ## Backlog
 - P1: Admin Verification UI
 - P1: Code refactoring (server.py, DashboardPage.js)
 - P2: Real JWT authentication
-- P2: Real OCR integration
 
 ## Session Update (Jan 2026) - STAFF Workflow
 
