@@ -5837,28 +5837,31 @@ def _detect_country(text: str) -> tuple:
     text_lower = text.lower()
     text_upper = text.upper()
     
-    # Albania indicators
-    al_keywords = ['shqipëri', 'albania', 'tiranë', 'tirana', 'durrës', 'durres', 
-                   'vlorë', 'vlora', 'shkodër', 'shkoder', 'elbasan', 'fier', 'korçë',
-                   'nipt', 'nuis', 'republika e shqipërisë']
+    # Albania indicators (include variants without special chars)
+    al_keywords = ['shqipëri', 'shqiperi', 'albania', 'tiranë', 'tirana', 'durrës', 'durres', 
+                   'vlorë', 'vlora', 'shkodër', 'shkoder', 'elbasan', 'fier', 'korçë', 'korce',
+                   'nipt', 'nuis', 'republika e shqipërisë', 'republika e shqiperise']
     al_score = sum(1 for kw in al_keywords if kw in text_lower)
     
-    # Kosovo indicators
-    xk_keywords = ['kosovë', 'kosova', 'kosovo', 'prishtinë', 'prishtina', 'pristina',
-                   'prizren', 'pejë', 'gjakovë', 'mitrovicë', 'ferizaj',
-                   'republika e kosovës', 'republic of kosovo']
+    # Kosovo indicators (include variants without special chars and common OCR mistakes)
+    xk_keywords = ['kosovë', 'kosove', 'kosova', 'kosovo', 'prishtinë', 'prishtina', 'pristina',
+                   'prizren', 'pejë', 'peje', 'gjakovë', 'gjakove', 'mitrovicë', 'mitrovice', 'ferizaj',
+                   'republika e kosovës', 'republika e kosoves', 'republic of kosovo',
+                   'telekomi i kosovës', 'telekomi i kosoves', 'telecom kosovo',
+                   'nrf', 'numri fiskal', 'xk']
     xk_score = sum(1 for kw in xk_keywords if kw in text_lower)
     
-    # North Macedonia indicators
-    mk_keywords = ['maqedoni', 'macedonia', 'shkup', 'skopje', 'tetovë', 'tetova',
-                   'gostivar', 'kumanovë', 'ohër', 'ohrid', 'bitola', 'manastir',
-                   'северна македонија', 'north macedonia', 'република македонија']
+    # North Macedonia indicators  
+    mk_keywords = ['maqedoni', 'macedonia', 'shkup', 'skopje', 'tetovë', 'tetova', 'tetove',
+                   'gostivar', 'kumanovë', 'kumanove', 'ohër', 'oher', 'ohrid', 'bitola', 'manastir',
+                   'северна македонија', 'north macedonia', 'република македонија',
+                   'makedonija', 'mkd']
     mk_score = sum(1 for kw in mk_keywords if kw in text_lower)
     
     # Montenegro indicators
     me_keywords = ['mali i zi', 'crna gora', 'montenegro', 'podgoricë', 'podgorica',
                    'nikšić', 'niksic', 'bar', 'herceg novi', 'budva', 'kotor',
-                   'ulcinj', 'ulqin']
+                   'ulcinj', 'ulqin', 'cg', 'mne']
     me_score = sum(1 for kw in me_keywords if kw in text_lower)
     
     # Determine winner
