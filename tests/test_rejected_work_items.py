@@ -301,7 +301,8 @@ class TestFullWorkflow:
             params={"user_id": STAFF_USER_ID}
         )
         assert get_response.status_code == 200
-        item = get_response.json()
+        data = get_response.json()
+        item = data.get("work_item", data)  # Handle both wrapped and unwrapped response
         assert item["status"] == "SUBMITTED"
         assert item.get("last_rejection_comment") is not None
         print(f"Step 5: Verified status is SUBMITTED with rejection history")
