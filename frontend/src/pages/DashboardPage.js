@@ -3376,7 +3376,7 @@ const DashboardPage = () => {
                   Arsyeja e Refuzimit
                 </h4>
                 <p className="text-sm text-red-600 italic">
-                  "{selectedRejectedItem.rejection_comment || 'Pa koment'}"
+                  &ldquo;{selectedRejectedItem.rejection_comment || 'Pa koment'}&rdquo;
                 </p>
                 <div className="flex items-center gap-4 mt-3 text-xs text-red-500">
                   <span className="flex items-center gap-1">
