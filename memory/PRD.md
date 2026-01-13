@@ -66,11 +66,20 @@ Build a comprehensive invoice management platform for Albanian businesses with:
    - MongoDB Indexes: created for invoices, audit_logs, notifications, rate_limits
    - Error handling for rate limits with proper 429 responses
    - OCR marked as non-blocking with ocr_applied flag
+7. ✅ **SECURITY HARDENING (Jan 2026)**:
+   - JWT Authentication: Token-based auth with 7-day expiry
+   - Password Hashing: bcrypt for secure password storage
+   - Auth Endpoints: /auth/register, /auth/login, /auth/me
+   - CORS Restricted: Only allowed origins (not wildcard *)
+   - File Upload Security: MIME validation, max 10MB, rejects executables
+   - IP Rate Limiting: Login/register rate limited per IP
+   - Scope Guards: require_business_scope(), require_firm_scope()
+   - Security Tests: Basic tests for data isolation and file upload
 
 ## Backlog
 - P1: Admin Verification UI
 - P1: Code refactoring (server.py, DashboardPage.js)
-- P2: Real JWT authentication
+- P2: Real JWT authentication across all endpoints (currently backwards compatible with demo headers)
 
 ## Session Update (Jan 2026) - STAFF Workflow
 
