@@ -5549,6 +5549,30 @@ async def create_invoice(request: CreateInvoiceRequest):
         raise HTTPException(status_code=403, detail="Kontabilisti nuk mund të krijoj fatura. Vetëm biznesi.")
     
     business_id = user.get("business_id") or "demo-business-001"
+    
+    # ============================================
+    # STABILITY: Rate Limiting (100/day per business)
+    # ============================================
+    if not await check_daily_limit("invoice_create", business_id, RATE_LIMITS["invoice_per_day"]):
+        return JSONResponse(
+            status_code=429,
+            content={
+                "ok": False,
+                "code": "RATE_LIMIT",
+                "message": "Shumë fatura. Limit: 100 fatura/ditë. Provo përsëri nesër."
+            }
+        )
+    
+    # ============================================
+    # STABILITY: Trial Limits
+    # ============================================
+    trial_check = await check_trial_limits(request.user_id, business_id, "create_invoice")
+    if not trial_check["ok"]:
+        return JSONResponse(
+            status_code=403,
+            content=trial_check
+        )
+    
     now = datetime.now(timezone.utc)
     
     # Calculate VAT amount if not provided or auto-calculate
@@ -5626,7 +5650,22 @@ async def create_invoice(request: CreateInvoiceRequest):
         "original_filename": request.original_filename,
         
         "source": "manual",
+        
+        # Duplicate detection fields (initialized)
+        "potential_duplicate": False,
+        "duplicate_of_invoice_id": None,
+        "duplicate_score": 0,
     }
+    
+    # ============================================
+    # STABILITY: Soft Duplicate Detection
+    # ============================================
+    duplicate_check = await check_duplicate_invoice(business_id, invoice)
+    if duplicate_check["is_duplicate"]:
+        invoice["potential_duplicate"] = True
+        invoice["duplicate_of_invoice_id"] = duplicate_check["duplicate_of_invoice_id"]
+        invoice["duplicate_score"] = duplicate_check["duplicate_score"]
+        logger.warning(f"⚠️ Potential duplicate detected: {invoice['id']} matches {duplicate_check['duplicate_of_invoice_id']} (score: {duplicate_check['duplicate_score']})")
     
     # Create a copy for database insertion
     invoice_for_db = invoice.copy()
@@ -5641,12 +5680,27 @@ async def create_invoice(request: CreateInvoiceRequest):
         fields_changed={"new_invoice": invoice}
     )
     
+    # If duplicate, create additional audit log
+    if invoice["potential_duplicate"]:
+        await create_audit_log(
+            invoice_id=invoice["id"],
+            user_id=request.user_id,
+            user_role=UserRole.BUSINESS,
+            action="INVOICE_POTENTIAL_DUPLICATE",
+            fields_changed={
+                "duplicate_of_invoice_id": invoice["duplicate_of_invoice_id"],
+                "duplicate_score": invoice["duplicate_score"]
+            }
+        )
+    
     logger.info(f"📄 PRO Invoice created: {invoice['id']} by {request.user_id}")
     
     return {
         "status": "success",
         "invoice": invoice,
-        "message": "Fatura u krijua me sukses"
+        "message": "Fatura u krijua me sukses",
+        "potential_duplicate": invoice["potential_duplicate"],
+        "duplicate_warning": "⚠️ Kjo faturë mund të jetë e dyfishtë" if invoice["potential_duplicate"] else None
     }
 
 
