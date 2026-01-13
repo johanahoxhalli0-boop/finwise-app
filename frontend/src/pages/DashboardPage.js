@@ -21,6 +21,7 @@ import {
 import { useTrialContext, FEATURES, getPlanDisplayName } from '@/context/TrialContext';
 import FeatureGate, { useFeatureAccess } from '@/components/FeatureGate';
 import TrialBanner from '@/components/TrialBanner';
+import AccountantStatusBanner from '@/components/AccountantStatusBanner';
 import TrialExpiredModal from '@/components/TrialExpiredModal';
 import TrialExpiredBlocker from '@/components/TrialExpiredBlocker';
 import SendExcelModal from '@/components/SendExcelModal';
