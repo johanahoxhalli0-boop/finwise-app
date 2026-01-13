@@ -2795,7 +2795,7 @@ async def recalc_accountant_free_status(accountant_user_id: str) -> dict:
             current_grace_until = None
     
     # Calculate qualified business count using existing function
-    status = await compute_accountant_free_eligibility(accountant_user_id)
+    status = await compute_accountant_eligibility(accountant_user_id)
     qualified_count = status.get("qualifying_business_count", 0)
     
     # Determine new status based on qualified count
