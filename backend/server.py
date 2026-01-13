@@ -63,6 +63,24 @@ ACCOUNTANT_TIERS = [
 MAX_PENDING_INVITES_PER_ACCOUNTANT = 20
 INVITE_TOKEN_EXPIRY_DAYS = 7
 
+# ============================================
+# STABILITY HARDENING: Rate Limits & Trial Limits
+# ============================================
+RATE_LIMITS = {
+    "ocr_per_minute": 5,           # Max OCR uploads per minute per user
+    "invoice_per_day": 100,        # Max invoice creations per day per business
+    "export_per_month": 10,        # Max exports per month (trial=1)
+}
+
+TRIAL_LIMITS = {
+    "max_businesses": 1,           # Max businesses during trial
+    "max_invoices_total": 50,      # Max total invoices per business during trial
+    "max_exports_per_month": 1,    # Max exports per month during trial
+}
+
+# Duplicate detection threshold
+DUPLICATE_MATCH_THRESHOLD = 3  # Need >= 3 matching fields out of 4
+
 # Plan Pricing (Single Source of Truth)
 PLAN_PRICES = {
     "BUSINESS": 19.99,
