@@ -314,6 +314,9 @@ const ProInvoiceForm = ({
   const [businessIdWarning, setBusinessIdWarning] = useState(null);
   const [saving, setSaving] = useState(false);
   
+  // Duplicate detection state
+  const [duplicateWarning, setDuplicateWarning] = useState(null);
+  
   // File upload state
   const cameraInputRef = useRef(null);  // For camera capture (mobile)
   const fileInputRef = useRef(null);    // For gallery/file picker
