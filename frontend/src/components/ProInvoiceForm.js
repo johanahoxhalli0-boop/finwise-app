@@ -1,3 +1,4 @@
+import jsPDF from "jspdf";
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -589,20 +590,26 @@ const ProInvoiceForm = ({
           console.log('✅ [OCR] Mapped vat_amount:', autoFillData.vat_amount);
         }
         
-        // Total Amount -> Calculate net if net not available
-        if (ocrData.total_amount != null && !autoFillData.net_amount && !touchedFields.net_amount) {
-          const total = parseFloat(ocrData.total_amount) || 0;
-          const vatRate = ocrData.vat_rate || form.vat_rate || 18;
-          const calculatedNet = total / (1 + vatRate / 100);
-          autoFillData.net_amount = calculatedNet.toFixed(2);
-          if (isLowConfidence('total_amount')) lowConfFields.net_amount = true;
-          console.log('✅ [OCR] Calculated net_amount from total:', autoFillData.net_amount);
-          
-          if (!autoFillData.vat_amount && !touchedFields.vat_amount) {
-            autoFillData.vat_amount = (total - calculatedNet).toFixed(2);
-            console.log('✅ [OCR] Calculated vat_amount:', autoFillData.vat_amount);
-          }
-        }
+      // Total Amount -> Calculate net if net not available
+if (
+  ocrData.total_amount != null &&
+  !autoFillData.net_amount &&
+  !touchedFields.net_amount
+) {
+  const total = parseFloat(ocrData.total_amount) || 0;
+  const vatRate = Number(ocrData.vat_rate ?? form.vat_rate ?? 18);
+  const calculatedNet = total / (1 + vatRate / 100);
+
+  autoFillData.net_amount = calculatedNet.toFixed(2);
+  if (isLowConfidence('total_amount')) lowConfFields.net_amount = true;
+  console.log('✅ [OCR] Calculated net_amount from total:', autoFillData.net_amount);
+
+  // Vetëm nëse vat_amount s'ka ardhë dhe user s'e ka prekur
+  if (!autoFillData.vat_amount && !touchedFields.vat_amount) {
+    autoFillData.vat_amount = (total - calculatedNet).toFixed(2);
+    console.log('✅ [OCR] Calculated vat_amount:', autoFillData.vat_amount);
+  }
+}
         
         // VAT Rate - ALWAYS fill if present
         if (ocrData.vat_rate != null && !touchedFields.vat_rate) {
@@ -770,7 +777,7 @@ const ProInvoiceForm = ({
       ...prev,
       supplier_country: country,
       vat_rate: DEFAULT_VAT[country],
-      currency: DEFAULT_CURRENCY[country],
+       currency: prev.currency || DEFAULT_CURRENCY[country],
     }));
     setBusinessIdWarning(null);
   };
@@ -946,14 +953,32 @@ const ProInvoiceForm = ({
                       </p>
                     </div>
                   </div>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={handleRemoveAttachment}
-                    className="text-red-500 hover:text-red-700 hover:bg-red-50"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </Button>
+                  {/* BUTTON – hap file picker */}
+<Button
+  size="sm"
+  onClick={() => fileInputRef.current.click()}
+>
+  Ngarko dokument
+</Button>
+
+{/* HIDDEN FILE INPUT */}
+<input
+  ref={fileInputRef}
+  type="file"
+  accept="image/*,application/pdf"
+  onChange={handleFileSelect}
+  className="hidden"
+/>
+{/* REMOVE FILE BUTTON – shfaqet vetëm kur ka file */}
+{uploadedAttachment && (
+  <Button
+    variant="ghost"
+    onClick={handleRemoveAttachment}
+    className="text-red-500 hover:text-red-700 hover:bg-red-50"
+  >
+    <Trash2 className="w-4 h-4" />
+  </Button>
+)}
                 </div>
               ) : selectedFile ? (
                 // Selected but not uploaded yet
