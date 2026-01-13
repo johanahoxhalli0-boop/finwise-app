@@ -281,35 +281,90 @@ const NIPTManagementModal = ({
 
         {/* Eligibility Counter for Accountants */}
         {isAccountant && eligibilityData && (
-          <div className={`p-4 rounded-lg border ${
-            eligibilityData.is_free_eligible 
-              ? 'bg-emerald-50 border-emerald-200' 
-              : 'bg-amber-50 border-amber-200'
-          }`}>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Sparkles className={`w-5 h-5 ${eligibilityData.is_free_eligible ? 'text-emerald-600' : 'text-amber-600'}`} />
-                <span className={`font-semibold ${eligibilityData.is_free_eligible ? 'text-emerald-700' : 'text-amber-700'}`}>
-                  Statusi i Planit Falas
-                </span>
+          <>
+            {/* Hide banner completely when >= 10 qualified AND not in grace */}
+            {(!eligibilityData.is_free_eligible || eligibilityData.grace_active || eligibilityData.qualifying_business_count < eligibilityData.required_for_free) && (
+              <div className={`p-4 rounded-lg border ${
+                eligibilityData.is_free_eligible && !eligibilityData.grace_active
+                  ? 'bg-emerald-50 border-emerald-200' 
+                  : eligibilityData.grace_active
+                    ? 'bg-orange-50 border-orange-200'
+                    : 'bg-amber-50 border-amber-200'
+              }`}>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className={`w-5 h-5 ${
+                      eligibilityData.is_free_eligible && !eligibilityData.grace_active
+                        ? 'text-emerald-600' 
+                        : eligibilityData.grace_active
+                          ? 'text-orange-600'
+                          : 'text-amber-600'
+                    }`} />
+                    <span className={`font-semibold ${
+                      eligibilityData.is_free_eligible && !eligibilityData.grace_active
+                        ? 'text-emerald-700' 
+                        : eligibilityData.grace_active
+                          ? 'text-orange-700'
+                          : 'text-amber-700'
+                    }`}>
+                      {eligibilityData.grace_active 
+                        ? 'Statusi Falas është në Grace Period'
+                        : 'Statusi i Planit Falas'
+                      }
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className={`text-2xl font-bold ${
+                      eligibilityData.is_free_eligible && !eligibilityData.grace_active
+                        ? 'text-emerald-600' 
+                        : eligibilityData.grace_active
+                          ? 'text-orange-600'
+                          : 'text-amber-600'
+                    }`}>
+                      {eligibilityData.qualifying_business_count}/{eligibilityData.required_for_free}
+                    </span>
+                    <span className="text-sm text-muted-foreground">biznese të kualifikuara</span>
+                  </div>
+                </div>
+                
+                <p className={`text-sm mt-2 ${
+                  eligibilityData.is_free_eligible && !eligibilityData.grace_active
+                    ? 'text-emerald-600' 
+                    : eligibilityData.grace_active
+                      ? 'text-orange-600'
+                      : 'text-amber-600'
+                }`}>
+                  {eligibilityData.grace_active 
+                    ? `⏰ Ju kanë mbetur ${eligibilityData.days_left_in_grace} ditë për të rikthyer ${eligibilityData.required_for_free} biznese të kualifikuara. Përndryshe, kaloni në regjim prove.`
+                    : eligibilityData.is_free_eligible 
+                      ? '✅ Keni mjaftueshëm biznese - Plani Kontabilist është FALAS!'
+                      : `⚠️ Keni nevojë për ${eligibilityData.businesses_needed} biznese të tjera të kualifikuara për planin falas`
+                  }
+                </p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Biznes i kualifikuar = NIPT i verifikuar + Abonim Business aktiv (jo trial)
+                </p>
               </div>
-              <div className="flex items-center gap-2">
-                <span className={`text-2xl font-bold ${eligibilityData.is_free_eligible ? 'text-emerald-600' : 'text-amber-600'}`}>
-                  {eligibilityData.qualifying_business_count}/{eligibilityData.required_for_free}
-                </span>
-                <span className="text-sm text-muted-foreground">biznese të kualifikuara</span>
+            )}
+            
+            {/* Show green success badge when >= 10 and NOT in grace */}
+            {eligibilityData.is_free_eligible && !eligibilityData.grace_active && eligibilityData.qualifying_business_count >= eligibilityData.required_for_free && (
+              <div className="p-4 rounded-lg border bg-emerald-50 border-emerald-200">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                    <span className="font-semibold text-emerald-700">FREE aktiv</span>
+                  </div>
+                  <Badge className="bg-emerald-100 text-emerald-700 border-emerald-300">
+                    {eligibilityData.qualifying_business_count}/{eligibilityData.required_for_free}
+                  </Badge>
+                </div>
+                <p className="text-sm text-emerald-600 mt-1">
+                  ✅ Plani Kontabilist është FALAS për shkak të {eligibilityData.qualifying_business_count} bizneseve të kualifikuara!
+                </p>
               </div>
-            </div>
-            <p className={`text-sm mt-2 ${eligibilityData.is_free_eligible ? 'text-emerald-600' : 'text-amber-600'}`}>
-              {eligibilityData.is_free_eligible 
-                ? '✅ Keni mjaftueshëm biznese - Plani Kontabilist është FALAS!'
-                : `⚠️ Keni nevojë për ${eligibilityData.required_for_free - eligibilityData.qualifying_business_count} biznese të tjera të kualifikuara për planin falas`
-              }
-            </p>
-            <p className="text-xs text-muted-foreground mt-1">
-              Biznes i kualifikuar = NIPT i verifikuar + Abonim Business aktiv (jo trial)
-            </p>
-          </div>
+            )}
+          </>
         )}
 
         {/* Business List */}
