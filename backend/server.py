@@ -2730,7 +2730,193 @@ async def compute_accountant_eligibility(accountant_id: str) -> dict:
     }
 
 
-async def get_user_with_role(user_id: str) -> dict:
+# ============================================
+# ACCOUNTANT FREE PLAN: Grace Period Logic
+# ============================================
+ACCOUNTANT_GRACE_PERIOD_DAYS = 30
+
+
+async def recalc_accountant_free_status(accountant_user_id: str) -> dict:
+    """
+    Recalculate and persist accountant's free eligibility status.
+    
+    Logic:
+    1) Count QUALIFIED businesses (NIPT verified + active paid subscription)
+    2) If >= 10: accountant_free_eligible = True, clear grace
+    3) If < 10 but was previously free: start grace period (30 days)
+    4) If grace expires: revert to trial/restricted
+    
+    Updates user document with:
+    - accountant_free_eligible: bool
+    - accountant_free_since: datetime|null
+    - accountant_grace_until: datetime|null
+    - accountant_qualified_business_count: int
+    
+    Returns updated status dict.
+    """
+    now = datetime.now(timezone.utc)
+    
+    # Get current user data
+    user = await db.users.find_one({"id": accountant_user_id}, {"_id": 0})
+    if not user or user.get("role") not in ["accountant", UserRole.ACCOUNTANT]:
+        return {
+            "error": "User not found or not an accountant",
+            "qualified_business_count": 0,
+            "free_eligible": False
+        }
+    
+    # Get current status fields
+    current_free_eligible = user.get("accountant_free_eligible", False)
+    current_free_since = user.get("accountant_free_since")
+    current_grace_until = user.get("accountant_grace_until")
+    
+    # Parse grace_until if it's a string
+    if isinstance(current_grace_until, str):
+        try:
+            current_grace_until = datetime.fromisoformat(current_grace_until.replace('Z', '+00:00'))
+        except:
+            current_grace_until = None
+    
+    # Calculate qualified business count using existing function
+    status = await compute_accountant_free_eligibility(accountant_user_id)
+    qualified_count = status.get("qualifying_business_count", 0)
+    
+    # Determine new status based on qualified count
+    new_free_eligible = False
+    new_free_since = current_free_since
+    new_grace_until = current_grace_until
+    grace_active = False
+    
+    if qualified_count >= ACCOUNTANT_FREE_THRESHOLD:
+        # RULE 1: >= 10 qualified businesses = FREE
+        new_free_eligible = True
+        new_grace_until = None  # Clear any grace period
+        
+        if not current_free_since:
+            # First time achieving free status
+            new_free_since = now.isoformat()
+            logger.info(f"🎉 Accountant {accountant_user_id} achieved FREE status with {qualified_count} qualified businesses")
+        
+    else:
+        # < 10 qualified businesses
+        if current_free_eligible or current_free_since:
+            # Was previously free - apply grace period
+            if not current_grace_until:
+                # Start grace period
+                new_grace_until = (now + timedelta(days=ACCOUNTANT_GRACE_PERIOD_DAYS)).isoformat()
+                logger.info(f"⚠️ Accountant {accountant_user_id} dropped below threshold. Grace period until {new_grace_until}")
+            
+            # Check if still within grace period
+            if new_grace_until:
+                grace_end = datetime.fromisoformat(new_grace_until.replace('Z', '+00:00')) if isinstance(new_grace_until, str) else new_grace_until
+                if now < grace_end:
+                    # Still in grace - keep free status
+                    new_free_eligible = True
+                    grace_active = True
+                else:
+                    # Grace expired - revoke free status
+                    new_free_eligible = False
+                    new_free_since = None
+                    new_grace_until = None
+                    logger.info(f"❌ Accountant {accountant_user_id} grace period expired. Reverting to trial/restricted.")
+        else:
+            # Never achieved free status
+            new_free_eligible = False
+            new_free_since = None
+            new_grace_until = None
+    
+    # Update user document
+    update_data = {
+        "accountant_free_eligible": new_free_eligible,
+        "accountant_free_since": new_free_since,
+        "accountant_grace_until": new_grace_until,
+        "accountant_qualified_business_count": qualified_count,
+        "accountant_status_updated_at": now.isoformat()
+    }
+    
+    await db.users.update_one(
+        {"id": accountant_user_id},
+        {"$set": update_data}
+    )
+    
+    # Calculate days left in grace if applicable
+    days_left_in_grace = None
+    if grace_active and new_grace_until:
+        grace_end = datetime.fromisoformat(new_grace_until.replace('Z', '+00:00')) if isinstance(new_grace_until, str) else new_grace_until
+        days_left_in_grace = max(0, (grace_end - now).days)
+    
+    result = {
+        "qualified_business_count": qualified_count,
+        "free_eligible": new_free_eligible,
+        "free_since": new_free_since,
+        "grace_until": new_grace_until,
+        "grace_active": grace_active,
+        "days_left_in_grace": days_left_in_grace,
+        "threshold": ACCOUNTANT_FREE_THRESHOLD,
+        "businesses_needed": max(0, ACCOUNTANT_FREE_THRESHOLD - qualified_count)
+    }
+    
+    return result
+
+
+async def check_accountant_premium_access(accountant_user_id: str) -> dict:
+    """
+    Check if accountant has premium access (either free by clients or paid subscription).
+    
+    Returns:
+    {
+        "has_premium_access": bool,
+        "access_type": "FREE_BY_CLIENTS" | "PAID_SUBSCRIPTION" | "TRIAL" | "RESTRICTED",
+        "limits": {...}  # Feature limits if restricted
+    }
+    """
+    user = await db.users.find_one({"id": accountant_user_id}, {"_id": 0})
+    if not user:
+        return {
+            "has_premium_access": False,
+            "access_type": "RESTRICTED",
+            "limits": {"ocr_per_month": 30, "exports_per_day": 3, "api_access": False}
+        }
+    
+    # Check if free by clients
+    if user.get("accountant_free_eligible", False):
+        return {
+            "has_premium_access": True,
+            "access_type": "FREE_BY_CLIENTS",
+            "limits": None  # No limits
+        }
+    
+    # Check paid subscription
+    sub = await db.subscriptions.find_one(
+        {"user_id": accountant_user_id, "status": {"$in": ["active", "Active", SubscriptionStatus.ACTIVE]}},
+        {"_id": 0}
+    )
+    
+    if sub:
+        return {
+            "has_premium_access": True,
+            "access_type": "PAID_SUBSCRIPTION",
+            "limits": None
+        }
+    
+    # Check trial
+    trial_sub = await db.subscriptions.find_one(
+        {"user_id": accountant_user_id, "status": {"$in": ["trial", "trialing", SubscriptionStatus.TRIAL]}},
+        {"_id": 0}
+    )
+    
+    if trial_sub:
+        return {
+            "has_premium_access": False,
+            "access_type": "TRIAL",
+            "limits": {"ocr_per_month": 30, "exports_per_day": 3, "api_access": False}
+        }
+    
+    return {
+        "has_premium_access": False,
+        "access_type": "RESTRICTED",
+        "limits": {"ocr_per_month": 30, "exports_per_day": 3, "api_access": False}
+    }
     """Get user from DB and determine their role"""
     user = await db.users.find_one({"id": user_id}, {"_id": 0})
     
