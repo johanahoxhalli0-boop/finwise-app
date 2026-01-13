@@ -580,17 +580,8 @@ const PricingPageContent = () => {
       {/* Toast notifications */}
       <Toaster />
       
-      {/* Accountant Status Banner (shows for accountants only) */}
-      <AccountantStatusBanner 
-        userId={demoUser?.id}
-        userRole={demoUser?.role}
-        onAddBusinessClick={() => navigate('/dashboard')}
-      />
-      
-      {/* Trial Banner (shows for non-accountant roles) */}
-      {demoUser?.role !== 'accountant' && (
-        <TrialBanner onUpgradeClick={() => navigate('/pricing')} />
-      )}
+      {/* Trial Banner (for non-dashboard pages) */}
+      <TrialBanner onUpgradeClick={() => navigate('/pricing')} />
       
       {/* Navigation */}
       <nav className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-50">
