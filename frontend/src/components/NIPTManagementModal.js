@@ -53,13 +53,26 @@ const NIPTManagementModal = ({
     setLoading(true);
     try {
       if (isAccountant) {
-        // For accountants, get linked businesses
-        const [bizResponse, eligResponse] = await Promise.all([
+        // For accountants, get linked businesses and NEW status endpoint
+        const [bizResponse, statusResponse] = await Promise.all([
           axios.get(`${API}/accountant/linked-businesses`, { params: { user_id: userId } }),
-          axios.get(`${API}/accountant/eligibility`, { params: { user_id: userId } })
+          axios.get(`${API}/accountant/status`, { params: { user_id: userId } })
         ]);
         setBusinesses(bizResponse.data.businesses || []);
-        setEligibilityData(eligResponse.data);
+        
+        // Map new status format to eligibility data
+        const statusData = statusResponse.data;
+        setEligibilityData({
+          qualifying_business_count: statusData.qualified_business_count,
+          total_linked_count: bizResponse.data.businesses?.length || 0,
+          required_for_free: statusData.threshold,
+          is_free_eligible: statusData.free_eligible,
+          grace_active: statusData.grace_active,
+          grace_until: statusData.grace_until,
+          days_left_in_grace: statusData.days_left_in_grace,
+          businesses_needed: statusData.businesses_needed,
+          free_since: statusData.free_since
+        });
       } else {
         // For business users, get their own business
         const bizResponse = await axios.get(`${API}/businesses/current`, { params: { user_id: userId } });
