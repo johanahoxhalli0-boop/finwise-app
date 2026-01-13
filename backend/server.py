@@ -8628,6 +8628,52 @@ async def get_accountant_eligibility(user_id: str):
     }
 
 
+@api_router.get("/accountant/status")
+async def get_accountant_status(user_id: str):
+    """
+    Get accountant's free plan status with grace period handling.
+    
+    Returns:
+    - qualified_business_count: Number of qualifying businesses
+    - free_eligible: Whether accountant has free access
+    - free_since: When free status was first achieved
+    - grace_until: Grace period end date (if applicable)
+    - grace_active: Whether currently in grace period
+    - days_left_in_grace: Days remaining in grace period
+    - threshold: Required number for free (10)
+    - businesses_needed: How many more businesses needed
+    """
+    # Verify user is an accountant
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    if user.get("role") not in ["accountant", UserRole.ACCOUNTANT]:
+        raise HTTPException(
+            status_code=400, 
+            detail="Ky endpoint është vetëm për kontabilistët"
+        )
+    
+    # Recalculate and persist status
+    status = await recalc_accountant_free_status(user_id)
+    
+    # Get premium access info
+    premium_access = await check_accountant_premium_access(user_id)
+    
+    return {
+        "ok": True,
+        "qualified_business_count": status.get("qualified_business_count", 0),
+        "free_eligible": status.get("free_eligible", False),
+        "free_since": status.get("free_since"),
+        "grace_until": status.get("grace_until"),
+        "grace_active": status.get("grace_active", False),
+        "days_left_in_grace": status.get("days_left_in_grace"),
+        "threshold": ACCOUNTANT_FREE_THRESHOLD,
+        "businesses_needed": status.get("businesses_needed", ACCOUNTANT_FREE_THRESHOLD),
+        "premium_access": premium_access
+    }
+
+
 # ============================================
 # Accountant Multi-Business Management
 # ============================================
