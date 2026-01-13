@@ -75,6 +75,13 @@ Build a comprehensive invoice management platform for Albanian businesses with:
    - IP Rate Limiting: Login/register rate limited per IP
    - Scope Guards: require_business_scope(), require_firm_scope()
    - Security Tests: Basic tests for data isolation and file upload
+8. ✅ **ACCOUNTANT FREE AFTER 10 BUSINESSES (Jan 2026)**:
+   - New data model fields: accountant_free_eligible, accountant_free_since, accountant_grace_until
+   - recalc_accountant_free_status() function with grace period logic (30 days)
+   - Triggers on NIPT verification and subscription changes
+   - /accountant/status endpoint with full status info
+   - Frontend NIPTManagementModal updated with grace period UI
+   - Premium access checking with check_accountant_premium_access()
 
 ## Backlog
 - P1: Admin Verification UI
