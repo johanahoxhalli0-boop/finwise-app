@@ -5725,6 +5725,21 @@ async def upload_invoice(
     if user.get("role") not in ["business", None]:
         raise HTTPException(status_code=403, detail="Vetëm bizneset mund të ngarkojnë fatura")
     
+    # ============================================
+    # STABILITY: Rate Limiting (5 OCR/min per user)
+    # ============================================
+    if not await check_rate_limit("ocr", user_id, RATE_LIMITS["ocr_per_minute"], window_seconds=60):
+        return JSONResponse(
+            status_code=429,
+            content={
+                "ok": False,
+                "code": "RATE_LIMIT",
+                "message": "Shumë kërkesa OCR. Provo përsëri pas 1 minute.",
+                "ocr_applied": False,
+                "extracted_fields": {}
+            }
+        )
+    
     # Validate file type
     allowed_types = ["image/jpeg", "image/png", "image/gif", "image/webp", "application/pdf"]
     if file.content_type not in allowed_types:
@@ -5739,17 +5754,36 @@ async def upload_invoice(
     logger.info(f"📁 File upload: {file.filename}, size={len(file_content)} bytes, content_type={file.content_type}")
     
     if len(file_content) > max_size:
-        raise HTTPException(status_code=400, detail="Skedari është shumë i madh. Maksimumi: 10MB")
+        return JSONResponse(
+            status_code=400,
+            content={
+                "ok": False,
+                "code": "FILE_TOO_LARGE",
+                "message": "Skedari është shumë i madh. Maksimumi: 10MB",
+                "ocr_applied": False,
+                "extracted_fields": {}
+            }
+        )
     
     # Generate invoice data from file
     now = datetime.now(timezone.utc)
     invoice_id = str(uuid.uuid4())[:8]
     
     # ============================================
-    # OCR / Invoice Parsing (Simulated for Demo)
-    # In production, integrate with real OCR API (Google Vision, Azure, etc.)
+    # OCR / Invoice Parsing
     # ============================================
-    ocr_result = await extract_invoice_data_ocr(file.filename, file_content, file.content_type)
+    try:
+        ocr_result = await extract_invoice_data_ocr(file.filename, file_content, file.content_type)
+        ocr_applied = ocr_result.get("ocr_source") not in ["fallback", "failed", None]
+    except Exception as e:
+        logger.error(f"❌ OCR failed: {e}")
+        ocr_result = {
+            "fields": {},
+            "confidence": {},
+            "ocr_source": "failed",
+            "raw_text_excerpt": ""
+        }
+        ocr_applied = False
     
     # Create invoice with OCR data
     invoice = {
@@ -5766,7 +5800,7 @@ async def upload_invoice(
         "original_filename": file.filename,
         "file_type": file.content_type,
         "file_size": len(file_content),
-        "ocr_extracted": ocr_result.get("ocr_source") != "fallback",
+        "ocr_extracted": ocr_applied,
         "created_at": now.isoformat(),
         "updated_at": now.isoformat()
     }
@@ -5786,40 +5820,50 @@ async def upload_invoice(
             "filename": file.filename,
             "file_type": file.content_type,
             "file_size": len(file_content),
-            "ocr_source": ocr_result.get("ocr_source", "unknown")
+            "ocr_source": ocr_result.get("ocr_source", "unknown"),
+            "ocr_applied": ocr_applied
         },
         "source": "upload",
         "created_at": now.isoformat()
     })
     
-    logger.info(f"📤 Invoice uploaded with OCR: {invoice_id} by {user_id} - {file.filename}")
+    logger.info(f"📤 Invoice uploaded with OCR: {invoice_id} by {user_id} - {file.filename} (ocr_applied={ocr_applied})")
     
     # Extract fields and confidence from new OCR format
     ocr_fields = ocr_result.get("fields", ocr_result)  # Support both old and new format
     ocr_confidence = ocr_result.get("confidence", {})
     
+    # Check if we have any meaningful extracted data
+    extracted_fields = {
+        "supplier_name": ocr_fields.get("supplier_name"),
+        "supplier_tax_id": ocr_fields.get("supplier_tax_id"),
+        "invoice_number": ocr_fields.get("invoice_number"),
+        "invoice_date": ocr_fields.get("invoice_date"),
+        "total_amount": ocr_fields.get("total_amount"),
+        "net_amount": ocr_fields.get("net_amount"),
+        "vat_amount": ocr_fields.get("vat_amount"),
+        "vat_rate": ocr_fields.get("vat_rate"),
+        "currency": ocr_fields.get("currency", "EUR"),
+        "country_code": ocr_fields.get("country_code")
+    }
+    
+    # Count non-null fields
+    filled_fields = sum(1 for v in extracted_fields.values() if v is not None and v != "")
+    has_meaningful_data = filled_fields >= 1 or ocr_applied
+    
     return {
         "ok": True,
         "invoice_id": invoice_id,
         "message": f"Fatura '{file.filename}' u ngarkua me sukses",
-        # OCR extracted fields for auto-fill (new format)
-        "extracted_fields": {
-            "supplier_name": ocr_fields.get("supplier_name"),
-            "supplier_tax_id": ocr_fields.get("supplier_tax_id"),
-            "invoice_number": ocr_fields.get("invoice_number"),
-            "invoice_date": ocr_fields.get("invoice_date"),
-            "total_amount": ocr_fields.get("total_amount"),
-            "net_amount": ocr_fields.get("net_amount"),
-            "vat_amount": ocr_fields.get("vat_amount"),
-            "vat_rate": ocr_fields.get("vat_rate"),
-            "currency": ocr_fields.get("currency", "EUR"),
-            "country_code": ocr_fields.get("country_code")
-        },
+        # Explicit flag for frontend
+        "ocr_applied": has_meaningful_data,
+        # OCR extracted fields for auto-fill
+        "extracted_fields": extracted_fields,
         # Per-field confidence levels (HIGH/MEDIUM/LOW)
         "confidence": ocr_confidence,
         # Debug info
         "ocr_source": ocr_result.get("ocr_source", "unknown"),
-        "raw_text_excerpt": ocr_result.get("raw_text_excerpt", "")[:200]
+        "raw_text_excerpt": ocr_result.get("raw_text_excerpt", "")[:500]
     }
 
 
