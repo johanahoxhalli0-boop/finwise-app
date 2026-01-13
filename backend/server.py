@@ -49,6 +49,27 @@ app = FastAPI()
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
+# ============================================
+# SECURITY CONFIGURATION
+# ============================================
+JWT_SECRET = os.environ.get('JWT_SECRET', secrets.token_hex(32))
+JWT_ALGORITHM = "HS256"
+JWT_EXPIRY_DAYS = 7
+
+# Password hashing context
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+
+# Security bearer
+security = HTTPBearer(auto_error=False)
+
+# Allowed CORS origins (restrict in production)
+ALLOWED_ORIGINS = os.environ.get('ALLOWED_ORIGINS', 'http://localhost:3000').split(',')
+
+# IP-based rate limiting (in-memory for MVP)
+login_attempts = {}  # ip -> [timestamps]
+MAX_LOGIN_ATTEMPTS = 5  # per minute
+RATE_LIMIT_WINDOW = 60  # seconds
+
 # Trial duration in days
 TRIAL_DURATION_DAYS = 7
 
