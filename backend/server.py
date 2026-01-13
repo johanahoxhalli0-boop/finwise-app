@@ -11037,12 +11037,22 @@ def _get_audit_details(action_type: str, metadata: dict) -> str:
 # Include the router in the main app
 app.include_router(api_router)
 
+# SECURITY: Configure CORS with allowed origins only
+# In production, set ALLOWED_ORIGINS env var to restrict access
+cors_origins = os.environ.get('ALLOWED_ORIGINS', 'http://localhost:3000').split(',')
+# Clean up whitespace
+cors_origins = [origin.strip() for origin in cors_origins if origin.strip()]
+
+# Log CORS config at startup
+if '*' in cors_origins:
+    logging.warning("⚠️ CORS is set to allow ALL origins. Configure ALLOWED_ORIGINS for production!")
+
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=cors_origins,
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
+    allow_headers=["Authorization", "Content-Type", "X-User-Id", "X-Requested-With"],
 )
 
 # Configure logging
