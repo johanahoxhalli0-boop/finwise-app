@@ -59,6 +59,13 @@ Build a comprehensive invoice management platform for Albanian businesses with:
    - Touched fields protection verified working
    - Debug logging added for troubleshooting
    - Tested with Kosovo XK and Albanian AL invoices - all fields populate correctly
+6. ✅ **STABILITY HARDENING (Jan 2026)**:
+   - Rate Limiting: 5 OCR uploads/minute, 100 invoices/day
+   - Trial Limits: 50 invoices total, 1 export/month during trial
+   - Soft Duplicate Detection: warns if ≥3 fields match existing invoice
+   - MongoDB Indexes: created for invoices, audit_logs, notifications, rate_limits
+   - Error handling for rate limits with proper 429 responses
+   - OCR marked as non-blocking with ocr_applied flag
 
 ## Backlog
 - P1: Admin Verification UI
