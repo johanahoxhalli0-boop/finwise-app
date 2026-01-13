@@ -863,6 +863,8 @@ if (
     if (!validate()) return;
     
     setSaving(true);
+    setDuplicateWarning(null);
+    
     try {
       const payload = {
         user_id: userId,
@@ -897,12 +899,61 @@ if (
       };
       
       if (onSave) {
-        await onSave(payload, invoice?.id);
+        const result = await onSave(payload, invoice?.id);
+        
+        // Check for duplicate warning in response
+        if (result?.potential_duplicate) {
+          toast({
+            title: "⚠️ Faturë e dyshimtë",
+            description: result.duplicate_warning || "Kjo faturë mund të jetë e dyfishtë. Verifikoni para se të vazhdoni.",
+            variant: "default",
+          });
+        }
+        
+        // Check for rate limit / trial limit errors
+        if (result?.code === "RATE_LIMIT") {
+          toast({
+            title: "⚠️ Limit i arritur",
+            description: result.message,
+            variant: "default",
+          });
+          return; // Don't close modal
+        }
+        
+        if (result?.code === "TRIAL_LIMIT") {
+          toast({
+            title: "⚠️ Limit i provës",
+            description: result.message,
+            variant: "default",
+          });
+          return; // Don't close modal
+        }
       }
       
       onClose();
     } catch (err) {
       console.error('Save error:', err);
+      
+      // Handle API errors
+      if (err.response?.data?.code === "TRIAL_LIMIT") {
+        toast({
+          title: "⚠️ Limit i provës",
+          description: err.response.data.message,
+          variant: "default",
+        });
+      } else if (err.response?.data?.code === "RATE_LIMIT") {
+        toast({
+          title: "⚠️ Shumë kërkesa",
+          description: err.response.data.message,
+          variant: "default",
+        });
+      } else {
+        toast({
+          title: "❌ Gabim",
+          description: "Ruajtja dështoi. Provo përsëri.",
+          variant: "destructive",
+        });
+      }
     } finally {
       setSaving(false);
     }
