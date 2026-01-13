@@ -2772,6 +2772,10 @@ async def check_duplicate_invoice(business_id: str, invoice_data: dict, exclude_
         "duplicate_of_invoice_id": best_match if is_duplicate else None,
         "duplicate_score": best_score
     }
+
+
+async def check_role_permission(user_id: str, required_role: Optional[UserRole] = None, 
+                                 business_id: Optional[str] = None) -> dict:
     """
     Check if user has permission to perform an action.
     Returns user dict with role info.
