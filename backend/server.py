@@ -8465,6 +8465,10 @@ async def verify_business_nipt(business_id: str, request: VerifyNIPTRequest):
                 {"id": request.verified_by},
                 {"$set": {"linked_business_ids": linked}}
             )
+        
+        # TRIGGER: Recalculate accountant free status after NIPT verification
+        await recalc_accountant_free_status(request.verified_by)
+        logger.info(f"📊 Recalculated accountant free status for {request.verified_by} after NIPT verification")
     
     return {
         "ok": True,
