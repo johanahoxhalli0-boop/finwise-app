@@ -2917,6 +2917,9 @@ async def check_accountant_premium_access(accountant_user_id: str) -> dict:
         "access_type": "RESTRICTED",
         "limits": {"ocr_per_month": 30, "exports_per_day": 3, "api_access": False}
     }
+
+
+async def get_user_with_role(user_id: str) -> dict:
     """Get user from DB and determine their role"""
     user = await db.users.find_one({"id": user_id}, {"_id": 0})
     
