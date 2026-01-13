@@ -2255,6 +2255,14 @@ async def handle_subscription_deleted(subscription):
             }}
         )
         logger.info(f"Cancelled subscription for user {user_id}")
+        
+        # TRIGGER: Recalculate accountant free status if this is a business user
+        business = await db.businesses.find_one({"owner_user_id": user_id}, {"_id": 0})
+        if business:
+            accountant_id = business.get("accountant_id")
+            if accountant_id:
+                await recalc_accountant_free_status(accountant_id)
+                logger.info(f"📊 Recalculated accountant free status for {accountant_id} after subscription cancellation")
 
 
 async def handle_invoice_paid(invoice):
