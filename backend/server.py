@@ -106,6 +106,187 @@ TRIAL_LIMITS = {
 # Duplicate detection threshold
 DUPLICATE_MATCH_THRESHOLD = 3  # Need >= 3 matching fields out of 4
 
+
+# ============================================
+# SECURITY: JWT & Password Functions
+# ============================================
+
+def hash_password(password: str) -> str:
+    """Hash a password using bcrypt"""
+    return pwd_context.hash(password)
+
+
+def verify_password(plain_password: str, hashed_password: str) -> bool:
+    """Verify a password against its hash"""
+    try:
+        return pwd_context.verify(plain_password, hashed_password)
+    except Exception:
+        return False
+
+
+def create_jwt_token(user_id: str, role: str, business_id: str = None, firm_id: str = None) -> str:
+    """Create a JWT token with user claims"""
+    now = datetime.now(timezone.utc)
+    payload = {
+        "sub": user_id,
+        "role": role,
+        "business_id": business_id,
+        "firm_id": firm_id,
+        "iat": now,
+        "exp": now + timedelta(days=JWT_EXPIRY_DAYS)
+    }
+    return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
+
+
+def decode_jwt_token(token: str) -> dict:
+    """Decode and validate a JWT token"""
+    try:
+        payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+        return payload
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=401, detail="Token ka skaduar. Bëj login përsëri.")
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=401, detail="Token i pavlefshëm")
+
+
+async def get_current_user_from_token(
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    x_user_id: Optional[str] = Header(None, alias="x-user-id")
+) -> dict:
+    """
+    Extract and validate user from JWT token or demo header.
+    For backwards compatibility, still supports x-user-id header in demo mode.
+    """
+    # Try JWT token first
+    if credentials and credentials.credentials:
+        try:
+            payload = decode_jwt_token(credentials.credentials)
+            user_id = payload.get("sub")
+            user = await db.users.find_one({"id": user_id}, {"_id": 0})
+            if user:
+                user["_token_claims"] = payload
+                return user
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.warning(f"JWT decode failed: {e}")
+    
+    # Fallback to demo header for backwards compatibility (REMOVE IN PRODUCTION)
+    if x_user_id:
+        user = await db.users.find_one({"id": x_user_id}, {"_id": 0})
+        if user:
+            return user
+    
+    raise HTTPException(status_code=401, detail="Autentifikimi kërkohet. Bëj login.")
+
+
+def check_ip_rate_limit(ip: str, limit: int = MAX_LOGIN_ATTEMPTS, window: int = RATE_LIMIT_WINDOW) -> bool:
+    """
+    Check if IP has exceeded rate limit.
+    Returns True if allowed, False if rate limited.
+    """
+    now = datetime.now(timezone.utc)
+    window_start = now - timedelta(seconds=window)
+    
+    # Clean old entries
+    if ip in login_attempts:
+        login_attempts[ip] = [t for t in login_attempts[ip] if t > window_start]
+    else:
+        login_attempts[ip] = []
+    
+    if len(login_attempts[ip]) >= limit:
+        return False
+    
+    login_attempts[ip].append(now)
+    return True
+
+
+# ============================================
+# SECURITY: Scope Guards
+# ============================================
+
+async def require_business_scope(user: dict, business_id: str):
+    """Ensure user has access to this business"""
+    user_role = user.get("role", "business")
+    user_business_id = user.get("business_id")
+    user_firm_id = user.get("firm_id")
+    
+    # Admin has access to all
+    if user_role == "admin":
+        return True
+    
+    # Business user can only access their own business
+    if user_role == "business":
+        if user_business_id != business_id:
+            raise HTTPException(status_code=403, detail="Nuk keni akses në këtë biznes")
+        return True
+    
+    # Accountant can access linked businesses
+    if user_role == "accountant":
+        # Check if business is linked to this accountant
+        link = await db.business_links.find_one({
+            "accountant_id": user.get("id"),
+            "business_id": business_id,
+            "status": "active"
+        })
+        if not link:
+            raise HTTPException(status_code=403, detail="Ky biznes nuk është i lidhur me llogarinë tuaj")
+        return True
+    
+    # PRO/Owner can access firm's linked businesses
+    if user_role in ["kontabilist_pro", "owner"]:
+        if user_firm_id:
+            link = await db.business_links.find_one({
+                "firm_id": user_firm_id,
+                "business_id": business_id,
+                "status": "active"
+            })
+            if link:
+                return True
+        raise HTTPException(status_code=403, detail="Ky biznes nuk është i lidhur me firmën tuaj")
+    
+    # Staff can access assigned work
+    if user_role == "staff":
+        if user_firm_id:
+            link = await db.business_links.find_one({
+                "firm_id": user_firm_id,
+                "business_id": business_id
+            })
+            if link:
+                return True
+        raise HTTPException(status_code=403, detail="Nuk keni akses në këtë biznes")
+    
+    raise HTTPException(status_code=403, detail="Akses i ndaluar")
+
+
+async def require_firm_scope(user: dict, firm_id: str):
+    """Ensure user has access to this firm"""
+    user_role = user.get("role", "business")
+    user_firm_id = user.get("firm_id")
+    
+    # Admin has access to all
+    if user_role == "admin":
+        return True
+    
+    # PRO/Owner/Staff must belong to this firm
+    if user_role in ["kontabilist_pro", "owner", "staff"]:
+        if user_firm_id != firm_id:
+            raise HTTPException(status_code=403, detail="Nuk keni akses në këtë firmë")
+        return True
+    
+    raise HTTPException(status_code=403, detail="Akses i ndaluar")
+
+
+def require_role(user: dict, allowed_roles: List[str]):
+    """Check if user has one of the allowed roles"""
+    user_role = user.get("role", "business")
+    if user_role not in allowed_roles:
+        raise HTTPException(
+            status_code=403, 
+            detail=f"Roli juaj ({user_role}) nuk ka leje për këtë veprim"
+        )
+    return True
+
 # Plan Pricing (Single Source of Truth)
 PLAN_PRICES = {
     "BUSINESS": 19.99,
