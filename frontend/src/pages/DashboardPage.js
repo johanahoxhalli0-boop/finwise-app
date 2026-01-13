@@ -1209,7 +1209,7 @@ const DashboardPage = () => {
       {/* Accountant Status Banner (shows for accountant role only) */}
       {userRole === 'accountant' && (
         <AccountantStatusBanner 
-          userId={userId}
+          userId={CURRENT_USER_ID}
           userRole={userRole}
           onAddBusinessClick={() => setShowNIPTModal(true)}
         />
