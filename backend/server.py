@@ -3623,6 +3623,172 @@ async def create_audit_log(invoice_id: str, user_id: str, user_role: str,
     return audit_entry
 
 
+# ============================================
+# SECURITY: Auth Endpoints
+# ============================================
+
+class RegisterRequest(BaseModel):
+    email: str
+    password: str
+    name: str
+    role: str = "business"
+    business_name: Optional[str] = None
+
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+@api_router.post("/auth/register")
+async def register_user(request: Request, data: RegisterRequest):
+    """Register a new user with password hashing"""
+    # Rate limit check
+    client_ip = request.client.host if request.client else "unknown"
+    if not check_ip_rate_limit(client_ip, limit=10, window=300):  # 10 registrations per 5 min
+        raise HTTPException(status_code=429, detail="Shumë kërkesa. Provo përsëri pas pak.")
+    
+    # Check if email already exists
+    existing = await db.users.find_one({"email": data.email.lower()}, {"_id": 0})
+    if existing:
+        raise HTTPException(status_code=400, detail="Ky email është i regjistruar tashmë")
+    
+    # Validate password strength
+    if len(data.password) < 8:
+        raise HTTPException(status_code=400, detail="Fjalëkalimi duhet të ketë të paktën 8 karaktere")
+    
+    now = datetime.now(timezone.utc)
+    user_id = str(uuid.uuid4())
+    business_id = None
+    
+    # Create business for business role
+    if data.role == "business" and data.business_name:
+        business_id = str(uuid.uuid4())
+        await db.businesses.insert_one({
+            "id": business_id,
+            "name": data.business_name,
+            "owner_user_id": user_id,
+            "created_at": now.isoformat()
+        })
+    
+    # Create user with hashed password
+    user = {
+        "id": user_id,
+        "email": data.email.lower(),
+        "name": data.name,
+        "password_hash": hash_password(data.password),  # NEVER store plain password
+        "role": data.role,
+        "business_id": business_id,
+        "subscription_status": "trial",
+        "trial_started_at": now.isoformat(),
+        "created_at": now.isoformat()
+    }
+    
+    await db.users.insert_one(user)
+    
+    # Create JWT token
+    token = create_jwt_token(user_id, data.role, business_id)
+    
+    logger.info(f"✅ New user registered: {data.email} (role: {data.role})")
+    
+    return {
+        "ok": True,
+        "token": token,
+        "user": {
+            "id": user_id,
+            "email": data.email.lower(),
+            "name": data.name,
+            "role": data.role,
+            "business_id": business_id
+        }
+    }
+
+
+@api_router.post("/auth/login")
+async def login_user(request: Request, data: LoginRequest):
+    """Login with email/password and return JWT token"""
+    # Rate limit check
+    client_ip = request.client.host if request.client else "unknown"
+    if not check_ip_rate_limit(client_ip):
+        raise HTTPException(status_code=429, detail="Shumë tentativa login. Provo përsëri pas 1 minute.")
+    
+    # Find user by email
+    user = await db.users.find_one({"email": data.email.lower()}, {"_id": 0})
+    if not user:
+        # Generic error to prevent email enumeration
+        raise HTTPException(status_code=401, detail="Email ose fjalëkalim i gabuar")
+    
+    # Verify password
+    password_hash = user.get("password_hash")
+    if not password_hash:
+        # For demo users without password, allow demo login
+        if user.get("id", "").startswith("demo-"):
+            token = create_jwt_token(
+                user["id"], 
+                user.get("role", "business"),
+                user.get("business_id"),
+                user.get("firm_id")
+            )
+            return {
+                "ok": True,
+                "token": token,
+                "user": {
+                    "id": user["id"],
+                    "email": user.get("email"),
+                    "name": user.get("name"),
+                    "role": user.get("role"),
+                    "business_id": user.get("business_id"),
+                    "firm_id": user.get("firm_id")
+                }
+            }
+        raise HTTPException(status_code=401, detail="Email ose fjalëkalim i gabuar")
+    
+    if not verify_password(data.password, password_hash):
+        logger.warning(f"❌ Failed login attempt for: {data.email}")
+        raise HTTPException(status_code=401, detail="Email ose fjalëkalim i gabuar")
+    
+    # Create JWT token
+    token = create_jwt_token(
+        user["id"],
+        user.get("role", "business"),
+        user.get("business_id"),
+        user.get("firm_id")
+    )
+    
+    logger.info(f"✅ User logged in: {data.email}")
+    
+    return {
+        "ok": True,
+        "token": token,
+        "user": {
+            "id": user["id"],
+            "email": user.get("email"),
+            "name": user.get("name"),
+            "role": user.get("role"),
+            "business_id": user.get("business_id"),
+            "firm_id": user.get("firm_id")
+        }
+    }
+
+
+@api_router.get("/auth/me")
+async def get_current_user_info(
+    user: dict = Depends(get_current_user_from_token)
+):
+    """Get current authenticated user info"""
+    return {
+        "ok": True,
+        "user": {
+            "id": user.get("id"),
+            "email": user.get("email"),
+            "name": user.get("name"),
+            "role": user.get("role"),
+            "business_id": user.get("business_id"),
+            "firm_id": user.get("firm_id")
+        }
+    }
+
+
 async def ensure_demo_data():
     """Ensure demo business, users, and invoices exist in MongoDB"""
     now = datetime.now(timezone.utc)
