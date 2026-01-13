@@ -2554,8 +2554,224 @@ async def get_user_with_role(user_id: str) -> dict:
     return user
 
 
-async def check_role_permission(user_id: str, required_role: Optional[UserRole] = None, 
-                                 business_id: Optional[str] = None) -> dict:
+# ============================================
+# STABILITY HARDENING: Rate Limiting Functions
+# ============================================
+
+async def check_rate_limit(limit_type: str, identifier: str, max_count: int, window_seconds: int = 60) -> bool:
+    """
+    Check if rate limit is exceeded.
+    Returns True if limit NOT exceeded (OK to proceed), False if exceeded.
+    Uses MongoDB for multi-instance safety.
+    """
+    now = datetime.now(timezone.utc)
+    window_start = now - timedelta(seconds=window_seconds)
+    
+    # Count recent actions
+    count = await db.rate_limits.count_documents({
+        "type": limit_type,
+        "identifier": identifier,
+        "timestamp": {"$gte": window_start}
+    })
+    
+    if count >= max_count:
+        return False
+    
+    # Record this action
+    await db.rate_limits.insert_one({
+        "type": limit_type,
+        "identifier": identifier,
+        "timestamp": now
+    })
+    
+    # Cleanup old entries (async, non-blocking)
+    try:
+        await db.rate_limits.delete_many({
+            "timestamp": {"$lt": window_start - timedelta(hours=1)}
+        })
+    except Exception:
+        pass  # Non-critical cleanup
+    
+    return True
+
+
+async def check_daily_limit(limit_type: str, identifier: str, max_count: int) -> bool:
+    """Check daily limit (resets at midnight UTC)"""
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    key = f"{limit_type}:{identifier}:{today}"
+    
+    doc = await db.daily_limits.find_one({"key": key})
+    current_count = doc.get("count", 0) if doc else 0
+    
+    if current_count >= max_count:
+        return False
+    
+    await db.daily_limits.update_one(
+        {"key": key},
+        {"$inc": {"count": 1}, "$setOnInsert": {"created_at": datetime.now(timezone.utc)}},
+        upsert=True
+    )
+    return True
+
+
+async def check_monthly_limit(limit_type: str, identifier: str, max_count: int) -> bool:
+    """Check monthly limit (resets on 1st of month)"""
+    month = datetime.now(timezone.utc).strftime("%Y-%m")
+    key = f"{limit_type}:{identifier}:{month}"
+    
+    doc = await db.monthly_limits.find_one({"key": key})
+    current_count = doc.get("count", 0) if doc else 0
+    
+    if current_count >= max_count:
+        return False
+    
+    await db.monthly_limits.update_one(
+        {"key": key},
+        {"$inc": {"count": 1}, "$setOnInsert": {"created_at": datetime.now(timezone.utc)}},
+        upsert=True
+    )
+    return True
+
+
+async def get_user_trial_status(user_id: str) -> dict:
+    """Check if user is in trial and get limits"""
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        return {"is_trial": True, "limits": TRIAL_LIMITS}
+    
+    # Check subscription status
+    sub_status = user.get("subscription_status", "trial")
+    is_trial = sub_status in ["trial", "trialing", None, ""]
+    
+    if is_trial:
+        return {"is_trial": True, "limits": TRIAL_LIMITS}
+    return {"is_trial": False, "limits": None}
+
+
+async def check_trial_limits(user_id: str, business_id: str, action: str) -> dict:
+    """
+    Check trial limits for a specific action.
+    Returns: {"ok": True} or {"ok": False, "code": "TRIAL_LIMIT", "message": "..."}
+    """
+    trial_status = await get_user_trial_status(user_id)
+    if not trial_status["is_trial"]:
+        return {"ok": True}
+    
+    limits = trial_status["limits"]
+    
+    if action == "create_invoice":
+        # Check total invoices for this business
+        invoice_count = await db.invoices.count_documents({"business_id": business_id})
+        if invoice_count >= limits["max_invoices_total"]:
+            return {
+                "ok": False,
+                "code": "TRIAL_LIMIT",
+                "message": f"Limiti i provës është arritur ({limits['max_invoices_total']} fatura). Aktivizo planin për të vazhduar."
+            }
+    
+    elif action == "export":
+        # Check monthly exports
+        month = datetime.now(timezone.utc).strftime("%Y-%m")
+        export_count_doc = await db.monthly_limits.find_one({
+            "key": f"export:{business_id}:{month}"
+        })
+        export_count = export_count_doc.get("count", 0) if export_count_doc else 0
+        if export_count >= limits["max_exports_per_month"]:
+            return {
+                "ok": False,
+                "code": "TRIAL_LIMIT",
+                "message": "Limiti i eksporteve është arritur (1/muaj gjatë provës). Aktivizo planin për më shumë."
+            }
+    
+    return {"ok": True}
+
+
+# ============================================
+# STABILITY HARDENING: Duplicate Detection
+# ============================================
+
+async def check_duplicate_invoice(business_id: str, invoice_data: dict, exclude_invoice_id: str = None) -> dict:
+    """
+    Check for potential duplicate invoices (soft detection).
+    Returns: {
+        "is_duplicate": bool,
+        "duplicate_of_invoice_id": str or None,
+        "duplicate_score": int (0-4)
+    }
+    """
+    # Fields to check for duplicates
+    check_fields = {
+        "supplier_business_id": invoice_data.get("supplier_business_id") or invoice_data.get("supplier_tax_id"),
+        "supplier_invoice_number": invoice_data.get("supplier_invoice_number"),
+        "invoice_date": invoice_data.get("invoice_date") or invoice_data.get("date"),
+        "total_with_vat": invoice_data.get("total_with_vat") or invoice_data.get("amount")
+    }
+    
+    # Skip if too few fields populated
+    populated_fields = sum(1 for v in check_fields.values() if v)
+    if populated_fields < 2:
+        return {"is_duplicate": False, "duplicate_of_invoice_id": None, "duplicate_score": 0}
+    
+    # Build query for potential matches
+    query = {"business_id": business_id}
+    if exclude_invoice_id:
+        query["id"] = {"$ne": exclude_invoice_id}
+    
+    # Get recent invoices to compare (last 6 months)
+    six_months_ago = (datetime.now(timezone.utc) - timedelta(days=180)).isoformat()
+    query["created_at"] = {"$gte": six_months_ago}
+    
+    existing_invoices = await db.invoices.find(
+        query,
+        {"_id": 0, "id": 1, "supplier_business_id": 1, "supplier_tax_id": 1, 
+         "supplier_invoice_number": 1, "invoice_date": 1, "date": 1,
+         "total_with_vat": 1, "amount": 1}
+    ).limit(500).to_list(500)
+    
+    best_match = None
+    best_score = 0
+    
+    for existing in existing_invoices:
+        score = 0
+        
+        # Compare supplier_business_id
+        existing_biz_id = existing.get("supplier_business_id") or existing.get("supplier_tax_id")
+        if check_fields["supplier_business_id"] and existing_biz_id:
+            if str(check_fields["supplier_business_id"]).strip().lower() == str(existing_biz_id).strip().lower():
+                score += 1
+        
+        # Compare supplier_invoice_number
+        existing_inv_num = existing.get("supplier_invoice_number")
+        if check_fields["supplier_invoice_number"] and existing_inv_num:
+            if str(check_fields["supplier_invoice_number"]).strip().lower() == str(existing_inv_num).strip().lower():
+                score += 1
+        
+        # Compare invoice_date
+        existing_date = existing.get("invoice_date") or existing.get("date")
+        if check_fields["invoice_date"] and existing_date:
+            if str(check_fields["invoice_date"])[:10] == str(existing_date)[:10]:
+                score += 1
+        
+        # Compare total amount (with tolerance of 0.01)
+        existing_total = existing.get("total_with_vat") or existing.get("amount")
+        if check_fields["total_with_vat"] and existing_total:
+            try:
+                if abs(float(check_fields["total_with_vat"]) - float(existing_total)) < 0.02:
+                    score += 1
+            except (ValueError, TypeError):
+                pass
+        
+        if score > best_score:
+            best_score = score
+            best_match = existing["id"]
+    
+    is_duplicate = best_score >= DUPLICATE_MATCH_THRESHOLD
+    
+    return {
+        "is_duplicate": is_duplicate,
+        "duplicate_of_invoice_id": best_match if is_duplicate else None,
+        "duplicate_score": best_score
+    }
     """
     Check if user has permission to perform an action.
     Returns user dict with role info.
