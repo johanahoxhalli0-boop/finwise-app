@@ -733,12 +733,30 @@ if (
       }
     } catch (err) {
       console.error('❌ [OCR] Upload error:', err);
-      setUploadError(err.message || 'Gabim në ngarkim');
-      toast({
-        title: "❌ Gabim OCR",
-        description: "Ngarkimi dështoi. Provo përsëri.",
-        variant: "destructive",
-      });
+      
+      // Check if it's a rate limit or trial limit error
+      if (err.message && err.message.includes('429')) {
+        setUploadError('Shumë kërkesa. Provo përsëri pas pak.');
+        toast({
+          title: "⚠️ Limit i arritur",
+          description: "Shumë kërkesa OCR. Provo përsëri pas 1 minute.",
+          variant: "default",
+        });
+      } else if (err.message && err.message.includes('403')) {
+        setUploadError('Limiti i provës është arritur.');
+        toast({
+          title: "⚠️ Limit i provës",
+          description: "Aktivizo planin për të vazhduar me ngarkime.",
+          variant: "default",
+        });
+      } else {
+        setUploadError(err.message || 'Gabim në ngarkim');
+        toast({
+          title: "❌ Gabim OCR",
+          description: "Ngarkimi dështoi. Provo përsëri.",
+          variant: "destructive",
+        });
+      }
     } finally {
       setUploading(false);
     }
