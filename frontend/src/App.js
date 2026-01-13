@@ -10,6 +10,7 @@ import { Check, X, Zap, Shield, FileSpreadsheet, Receipt, Users, Clock, Crown, L
 import { TrialProvider, useTrialContext } from "@/context/TrialContext";
 import { NotificationProvider } from "@/context/NotificationContext";
 import TrialBanner from "@/components/TrialBanner";
+import AccountantStatusBanner from "@/components/AccountantStatusBanner";
 import TrialExpiredModal from "@/components/TrialExpiredModal";
 import { useToast } from "@/hooks/use-toast";
 import { Toaster } from "@/components/ui/toaster";
