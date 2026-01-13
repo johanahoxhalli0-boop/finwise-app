@@ -1206,8 +1206,19 @@ const DashboardPage = () => {
         />
       )}
 
-      {/* Trial Banner */}
-      <TrialBanner onUpgradeClick={() => navigate('/pricing')} />
+      {/* Accountant Status Banner (shows for accountant role only) */}
+      {userRole === 'accountant' && (
+        <AccountantStatusBanner 
+          userId={userId}
+          userRole={userRole}
+          onAddBusinessClick={() => setShowNIPTModal(true)}
+        />
+      )}
+      
+      {/* Trial Banner (shows for non-accountant roles) */}
+      {userRole !== 'accountant' && (
+        <TrialBanner onUpgradeClick={() => navigate('/pricing')} />
+      )}
 
       {/* Navigation */}
       <nav className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-50">
