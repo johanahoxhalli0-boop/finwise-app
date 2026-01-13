@@ -10796,6 +10796,48 @@ async def trial_checker_loop():
 @app.on_event("startup")
 async def startup_event():
     """Run on server startup"""
+    # ============================================
+    # STABILITY: Create MongoDB Indexes for Performance
+    # ============================================
+    try:
+        # Invoices indexes
+        await db.invoices.create_index([("business_id", 1), ("status", 1)])
+        await db.invoices.create_index([("business_id", 1), ("created_at", -1)])
+        await db.invoices.create_index([
+            ("business_id", 1), 
+            ("supplier_business_id", 1), 
+            ("supplier_invoice_number", 1), 
+            ("invoice_date", 1)
+        ])
+        
+        # Audit logs indexes
+        await db.unified_audit_logs.create_index([("entity_id", 1), ("created_at", -1)])
+        await db.audit_logs.create_index([("invoice_id", 1), ("created_at", -1)])
+        
+        # Notifications indexes
+        await db.notifications.create_index([("user_id", 1), ("created_at", -1)])
+        await db.notifications.create_index([("user_id", 1), ("read", 1)])
+        
+        # Rate limits indexes (TTL for auto-cleanup)
+        await db.rate_limits.create_index([("timestamp", 1)], expireAfterSeconds=3600)
+        await db.rate_limits.create_index([("type", 1), ("identifier", 1), ("timestamp", 1)])
+        
+        # Daily/Monthly limits indexes
+        await db.daily_limits.create_index([("key", 1)], unique=True)
+        await db.monthly_limits.create_index([("key", 1)], unique=True)
+        
+        # Users indexes
+        await db.users.create_index([("id", 1)], unique=True)
+        await db.users.create_index([("business_id", 1)])
+        
+        # Businesses indexes
+        await db.businesses.create_index([("id", 1)], unique=True)
+        await db.businesses.create_index([("business_identifier", 1)])
+        
+        logger.info("✅ MongoDB indexes created/verified")
+    except Exception as e:
+        logger.warning(f"⚠️ Index creation warning: {e}")
+    
     # Initial check for trial expirations
     await check_trial_expirations()
     # Start background task
