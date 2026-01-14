@@ -3161,7 +3161,14 @@ async def check_trial_limits(user_id: str, business_id: str, action: str) -> dic
     """
     Check trial limits for a specific action.
     Returns: {"ok": True} or {"ok": False, "code": "TRIAL_LIMIT", "message": "..."}
+    
+    INTERNAL USERS: Always bypass trial limits.
     """
+    # Check if internal user - bypass all trial limits
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if user and await is_internal_user(user):
+        return {"ok": True, "bypass_reason": "INTERNAL_USER"}
+    
     trial_status = await get_user_trial_status(user_id)
     if not trial_status["is_trial"]:
         return {"ok": True}
