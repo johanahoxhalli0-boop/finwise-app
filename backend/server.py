@@ -5317,6 +5317,451 @@ async def send_excel_to_accountant(request: SendExcelRequest):
 
 
 # ============================================
+# ASYNC EXCEL EXPORT Endpoints (P1 Stability)
+# Non-blocking Excel generation with job status polling
+# ============================================
+
+async def process_excel_export_job(job_id: str, user_id: str, business_id: str, business_name: str, 
+                                    business_identifier: str, period: str, user_role: str):
+    """
+    Background task to generate Excel file asynchronously.
+    Updates job status in DB as it progresses.
+    """
+    import asyncio
+    
+    try:
+        # Update status to PROCESSING
+        await db.async_export_jobs.update_one(
+            {"id": job_id},
+            {"$set": {"status": "PROCESSING", "progress_pct": 10}}
+        )
+        
+        # Parse period
+        year_month = period.split("-")
+        year = int(year_month[0])
+        month = int(year_month[1])
+        month_names = ['Janar', 'Shkurt', 'Mars', 'Prill', 'Maj', 'Qershor',
+                       'Korrik', 'Gusht', 'Shtator', 'Tetor', 'Nëntor', 'Dhjetor']
+        month_name = month_names[month - 1]
+        
+        # Fetch invoices (progress 30%)
+        await db.async_export_jobs.update_one(
+            {"id": job_id},
+            {"$set": {"progress_pct": 30}}
+        )
+        
+        invoices = await get_invoices_from_db(business_id)
+        invoice_count = len(invoices)
+        
+        # Update invoice count
+        await db.async_export_jobs.update_one(
+            {"id": job_id},
+            {"$set": {"invoice_count": invoice_count, "progress_pct": 50}}
+        )
+        
+        # Generate Excel (progress 70%)
+        await db.async_export_jobs.update_one(
+            {"id": job_id},
+            {"$set": {"progress_pct": 70}}
+        )
+        
+        wb = await generate_excel_file(
+            invoices, 
+            month_name, 
+            year,
+            business_name=business_name,
+            business_identifier=business_identifier,
+            exported_by_role=user_role
+        )
+        
+        # Save file (progress 90%)
+        await db.async_export_jobs.update_one(
+            {"id": job_id},
+            {"$set": {"progress_pct": 90}}
+        )
+        
+        sanitized_name = sanitize_filename(business_name)
+        file_name = f"{sanitized_name}_{month_name}_{year}_FinWise_{job_id[:8]}.xlsx"
+        file_path = EXPORTS_DIR / file_name
+        wb.save(file_path)
+        
+        # Complete job
+        completed_at = datetime.now(timezone.utc)
+        await db.async_export_jobs.update_one(
+            {"id": job_id},
+            {"$set": {
+                "status": "DONE",
+                "progress_pct": 100,
+                "file_path": str(file_path),
+                "file_name": file_name,
+                "completed_at": completed_at.isoformat()
+            }}
+        )
+        
+        # Create audit log
+        total_amount = sum(inv.get("amount", 0) for inv in invoices)
+        total_tvsh = sum(inv.get("tvsh", 0) for inv in invoices)
+        
+        await create_unified_audit_log(
+            actor_user_id=user_id,
+            actor_role=user_role,
+            action_type="ASYNC_EXCEL_GENERATED",
+            entity_type="EXCEL_EXPORT",
+            entity_id=job_id,
+            business_id=business_id,
+            changes=[],
+            period=period,
+            source="async_export",
+            metadata={
+                "invoice_count": invoice_count,
+                "total_amount": round(total_amount, 2),
+                "total_tvsh": round(total_tvsh, 2),
+                "file_name": file_name,
+            }
+        )
+        
+        logger.info(f"✅ Async Excel export completed: job_id={job_id}, invoices={invoice_count}")
+        
+    except Exception as e:
+        logger.error(f"❌ Async Excel export failed: job_id={job_id}, error={e}")
+        await db.async_export_jobs.update_one(
+            {"id": job_id},
+            {"$set": {
+                "status": "FAILED",
+                "error_message": str(e),
+                "completed_at": datetime.now(timezone.utc).isoformat()
+            }}
+        )
+
+
+@api_router.post("/excel/generate", response_model=AsyncExportStatusResponse)
+async def create_async_excel_export(request: AsyncExportRequest, user_id: str):
+    """
+    Create an async Excel export job.
+    Returns immediately with job_id. Use /excel/status/{job_id} to poll for completion.
+    
+    Non-blocking: Excel generation happens in background.
+    """
+    import asyncio
+    
+    # Get user and check access
+    user = await get_user_with_role(user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    user_role = user.get("role", "business")
+    
+    # Check access level (internal users bypass limits)
+    access_level = await get_user_access_level(user)
+    
+    # Rate limit check (skip for internal users)
+    if not access_level.get("is_internal"):
+        # Check export rate limit (10/month for paid, 1/month for trial)
+        now = datetime.now(timezone.utc)
+        month_key = f"export:{user_id}:{now.year}-{now.month:02d}"
+        
+        export_count = await db.monthly_limits.find_one({"key": month_key}, {"_id": 0})
+        current_count = export_count.get("count", 0) if export_count else 0
+        
+        # Determine limit based on access type
+        if access_level.get("access_type") == "TRIAL":
+            limit = TRIAL_LIMITS.get("max_exports_per_month", 1)
+        else:
+            limit = RATE_LIMITS.get("export_per_month", 10)
+        
+        if current_count >= limit:
+            raise HTTPException(
+                status_code=429, 
+                detail=f"Keni arritur limitin mujor të eksporteve ({limit}). Provoni përsëri muajin e ardhshëm."
+            )
+        
+        # Increment counter
+        await db.monthly_limits.update_one(
+            {"key": month_key},
+            {"$inc": {"count": 1}, "$set": {"updated_at": now.isoformat()}},
+            upsert=True
+        )
+    
+    # Determine business_id
+    business_id = request.business_id
+    
+    if user_role == "business":
+        # Business user: use their own business
+        business_id = business_id or user.get("business_id") or "demo-business-001"
+    elif user_role == "accountant":
+        # Accountant: verify access to specified business or use first linked
+        linked = user.get("linked_business_ids", [])
+        if business_id:
+            if business_id not in linked and business_id != "demo-business-001":
+                raise HTTPException(status_code=403, detail="Nuk keni akses te ky biznes")
+        else:
+            business_id = linked[0] if linked else "demo-business-001"
+    else:
+        # kontabilist_pro, admin: use specified or default
+        business_id = business_id or "demo-business-001"
+    
+    # Get business details
+    business = await db.businesses.find_one({"id": business_id}, {"_id": 0})
+    business_name = business.get("name", "Biznes") if business else "Biznes"
+    business_identifier = business.get("business_identifier") or business.get("nipt", "") if business else ""
+    
+    # Determine period
+    now = datetime.now(timezone.utc)
+    if request.period:
+        period = request.period
+    else:
+        period = f"{now.year}-{now.month:02d}"
+    
+    # Create job record
+    job_id = str(uuid.uuid4())
+    job_doc = {
+        "id": job_id,
+        "user_id": user_id,
+        "business_id": business_id,
+        "business_name": business_name,
+        "period": period,
+        "status": "PENDING",
+        "invoice_count": 0,
+        "progress_pct": 0,
+        "file_path": None,
+        "file_name": None,
+        "error_message": None,
+        "created_at": now.isoformat(),
+        "completed_at": None,
+        # TTL: auto-delete after 7 days
+        "expires_at": (now + timedelta(days=7)).isoformat()
+    }
+    await db.async_export_jobs.insert_one(job_doc)
+    
+    logger.info(f"📊 Async Excel export job created: {job_id} for business {business_id} ({business_name})")
+    
+    # Start background task
+    asyncio.create_task(process_excel_export_job(
+        job_id=job_id,
+        user_id=user_id,
+        business_id=business_id,
+        business_name=business_name,
+        business_identifier=business_identifier,
+        period=period,
+        user_role=user_role
+    ))
+    
+    return AsyncExportStatusResponse(
+        job_id=job_id,
+        status="PENDING",
+        business_id=business_id,
+        business_name=business_name,
+        period=period,
+        invoice_count=0,
+        progress_pct=0,
+        created_at=job_doc["created_at"]
+    )
+
+
+@api_router.get("/excel/status/{job_id}", response_model=AsyncExportStatusResponse)
+async def get_async_export_status(job_id: str, user_id: str):
+    """
+    Get the status of an async Excel export job.
+    Poll this endpoint to check if the export is ready for download.
+    
+    Returns:
+    - PENDING: Job created, waiting to start
+    - PROCESSING: Job in progress (check progress_pct for %)
+    - DONE: Ready for download
+    - FAILED: Job failed (check error_message)
+    """
+    # Get job
+    job = await db.async_export_jobs.find_one({"id": job_id}, {"_id": 0})
+    
+    if not job:
+        raise HTTPException(status_code=404, detail="Export job nuk u gjet")
+    
+    # Verify user has access to this job
+    user = await get_user_with_role(user_id)
+    user_role = user.get("role", "business") if user else "business"
+    
+    # Access check: job owner, admin, or accountant with business access
+    if job["user_id"] != user_id:
+        if user_role not in ["admin", "kontabilist_pro"]:
+            # Accountant can access if business is linked
+            if user_role == "accountant":
+                linked = user.get("linked_business_ids", []) if user else []
+                if job["business_id"] not in linked:
+                    raise HTTPException(status_code=403, detail="Nuk keni akses në këtë eksport")
+            else:
+                raise HTTPException(status_code=403, detail="Nuk keni akses në këtë eksport")
+    
+    return AsyncExportStatusResponse(
+        job_id=job["id"],
+        status=job["status"],
+        business_id=job["business_id"],
+        business_name=job.get("business_name"),
+        period=job["period"],
+        invoice_count=job.get("invoice_count", 0),
+        progress_pct=job.get("progress_pct", 0),
+        file_name=job.get("file_name"),
+        error_message=job.get("error_message"),
+        created_at=job["created_at"],
+        completed_at=job.get("completed_at")
+    )
+
+
+@api_router.get("/excel/download/{job_id}")
+async def download_async_export(job_id: str, user_id: str):
+    """
+    Download the Excel file for a completed export job.
+    
+    Only works if job status is DONE.
+    """
+    from fastapi.responses import FileResponse
+    
+    # Get job
+    job = await db.async_export_jobs.find_one({"id": job_id}, {"_id": 0})
+    
+    if not job:
+        raise HTTPException(status_code=404, detail="Export job nuk u gjet")
+    
+    # Verify user has access
+    user = await get_user_with_role(user_id)
+    user_role = user.get("role", "business") if user else "business"
+    
+    if job["user_id"] != user_id:
+        if user_role not in ["admin", "kontabilist_pro"]:
+            if user_role == "accountant":
+                linked = user.get("linked_business_ids", []) if user else []
+                if job["business_id"] not in linked:
+                    raise HTTPException(status_code=403, detail="Nuk keni akses në këtë eksport")
+            else:
+                raise HTTPException(status_code=403, detail="Nuk keni akses në këtë eksport")
+    
+    # Check status
+    if job["status"] != "DONE":
+        if job["status"] == "FAILED":
+            raise HTTPException(status_code=400, detail=f"Eksporti dështoi: {job.get('error_message', 'Gabim i panjohur')}")
+        elif job["status"] in ["PENDING", "PROCESSING"]:
+            raise HTTPException(status_code=400, detail="Eksporti ende nuk është gati. Provoni përsëri pas pak sekondash.")
+        else:
+            raise HTTPException(status_code=400, detail="Status i panjohur për eksportin")
+    
+    # Check file exists
+    file_path = job.get("file_path")
+    if not file_path or not Path(file_path).exists():
+        raise HTTPException(status_code=404, detail="File-i i eksportit nuk u gjet")
+    
+    file_name = job.get("file_name", f"export_{job_id}.xlsx")
+    
+    # Log download
+    await create_unified_audit_log(
+        actor_user_id=user_id,
+        actor_role=user_role,
+        action_type="ASYNC_EXCEL_DOWNLOAD",
+        entity_type="EXCEL_EXPORT",
+        entity_id=job_id,
+        business_id=job["business_id"],
+        changes=[],
+        period=job["period"],
+        source="async_export",
+        metadata={"file_name": file_name}
+    )
+    
+    logger.info(f"📥 Async Excel downloaded: job_id={job_id}, user={user_id}")
+    
+    return FileResponse(
+        path=file_path,
+        filename=file_name,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{file_name}"'}
+    )
+
+
+@api_router.get("/excel/jobs")
+async def list_my_export_jobs(user_id: str, status: Optional[str] = None, limit: int = 10):
+    """
+    List recent export jobs for the current user.
+    Useful for showing export history and resuming downloads.
+    """
+    user = await get_user_with_role(user_id)
+    user_role = user.get("role", "business") if user else "business"
+    
+    # Build query
+    query = {}
+    
+    if user_role in ["admin", "kontabilist_pro"]:
+        # Admin/PRO can see all jobs
+        pass
+    elif user_role == "accountant":
+        # Accountant sees their own jobs + jobs for linked businesses
+        linked = user.get("linked_business_ids", []) if user else []
+        query["$or"] = [
+            {"user_id": user_id},
+            {"business_id": {"$in": linked}}
+        ]
+    else:
+        # Business user sees only their own
+        query["user_id"] = user_id
+    
+    if status:
+        query["status"] = status
+    
+    # Get jobs sorted by created_at desc
+    jobs = await db.async_export_jobs.find(
+        query,
+        {"_id": 0}
+    ).sort("created_at", -1).limit(limit).to_list(limit)
+    
+    return {
+        "jobs": [
+            AsyncExportStatusResponse(
+                job_id=j["id"],
+                status=j["status"],
+                business_id=j["business_id"],
+                business_name=j.get("business_name"),
+                period=j["period"],
+                invoice_count=j.get("invoice_count", 0),
+                progress_pct=j.get("progress_pct", 0),
+                file_name=j.get("file_name"),
+                error_message=j.get("error_message"),
+                created_at=j["created_at"],
+                completed_at=j.get("completed_at")
+            ).model_dump()
+            for j in jobs
+        ],
+        "total": len(jobs)
+    }
+
+
+async def cleanup_old_export_jobs():
+    """Clean up export jobs older than 7 days and their files."""
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
+    
+    # Find old jobs with files
+    old_jobs = await db.async_export_jobs.find(
+        {"created_at": {"$lt": cutoff}},
+        {"_id": 0, "id": 1, "file_path": 1}
+    ).to_list(100)
+    
+    deleted_count = 0
+    for job in old_jobs:
+        # Delete file if exists
+        file_path = job.get("file_path")
+        if file_path and Path(file_path).exists():
+            try:
+                Path(file_path).unlink()
+                logger.info(f"🗑️ Deleted old export file: {file_path}")
+            except Exception as e:
+                logger.warning(f"⚠️ Failed to delete file {file_path}: {e}")
+        
+        # Delete job record
+        await db.async_export_jobs.delete_one({"id": job["id"]})
+        deleted_count += 1
+    
+    if deleted_count > 0:
+        logger.info(f"🧹 Cleaned up {deleted_count} old export jobs")
+    
+    return deleted_count
+
+
+# ============================================
 # Audit Log Endpoints (Admin & Kontabilist PRO Only)
 # ============================================
 
