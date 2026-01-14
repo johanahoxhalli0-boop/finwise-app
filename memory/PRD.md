@@ -10,7 +10,12 @@ Build a comprehensive invoice management platform for Albanian businesses with:
 ## Core Features Implemented
 
 ### Authentication & Roles
-- URL-based demo authentication (?user=business|accountant|kontabilist_pro|staff|admin)
+- ✅ **REAL LOGIN FLOW** (Jan 14, 2026) - Demo mode isolated, real auth is default
+  - `/login` → Real login form (email + password)
+  - `/login?demo=true` or `?user=xxx` → Demo mode only
+  - Protected routes redirect to `/login` if not authenticated
+  - JWT tokens stored in localStorage
+  - AuthContext manages auth state globally
 - **JWT Authentication** (Jan 2026) - Real token-based auth with bcrypt
 - `is_internal` flag for bypassing demo/trial limits
 - Role-based UI visibility and permissions
