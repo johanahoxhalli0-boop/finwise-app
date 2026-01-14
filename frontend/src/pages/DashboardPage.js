@@ -1608,7 +1608,7 @@ const DashboardPage = () => {
                     ) : canAccessFeature(FEATURES.DOWNLOAD_EXCEL) ? (
                       <AsyncExportButton
                         userId={CURRENT_USER_ID}
-                        businessId={selectedBusinessId || userInfo?.business_id}
+                        businessId={selectedBusinessId || currentUser?.business_id}
                         businessName={currentBusinessInfo?.name}
                         buttonText={isAccountant && currentBusinessInfo?.name 
                           ? `Shkarko Excel – ${currentBusinessInfo.name}`
