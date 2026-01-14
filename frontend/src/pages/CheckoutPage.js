@@ -11,6 +11,7 @@ import {
   ArrowLeft, Zap, Building2, Calculator, Clock, X, AlertCircle, Loader2
 } from 'lucide-react';
 import { useTrialContext, getPlanDisplayName, getPlanPrice } from '@/context/TrialContext';
+import { PRICING_CONFIG } from '@/config/pricing';
 import TrialBanner from '@/components/TrialBanner';
 import axios from 'axios';
 
@@ -18,7 +19,11 @@ const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 const STRIPE_PUBLISHABLE_KEY = process.env.REACT_APP_STRIPE_PUBLISHABLE_KEY;
 
-// Plan details with features - Updated pricing: Business 19.99€, Kontabilist 49€, Kontabilist PRO 99€
+// UNIFIED PRICING: 15€/month for all plans
+const UNIFIED_MONTHLY = PRICING_CONFIG.UNIFIED_PRICE_MONTHLY;
+const UNIFIED_YEARLY = PRICING_CONFIG.UNIFIED_PRICE_YEARLY;
+
+// Plan details with features - UNIFIED PRICING: 15€/month
 const planDetails = {
   business: {
     id: 'business',
@@ -27,8 +32,8 @@ const planDetails = {
     color: 'from-blue-500 to-blue-600',
     colorLight: 'bg-blue-50 border-blue-200',
     textColor: 'text-blue-600',
-    monthlyPrice: 19.99,
-    yearlyPrice: 199.90,
+    monthlyPrice: UNIFIED_MONTHLY,
+    yearlyPrice: UNIFIED_YEARLY,
     features: [
       '200 fatura/muaj skanim OCR',
       'Eksport Excel i plotë',
@@ -46,8 +51,8 @@ const planDetails = {
     color: 'from-emerald-500 to-emerald-600',
     colorLight: 'bg-emerald-50 border-emerald-200',
     textColor: 'text-emerald-600',
-    monthlyPrice: 49,
-    yearlyPrice: 490,
+    monthlyPrice: UNIFIED_MONTHLY,
+    yearlyPrice: UNIFIED_YEARLY,
     features: [
       'Fatura të pakufizuara skanim OCR',
       'Eksport Excel profesional',
@@ -66,8 +71,8 @@ const planDetails = {
     color: 'from-violet-500 to-violet-600',
     colorLight: 'bg-violet-50 border-violet-200',
     textColor: 'text-violet-600',
-    monthlyPrice: 99,
-    yearlyPrice: 990,
+    monthlyPrice: UNIFIED_MONTHLY,
+    yearlyPrice: UNIFIED_YEARLY,
     features: [
       'Gjithçka në Kontabilist',
       'API akses i plotë',
@@ -88,8 +93,8 @@ const planDetails = {
     color: 'from-blue-500 to-blue-600',
     colorLight: 'bg-blue-50 border-blue-200',
     textColor: 'text-blue-600',
-    monthlyPrice: 19.99,
-    yearlyPrice: 199.90,
+    monthlyPrice: UNIFIED_MONTHLY,
+    yearlyPrice: UNIFIED_YEARLY,
     features: ['200 fatura/muaj skanim OCR', 'Eksport Excel i plotë', '5 përdorues'],
     description: 'Perfekt për bizneset e vogla dhe mesme',
   },
@@ -100,8 +105,8 @@ const planDetails = {
     color: 'from-blue-500 to-blue-600',
     colorLight: 'bg-blue-50 border-blue-200',
     textColor: 'text-blue-600',
-    monthlyPrice: 19.99,
-    yearlyPrice: 199.90,
+    monthlyPrice: UNIFIED_MONTHLY,
+    yearlyPrice: UNIFIED_YEARLY,
     features: ['200 fatura/muaj skanim OCR', 'Eksport Excel i plotë', '5 përdorues'],
     description: 'Perfekt për bizneset e vogla dhe mesme',
   },
@@ -112,8 +117,8 @@ const planDetails = {
     color: 'from-emerald-500 to-emerald-600',
     colorLight: 'bg-emerald-50 border-emerald-200',
     textColor: 'text-emerald-600',
-    monthlyPrice: 49,
-    yearlyPrice: 490,
+    monthlyPrice: UNIFIED_MONTHLY,
+    yearlyPrice: UNIFIED_YEARLY,
     features: ['Fatura të pakufizuara skanim OCR', 'Eksport Excel profesional'],
     description: 'Ideale për kontabilistë profesionalë',
   },
