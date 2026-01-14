@@ -106,6 +106,103 @@ TRIAL_LIMITS = {
 # Duplicate detection threshold
 DUPLICATE_MATCH_THRESHOLD = 3  # Need >= 3 matching fields out of 4
 
+# ============================================
+# INTERNAL USER CONFIGURATION
+# ============================================
+# Internal users bypass demo mode, trial limits, and subscription checks
+# Add user IDs or emails here for internal/admin access
+INTERNAL_USER_IDS = set(os.environ.get('INTERNAL_USER_IDS', '').split(','))
+INTERNAL_USER_EMAILS = set(os.environ.get('INTERNAL_USER_EMAILS', '').split(','))
+
+
+async def is_internal_user(user: dict) -> bool:
+    """
+    Check if user is an internal/admin user.
+    Internal users bypass:
+    - Demo mode
+    - Trial limits
+    - Subscription checks
+    - Rate limits (except security-critical ones)
+    
+    Returns True if user.is_internal flag is set OR user ID/email is in whitelist.
+    """
+    if not user:
+        return False
+    
+    # Check flag on user document
+    if user.get("is_internal", False):
+        return True
+    
+    # Check whitelist by ID
+    user_id = user.get("id", "")
+    if user_id and user_id in INTERNAL_USER_IDS:
+        return True
+    
+    # Check whitelist by email
+    email = user.get("email", "").lower()
+    if email and email in INTERNAL_USER_EMAILS:
+        return True
+    
+    return False
+
+
+async def get_user_access_level(user: dict) -> dict:
+    """
+    Determine user's access level and applicable limits.
+    
+    Returns:
+    {
+        "is_internal": bool,
+        "bypass_demo": bool,
+        "bypass_trial_limits": bool,
+        "bypass_subscription": bool,
+        "access_type": "INTERNAL" | "PAID" | "TRIAL" | "DEMO"
+    }
+    """
+    if await is_internal_user(user):
+        return {
+            "is_internal": True,
+            "bypass_demo": True,
+            "bypass_trial_limits": True,
+            "bypass_subscription": True,
+            "access_type": "INTERNAL"
+        }
+    
+    # Check for paid subscription
+    user_id = user.get("id")
+    if user_id:
+        sub = await db.subscriptions.find_one(
+            {"user_id": user_id, "status": {"$in": ["active", "Active"]}},
+            {"_id": 0}
+        )
+        if sub:
+            return {
+                "is_internal": False,
+                "bypass_demo": False,
+                "bypass_trial_limits": True,
+                "bypass_subscription": False,
+                "access_type": "PAID"
+            }
+    
+    # Check trial status
+    sub_status = user.get("subscription_status", "trial")
+    if sub_status in ["trial", "trialing"]:
+        return {
+            "is_internal": False,
+            "bypass_demo": False,
+            "bypass_trial_limits": False,
+            "bypass_subscription": False,
+            "access_type": "TRIAL"
+        }
+    
+    return {
+        "is_internal": False,
+        "bypass_demo": False,
+        "bypass_trial_limits": False,
+        "bypass_subscription": False,
+        "access_type": "DEMO"
+    }
+
 
 # ============================================
 # SECURITY: JWT & Password Functions
