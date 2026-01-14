@@ -1152,6 +1152,32 @@ class ExportJobResponse(BaseModel):
     created_at: str
     completed_at: Optional[str] = None
 
+
+# ============================================
+# ASYNC EXCEL EXPORT Models (P1 Stability)
+# ============================================
+
+class AsyncExportRequest(BaseModel):
+    """Request to create an async Excel export job"""
+    business_id: Optional[str] = None  # Optional - uses user's business if not specified
+    period: Optional[str] = None  # Optional - format "YYYY-MM", defaults to current month
+
+
+class AsyncExportStatusResponse(BaseModel):
+    """Response for export job status check"""
+    job_id: str
+    status: str  # PENDING, PROCESSING, DONE, FAILED
+    business_id: str
+    business_name: Optional[str] = None
+    period: str
+    invoice_count: int
+    progress_pct: int = 0  # 0-100
+    file_name: Optional[str] = None
+    error_message: Optional[str] = None
+    created_at: str
+    completed_at: Optional[str] = None
+
+
 class NotificationResponse(BaseModel):
     """
     Standard notification schema with strict role targeting.
