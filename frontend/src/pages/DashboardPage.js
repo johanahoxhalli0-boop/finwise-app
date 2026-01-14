@@ -1919,6 +1919,24 @@ const DashboardPage = () => {
               </Card>
             )}
 
+            {/* Business Invites Section - for Accountants and PRO */}
+            {isAccountantOrPro && (
+              <Card className="border-emerald-200 bg-emerald-50/30">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <Mail className="w-5 h-5 text-emerald-600" />
+                    Ftesa me Email
+                  </CardTitle>
+                  <CardDescription className="mt-0.5">
+                    Ftoni biznese të reja me email
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <BusinessInviteManager userId={CURRENT_USER_ID} />
+                </CardContent>
+              </Card>
+            )}
+
             {/* NIPT Verification Card - for Accountants ONLY (not PRO) */}
             {isAccountant && (
               <Card className={eligibilityData?.is_free_eligible ? 'border-emerald-200 bg-emerald-50/30' : 'border-slate-200'}>
