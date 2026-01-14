@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import "@/App.css";
-import { BrowserRouter, Routes, Route, Link, useNavigate, useSearchParams } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Link, useNavigate, useSearchParams, Navigate } from "react-router-dom";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Check, X, Zap, Shield, FileSpreadsheet, Receipt, Users, Clock, Crown, Lock, Sparkles, ArrowRight, Building2, Calculator, ChevronRight, AlertCircle, Loader2 } from "lucide-react";
 import { TrialProvider, useTrialContext } from "@/context/TrialContext";
 import { NotificationProvider } from "@/context/NotificationContext";
+import { AuthProvider, useAuth } from "@/context/AuthContext";
 import TrialBanner from "@/components/TrialBanner";
 import TrialExpiredModal from "@/components/TrialExpiredModal";
 import { useToast } from "@/hooks/use-toast";
