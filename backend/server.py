@@ -449,9 +449,10 @@ class WebhookEvent(BaseModel):
 # ============================================
 
 class ExportJobStatus(str, Enum):
-    PROCESSING = "PROCESSING"
-    DONE = "DONE"
-    FAILED = "FAILED"
+    PENDING = "PENDING"      # Job created, waiting to start
+    PROCESSING = "PROCESSING"  # Job is being processed
+    DONE = "DONE"            # Job completed successfully
+    FAILED = "FAILED"        # Job failed
 
 class NotificationType(str, Enum):
     """
