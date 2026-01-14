@@ -10017,7 +10017,7 @@ async def create_business_email_invite(request: CreateBusinessEmailInviteRequest
     await db.business_invites.insert_one(invite_doc)
     
     # Generate invite link
-    frontend_url = os.environ.get("FRONTEND_URL", BACKEND_URL.replace("/api", ""))
+    frontend_url = FRONTEND_URL
     invite_link = f"{frontend_url}/invite?token={token}"
     
     # Send email
@@ -10439,7 +10439,7 @@ async def resend_invite(invite_id: str, user_id: str):
     )
     
     # Generate invite link
-    frontend_url = os.environ.get("FRONTEND_URL", BACKEND_URL.replace("/api", ""))
+    frontend_url = FRONTEND_URL
     invite_link = f"{frontend_url}/invite?token={token}"
     
     # Send email
