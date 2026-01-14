@@ -31,6 +31,7 @@ import NIPTManagementModal from '@/components/NIPTManagementModal';
 import WorkHandoffPanel from '@/components/WorkHandoffPanel';
 import ProInvoiceForm from '@/components/ProInvoiceForm';
 import StaffWorkDrawer from '@/components/StaffWorkDrawer';
+import AsyncExportButton from '@/components/AsyncExportButton';
 import { useNotifications } from '@/context/NotificationContext';
 import axios from 'axios';
 
