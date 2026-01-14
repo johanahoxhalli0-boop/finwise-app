@@ -10301,7 +10301,7 @@ async def accept_business_invite(request: AcceptBusinessInviteRequest):
     logger.info(f"✅ Invite accepted: {invite.get('id')} by {user_id}, status={final_status}")
     
     # Generate JWT token for auto-login
-    access_token = create_access_token({"sub": user_id, "email": business_email})
+    access_token = create_jwt_token(user_id, "business", business_id)
     
     return {
         "ok": True,
