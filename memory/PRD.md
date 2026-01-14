@@ -21,6 +21,25 @@ Build a comprehensive invoice management platform for Albanian businesses with:
 - Role-based UI visibility and permissions
 - Staff invite flow for Kontabilist PRO firms
 
+### Business Invite System (NEW - Jan 14, 2026)
+- ✅ **Accountant → Business Invites by Email**
+  - `POST /api/accountant/email-invites` - Create invite
+  - `GET /api/invites/resolve?token=` - Resolve invite for frontend
+  - `POST /api/invites/accept` - Accept invite (with optional registration)
+  - `GET /api/accountant/invites` - List accountant's invites
+  - `POST /api/accountant/invites/resend` - Resend invite email
+  - `POST /api/accountant/invites/cancel` - Cancel invite
+- ✅ **Invite Statuses**:
+  - `PENDING_SIGNUP` - User doesn't exist yet
+  - `PENDING_ACCEPT` - User exists but hasn't accepted
+  - `PENDING_VERIFICATION` - Accepted, business awaiting verification
+  - `CONNECTED` - Fully linked
+  - `CANCELLED` / `EXPIRED`
+- ✅ **Frontend Components**:
+  - `BusinessInviteManager.js` - Accountant UI for managing invites
+  - `InvitePage.js` - Business registration/acceptance page
+- ✅ **DB Collections**: `business_invites`, `firm_business_links`
+
 ### Invoice Management
 - ✅ Invoice CRUD operations
 - ✅ OCR Auto-Fill - Uploads JPG/PNG/PDF, auto-populates form fields
