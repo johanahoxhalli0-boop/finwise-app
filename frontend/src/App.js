@@ -1060,7 +1060,7 @@ const Home = () => (
   <HomeContent />
 );
 
-// Import Dashboard lazily
+// Import pages lazily
 const DashboardPage = React.lazy(() => import('@/pages/DashboardPage'));
 const CheckoutPage = React.lazy(() => import('@/pages/CheckoutPage'));
 const CheckoutSuccessPage = React.lazy(() => import('@/pages/CheckoutSuccessPage'));
@@ -1068,42 +1068,103 @@ const CheckoutCancelPage = React.lazy(() => import('@/pages/CheckoutCancelPage')
 const ReportsPage = React.lazy(() => import('@/pages/ReportsPage'));
 const AdminVerificationsPage = React.lazy(() => import('@/pages/AdminVerificationsPage'));
 const InvitePage = React.lazy(() => import('@/pages/InvitePage'));
+const LoginPage = React.lazy(() => import('@/pages/LoginPage'));
+
+/**
+ * ProtectedRoute - Requires authentication or demo mode
+ * Redirects to /login if not authenticated and not in demo mode
+ */
+function ProtectedRoute({ children }) {
+  const { isAuthenticated, loading, isDemo } = useAuth();
+  
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-emerald-600" />
+      </div>
+    );
+  }
+  
+  // Allow access if authenticated OR in demo mode
+  if (isAuthenticated || isDemo) {
+    return children;
+  }
+  
+  // Check URL params for demo
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('demo') === 'true' || params.get('user') !== null) {
+    return children;
+  }
+  
+  // Not authenticated and not demo - redirect to login
+  return <Navigate to="/login" replace />;
+}
+
+/**
+ * NotificationWrapper - Provides notifications based on auth state
+ */
+function NotificationWrapper({ children }) {
+  const { getUserId, isDemo } = useAuth();
+  const userId = getUserId() || 'guest';
+  
+  return (
+    <NotificationProvider userId={userId}>
+      {children}
+    </NotificationProvider>
+  );
+}
 
 function App() {
-  // Demo user IDs - use URL params to switch between business, accountant, kontabilist_pro, and admin
-  const getDefaultUserId = () => {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      const userType = params.get('user');
-      if (userType === 'accountant') return 'accountant-user-001';
-      if (userType === 'kontabilist_pro') return 'kontabilist-pro-user-001';
-      if (userType === 'admin') return 'admin-user-001';
-    }
-    return 'demo-user-123';
-  };
-  
-  const DEMO_USER_ID = getDefaultUserId();
-  
   return (
     <div className="App">
       <BrowserRouter>
-        <TrialProvider>
-          <NotificationProvider userId={DEMO_USER_ID}>
-            <React.Suspense fallback={<div className="min-h-screen flex items-center justify-center">Duke u ngarkuar...</div>}>
-              <Routes>
-                <Route path="/" element={<Home />} />
-                <Route path="/pricing" element={<PricingPage />} />
-                <Route path="/dashboard" element={<DashboardPage />} />
-                <Route path="/reports" element={<ReportsPage />} />
-                <Route path="/checkout" element={<CheckoutPage />} />
-                <Route path="/checkout/success" element={<CheckoutSuccessPage />} />
-                <Route path="/checkout/cancel" element={<CheckoutCancelPage />} />
-                <Route path="/admin/verifikime" element={<AdminVerificationsPage />} />
-                <Route path="/invite" element={<InvitePage />} />
-              </Routes>
-            </React.Suspense>
-          </NotificationProvider>
-        </TrialProvider>
+        <AuthProvider>
+          <TrialProvider>
+            <NotificationWrapper>
+              <React.Suspense fallback={<div className="min-h-screen flex items-center justify-center">Duke u ngarkuar...</div>}>
+                <Routes>
+                  {/* Public routes */}
+                  <Route path="/" element={<Home />} />
+                  <Route path="/pricing" element={<PricingPage />} />
+                  <Route path="/login" element={<LoginPage />} />
+                  <Route path="/invite" element={<InvitePage />} />
+                  
+                  {/* Protected routes - require auth or demo */}
+                  <Route path="/dashboard" element={
+                    <ProtectedRoute>
+                      <DashboardPage />
+                    </ProtectedRoute>
+                  } />
+                  <Route path="/reports" element={
+                    <ProtectedRoute>
+                      <ReportsPage />
+                    </ProtectedRoute>
+                  } />
+                  <Route path="/checkout" element={
+                    <ProtectedRoute>
+                      <CheckoutPage />
+                    </ProtectedRoute>
+                  } />
+                  <Route path="/checkout/success" element={
+                    <ProtectedRoute>
+                      <CheckoutSuccessPage />
+                    </ProtectedRoute>
+                  } />
+                  <Route path="/checkout/cancel" element={
+                    <ProtectedRoute>
+                      <CheckoutCancelPage />
+                    </ProtectedRoute>
+                  } />
+                  <Route path="/admin/verifikime" element={
+                    <ProtectedRoute>
+                      <AdminVerificationsPage />
+                    </ProtectedRoute>
+                  } />
+                </Routes>
+              </React.Suspense>
+            </NotificationWrapper>
+          </TrialProvider>
+        </AuthProvider>
       </BrowserRouter>
     </div>
   );
