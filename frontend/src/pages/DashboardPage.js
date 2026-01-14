@@ -1215,8 +1215,8 @@ const DashboardPage = () => {
         />
       )}
 
-      {/* Accountant Status Banner (shows for accountant role only) */}
-      {userRole === 'accountant' && (
+      {/* Accountant Status Banner (shows for accountant role only, hidden for internal users) */}
+      {userRole === 'accountant' && !isInternalUser && (
         <AccountantStatusBanner 
           userId={CURRENT_USER_ID}
           userRole={userRole}
@@ -1224,9 +1224,18 @@ const DashboardPage = () => {
         />
       )}
       
-      {/* Trial Banner (shows for non-accountant roles) */}
-      {userRole !== 'accountant' && (
+      {/* Trial Banner (shows for non-accountant roles, hidden for internal users) */}
+      {userRole !== 'accountant' && !isInternalUser && (
         <TrialBanner onUpgradeClick={() => navigate('/pricing')} />
+      )}
+      
+      {/* Internal User Indicator (subtle badge for internal users only) */}
+      {isInternalUser && (
+        <div className="bg-purple-600 py-1 px-4 text-center">
+          <span className="text-white text-xs font-medium">
+            🔐 Internal Mode - Demo/Trial limits bypassed
+          </span>
+        </div>
       )}
 
       {/* Navigation */}
