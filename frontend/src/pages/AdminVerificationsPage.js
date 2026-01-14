@@ -3,10 +3,22 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
+import { Toaster } from '@/components/ui/toaster';
 import { 
   Shield, 
-  CheckCircle2, 
+  CheckCircle2,
+  XCircle, 
   Clock, 
   Building2, 
   ArrowLeft,
@@ -14,7 +26,10 @@ import {
   User,
   RefreshCw,
   AlertTriangle,
-  Calendar
+  Calendar,
+  Search,
+  FileCheck,
+  Ban
 } from 'lucide-react';
 import axios from 'axios';
 
@@ -31,8 +46,15 @@ const AdminVerificationsPage = () => {
   const highlightBusinessId = searchParams.get('business');
   
   const [loading, setLoading] = useState(true);
-  const [verifying, setVerifying] = useState(null);
   const [pendingVerifications, setPendingVerifications] = useState([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  
+  // Dialog state
+  const [selectedBusiness, setSelectedBusiness] = useState(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [actionType, setActionType] = useState(null); // 'approve' or 'reject'
+  const [reason, setReason] = useState('');
+  const [actionLoading, setActionLoading] = useState(false);
 
   const fetchPendingVerifications = useCallback(async () => {
     setLoading(true);
@@ -45,7 +67,7 @@ const AdminVerificationsPage = () => {
       console.error('Error fetching pending verifications:', err);
       if (err.response?.status === 403) {
         toast({
-          title: "Akses i ndaluar",
+          title: "⛔ Akses i ndaluar",
           description: "Vetëm administratorët mund të aksesojnë këtë faqe.",
           variant: "destructive",
         });
@@ -59,32 +81,72 @@ const AdminVerificationsPage = () => {
     fetchPendingVerifications();
   }, [fetchPendingVerifications]);
 
-  const handleVerify = async (businessId) => {
-    setVerifying(businessId);
+  const handleOpenDialog = (business, action) => {
+    setSelectedBusiness(business);
+    setActionType(action);
+    setReason('');
+    setDialogOpen(true);
+  };
+
+  const handleAction = async () => {
+    if (!selectedBusiness) return;
+    
+    // Require reason for rejection
+    if (actionType === 'reject' && !reason.trim()) {
+      toast({
+        title: "⚠️ Arsyeja kërkohet",
+        description: "Ju lutem shkruani arsyen e refuzimit.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    setActionLoading(true);
     try {
-      await axios.post(`${API}/businesses/${businessId}/verify-nipt`, {
-        verified_by: ADMIN_USER_ID
+      await axios.post(`${API}/admin/verify-business`, {
+        business_id: selectedBusiness.business_id,
+        approved: actionType === 'approve',
+        reason: reason.trim() || null
+      }, {
+        params: { user_id: ADMIN_USER_ID }
       });
       
       toast({
-        title: "✅ NIPT u verifikua",
-        description: "NIPT-i u verifikua me sukses.",
+        title: actionType === 'approve' ? "✅ U verifikua" : "❌ U refuzua",
+        description: actionType === 'approve' 
+          ? `Biznesi "${selectedBusiness.business_name}" u verifikua me sukses.`
+          : `Biznesi "${selectedBusiness.business_name}" u refuzua.`,
       });
+      
+      setDialogOpen(false);
+      setSelectedBusiness(null);
       
       // Remove from list
       setPendingVerifications(prev => 
-        prev.filter(v => v.business_id !== businessId)
+        prev.filter(v => v.business_id !== selectedBusiness.business_id)
       );
+      
     } catch (err) {
       toast({
-        title: "Gabim",
-        description: err.response?.data?.detail || "Gabim në verifikimin e NIPT-it",
+        title: "❌ Gabim",
+        description: err.response?.data?.detail || "Gabim në procesimin e veprimit",
         variant: "destructive",
       });
     } finally {
-      setVerifying(null);
+      setActionLoading(false);
     }
   };
+
+  // Filter by search query
+  const filteredVerifications = pendingVerifications.filter(v => {
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    return (
+      v.business_name?.toLowerCase().includes(q) ||
+      v.nipt?.toLowerCase().includes(q) ||
+      v.requested_by?.email?.toLowerCase().includes(q)
+    );
+  });
 
   const formatDate = (dateStr) => {
     if (!dateStr) return 'Pa datë';
@@ -100,6 +162,8 @@ const AdminVerificationsPage = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-violet-50 via-white to-purple-50">
+      <Toaster />
+      
       {/* Header */}
       <header className="bg-white/80 backdrop-blur-sm border-b sticky top-0 z-10">
         <div className="container mx-auto px-4 py-4">
@@ -108,7 +172,8 @@ const AdminVerificationsPage = () => {
               <Button 
                 variant="ghost" 
                 size="icon"
-                onClick={() => navigate('/dashboard')}
+                onClick={() => navigate('/dashboard?user=admin')}
+                data-testid="back-to-dashboard"
               >
                 <ArrowLeft className="w-5 h-5" />
               </Button>
@@ -132,6 +197,7 @@ const AdminVerificationsPage = () => {
                 size="sm"
                 onClick={fetchPendingVerifications}
                 disabled={loading}
+                data-testid="refresh-btn"
               >
                 <RefreshCw className={`w-4 h-4 mr-1 ${loading ? 'animate-spin' : ''}`} />
                 Rifresko
@@ -166,22 +232,44 @@ const AdminVerificationsPage = () => {
           </CardContent>
         </Card>
 
+        {/* Search Box */}
+        {pendingVerifications.length > 0 && (
+          <div className="mb-6">
+            <div className="relative max-w-md">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+              <Input
+                placeholder="Kërko sipas emrit, NIPT, email..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-10"
+                data-testid="search-input"
+              />
+            </div>
+          </div>
+        )}
+
         {/* Pending Verifications List */}
         {loading ? (
           <div className="flex items-center justify-center py-16">
             <Loader2 className="w-8 h-8 animate-spin text-violet-600" />
           </div>
-        ) : pendingVerifications.length === 0 ? (
+        ) : filteredVerifications.length === 0 ? (
           <Card className="text-center py-16">
             <CardContent>
               <CheckCircle2 className="w-16 h-16 mx-auto text-emerald-500 mb-4" />
-              <h3 className="text-lg font-semibold mb-2">Asnjë kërkesë në pritje</h3>
-              <p className="text-muted-foreground">Të gjitha kërkesat për verifikim janë përpunuar.</p>
+              <h3 className="text-lg font-semibold mb-2">
+                {searchQuery ? 'Asnjë rezultat' : 'Asnjë kërkesë në pritje'}
+              </h3>
+              <p className="text-muted-foreground">
+                {searchQuery 
+                  ? 'Provoni një kërkim tjetër.'
+                  : 'Të gjitha kërkesat për verifikim janë përpunuar.'}
+              </p>
             </CardContent>
           </Card>
         ) : (
           <div className="space-y-4">
-            {pendingVerifications.map((verification) => {
+            {filteredVerifications.map((verification) => {
               const isHighlighted = highlightBusinessId === verification.business_id;
               
               return (
@@ -213,19 +301,29 @@ const AdminVerificationsPage = () => {
                           </CardDescription>
                         </div>
                       </div>
-                      <Button
-                        onClick={() => handleVerify(verification.business_id)}
-                        disabled={verifying === verification.business_id}
-                        className="bg-emerald-600 hover:bg-emerald-700"
-                        data-testid={`verify-btn-${verification.business_id}`}
-                      >
-                        {verifying === verification.business_id ? (
-                          <Loader2 className="w-4 h-4 animate-spin mr-2" />
-                        ) : (
-                          <CheckCircle2 className="w-4 h-4 mr-2" />
-                        )}
-                        Verifiko NIPT
-                      </Button>
+                      
+                      {/* Action Buttons */}
+                      <div className="flex items-center gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="text-red-600 border-red-300 hover:bg-red-50"
+                          onClick={() => handleOpenDialog(verification, 'reject')}
+                          data-testid={`reject-btn-${verification.business_id}`}
+                        >
+                          <XCircle className="w-4 h-4 mr-1" />
+                          Refuzo
+                        </Button>
+                        <Button
+                          size="sm"
+                          className="bg-emerald-600 hover:bg-emerald-700"
+                          onClick={() => handleOpenDialog(verification, 'approve')}
+                          data-testid={`approve-btn-${verification.business_id}`}
+                        >
+                          <CheckCircle2 className="w-4 h-4 mr-1" />
+                          Aprovo
+                        </Button>
+                      </div>
                     </div>
                   </CardHeader>
                   <CardContent>
@@ -252,6 +350,101 @@ const AdminVerificationsPage = () => {
           </div>
         )}
       </main>
+
+      {/* Approve/Reject Dialog */}
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="sm:max-w-md" data-testid="verification-dialog">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              {actionType === 'approve' ? (
+                <>
+                  <FileCheck className="h-5 w-5 text-emerald-600" />
+                  Aprovo Verifikimin
+                </>
+              ) : (
+                <>
+                  <Ban className="h-5 w-5 text-red-600" />
+                  Refuzo Verifikimin
+                </>
+              )}
+            </DialogTitle>
+            <DialogDescription>
+              {actionType === 'approve' 
+                ? 'Konfirmoni që NIPT/Business ID është i saktë dhe biznesi mund të verifikohet.'
+                : 'Shkruani arsyen e refuzimit. Kjo do të njoftohet tek kontabilisti.'}
+            </DialogDescription>
+          </DialogHeader>
+          
+          {selectedBusiness && (
+            <div className="py-4 space-y-4">
+              {/* Business Info */}
+              <div className="bg-gray-50 dark:bg-gray-800 rounded-lg p-4 space-y-2">
+                <div className="flex justify-between">
+                  <span className="text-sm text-gray-500">Biznesi:</span>
+                  <span className="font-medium">{selectedBusiness.business_name}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-sm text-gray-500">NIPT/ID:</span>
+                  <Badge variant="outline" className="font-mono">{selectedBusiness.nipt}</Badge>
+                </div>
+                {selectedBusiness.requested_by && (
+                  <div className="flex justify-between">
+                    <span className="text-sm text-gray-500">Kërkuar nga:</span>
+                    <span className="text-sm">{selectedBusiness.requested_by.email || selectedBusiness.requested_by.name}</span>
+                  </div>
+                )}
+              </div>
+              
+              {/* Reason (required for reject, optional for approve) */}
+              <div className="space-y-2">
+                <label className="text-sm font-medium">
+                  {actionType === 'approve' ? 'Shënim (opsional)' : 'Arsyeja e refuzimit *'}
+                </label>
+                <Textarea
+                  placeholder={actionType === 'approve' 
+                    ? 'Shënim opsional...' 
+                    : 'Shkruani arsyen pse refuzohet verifikimi...'}
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  rows={3}
+                  data-testid="reason-input"
+                />
+              </div>
+              
+              {/* Warning for rejection */}
+              {actionType === 'reject' && (
+                <div className="flex items-start gap-2 text-amber-600 bg-amber-50 p-3 rounded-lg">
+                  <AlertTriangle className="h-5 w-5 flex-shrink-0 mt-0.5" />
+                  <p className="text-sm">
+                    Kontabilisti që kërkoi verifikimin do të njoftohet për refuzimin dhe arsyen.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+          
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setDialogOpen(false)} disabled={actionLoading}>
+              Anulo
+            </Button>
+            <Button
+              variant={actionType === 'approve' ? 'default' : 'destructive'}
+              onClick={handleAction}
+              disabled={actionLoading}
+              data-testid="confirm-action-btn"
+            >
+              {actionLoading ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : actionType === 'approve' ? (
+                <CheckCircle2 className="h-4 w-4 mr-2" />
+              ) : (
+                <XCircle className="h-4 w-4 mr-2" />
+              )}
+              {actionType === 'approve' ? 'Aprovo' : 'Refuzo'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
