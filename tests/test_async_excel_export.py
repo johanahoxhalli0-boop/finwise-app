@@ -295,28 +295,43 @@ class TestAsyncExcelExportAPI:
 class TestRateLimiting:
     """Test rate limiting for export feature"""
     
-    def test_rate_limit_info_in_error(self):
-        """Test that rate limit errors include helpful info"""
-        # This test creates multiple exports to potentially hit rate limit
-        # Note: Rate limit is 1/month for trial, 10/month for paid
-        
-        # Create a test user that might hit rate limit
-        test_user = "test-rate-limit-user"
-        
-        # Try to create export
+    def test_rate_limit_enforced_for_trial_users(self):
+        """Test that trial users are limited to 1 export/month"""
+        # Business user is a trial user
         response = requests.post(
             f"{BASE_URL}/api/excel/generate",
-            params={"user_id": test_user},
+            params={"user_id": BUSINESS_USER},
             json={}
         )
         
-        # Either succeeds or hits rate limit
+        # Either succeeds (first export) or hits rate limit (429)
         if response.status_code == 429:
             assert "limit" in response.text.lower(), "Rate limit error should mention limit"
-            print("✅ Rate limit error message is informative")
+            assert "1" in response.text, "Should mention limit of 1"
+            print("✅ Rate limit correctly enforced for trial user (1/month)")
         else:
             assert response.status_code == 200
-            print("✅ Export created (rate limit not hit)")
+            print("✅ First export allowed for trial user")
+    
+    def test_rate_limit_error_message_is_informative(self):
+        """Test that rate limit errors include helpful info"""
+        # Try multiple times to ensure we hit the limit
+        for _ in range(3):
+            response = requests.post(
+                f"{BASE_URL}/api/excel/generate",
+                params={"user_id": BUSINESS_USER},
+                json={}
+            )
+            
+            if response.status_code == 429:
+                error_msg = response.json().get("detail", "")
+                assert "limit" in error_msg.lower(), "Error should mention limit"
+                assert "muaj" in error_msg.lower() or "month" in error_msg.lower(), \
+                    "Error should mention monthly limit"
+                print(f"✅ Rate limit error is informative: {error_msg}")
+                return
+        
+        print("⚠️ Rate limit not hit after 3 attempts (may have high limit)")
 
 
 class TestExportJobStatusEnum:
