@@ -220,6 +220,14 @@ const DashboardPage = () => {
       });
       setCurrentUser(response.data);
       setUserRole(response.data.role || 'business');
+      
+      // Fetch access level to check if internal user
+      const accessResponse = await axios.get(`${API}/user/access-level`, {
+        params: { user_id: CURRENT_USER_ID }
+      });
+      if (accessResponse.data.ok) {
+        setIsInternalUser(accessResponse.data.access?.is_internal || false);
+      }
     } catch (err) {
       console.error('Error fetching user:', err);
     }
