@@ -7,6 +7,9 @@ Tests for:
 - GET /api/excel/download/{job_id} - Download file when DONE
 - GET /api/excel/jobs - List export jobs
 - Rate limiting for trial users (1 export/month)
+
+Note: Rate limiting is 1 export/month for trial users, 10/month for paid.
+Some tests may hit rate limits if run multiple times in same month.
 """
 
 import pytest
@@ -17,10 +20,13 @@ import os
 # Get BASE_URL from environment
 BASE_URL = os.environ.get('REACT_APP_BACKEND_URL', 'https://app-hardening-4.preview.emergentagent.com').rstrip('/')
 
-# Test users
+# Test users - accountant has higher limits
 BUSINESS_USER = "business-user-001"
 ACCOUNTANT_USER = "accountant-user-001"
 DEMO_USER = "demo-user-123"
+
+# Use unique test user to avoid rate limit conflicts
+TEST_USER_PREFIX = f"test-export-{int(time.time())}"
 
 
 class TestAsyncExcelExportAPI:
