@@ -12129,6 +12129,14 @@ async def startup_event():
         await db.businesses.create_index([("id", 1)], unique=True)
         await db.businesses.create_index([("business_identifier", 1)])
         
+        # Async export jobs indexes
+        await db.async_export_jobs.create_index([("id", 1)], unique=True)
+        await db.async_export_jobs.create_index([("user_id", 1), ("created_at", -1)])
+        await db.async_export_jobs.create_index([("business_id", 1)])
+        await db.async_export_jobs.create_index([("status", 1)])
+        # TTL index for auto-cleanup after 7 days
+        await db.async_export_jobs.create_index([("expires_at", 1)], expireAfterSeconds=0)
+        
         logger.info("✅ MongoDB indexes created/verified")
     except Exception as e:
         logger.warning(f"⚠️ Index creation warning: {e}")
@@ -12138,6 +12146,13 @@ async def startup_event():
     # Start background task
     asyncio.create_task(trial_checker_loop())
     logger.info("✅ Trial expiration checker started")
+    
+    # Run initial cleanup of old export jobs
+    try:
+        deleted = await cleanup_old_export_jobs()
+        logger.info(f"✅ Old export jobs cleanup completed: {deleted} removed")
+    except Exception as e:
+        logger.warning(f"⚠️ Export cleanup warning: {e}")
 
 
 @app.on_event("shutdown")
