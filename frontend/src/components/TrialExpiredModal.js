@@ -4,22 +4,28 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Button } from '@/components/ui/button';
 import { Clock, XCircle, Sparkles, Check } from 'lucide-react';
 import { useTrialContext } from '@/context/TrialContext';
+import { PRICING_CONFIG } from '@/config/pricing';
 
 const TrialExpiredModal = ({ isOpen, onClose }) => {
   const navigate = useNavigate();
   const { currentPlan, activatePlan } = useTrialContext();
 
-  // Get plan details
+  // Get plan details - UNIFIED PRICING: 15€/month
   const getPlanDetails = () => {
+    const unifiedPrice = `${PRICING_CONFIG.UNIFIED_PRICE_MONTHLY}€`;
+    
     switch (currentPlan) {
       case 'fillestar':
-        return { name: 'Fillestar', price: '15€', color: 'from-blue-500 to-blue-600' };
       case 'biznes':
-        return { name: 'Biznes', price: '19.99€', color: 'from-emerald-500 to-emerald-600' };
+      case 'business':
+        return { name: 'Biznes', price: unifiedPrice, color: 'from-blue-500 to-blue-600' };
       case 'kontabilist':
-        return { name: 'Kontabilist PRO', price: '49€', color: 'from-violet-500 to-violet-600' };
+      case 'accountant':
+        return { name: 'Kontabilist', price: unifiedPrice, color: 'from-emerald-500 to-emerald-600' };
+      case 'kontabilist_pro':
+        return { name: 'Kontabilist PRO', price: unifiedPrice, color: 'from-violet-500 to-violet-600' };
       default:
-        return { name: 'Fillestar', price: '15€', color: 'from-blue-500 to-blue-600' };
+        return { name: 'Biznes', price: unifiedPrice, color: 'from-blue-500 to-blue-600' };
     }
   };
 
