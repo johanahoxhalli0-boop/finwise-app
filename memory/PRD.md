@@ -11,15 +11,18 @@ Build a comprehensive invoice management platform for Albanian businesses with:
 
 ### Authentication & Roles
 - URL-based demo authentication (?user=business|accountant|kontabilist_pro|staff|admin)
+- **JWT Authentication** (Jan 2026) - Real token-based auth with bcrypt
+- `is_internal` flag for bypassing demo/trial limits
 - Role-based UI visibility and permissions
 - Staff invite flow for Kontabilist PRO firms
 
 ### Invoice Management
 - ✅ Invoice CRUD operations
-- ✅ OCR Auto-Fill (Jan 2026) - Uploads JPG/PNG/PDF, auto-populates form fields
+- ✅ OCR Auto-Fill - Uploads JPG/PNG/PDF, auto-populates form fields
 - ✅ Protected touched fields - manual edits not overwritten by OCR
 - ✅ Invoice approval/rejection workflow
 - ✅ Problem flagging with comments
+- ✅ Soft Duplicate Detection - warns if ≥3 fields match existing invoice
 
 ### Kontabilist PRO Dashboard
 - ✅ Staff Management UI ("Stafi Zyrës")
@@ -29,148 +32,143 @@ Build a comprehensive invoice management platform for Albanian businesses with:
 - ✅ Work Item Excel Export
 - ✅ Rejected Work Item Edit → Re-submit flow
 
-### Invoice Details Modal
-- ✅ Tabs: "Detajet" and "Historia"
-- ✅ Audit Log Timeline with action badges, actor info, timestamps
-- ✅ Filtered undefined/null values from display
-
 ### Export & Reporting
-- ✅ Excel download for invoices
+- ✅ **Async Excel Export** (Jan 2026) - Non-blocking with progress polling
+  - `POST /api/excel/generate` → returns job_id
+  - `GET /api/excel/status/{job_id}` → polling endpoint
+  - `GET /api/excel/download/{job_id}` → download when DONE
+  - `GET /api/excel/jobs` → list user's export history
+  - Auto-cleanup: TTL index deletes jobs after 7 days
+  - Frontend: AsyncExportButton component with progress dialog
 - ✅ Send to Accountant feature
 
-### Pricing & Subscriptions
-- Biznes plan: 19.99€/month
-- Kontabilist PRO plan with staff management
-- Trial system with expiration
+### Admin Features
+- ✅ **Admin Verification UI** (Jan 2026) - Full approve/reject workflow
+  - `/admin/verifikime` page with search/filter
+  - Approve with optional note
+  - Reject with required reason
+  - Notifications sent to requesting user
 
-## Completed This Session (Jan 2026)
-1. ✅ Historia tab in Invoice Modal - Timeline with audit logs
-2. ✅ Fixed undefined values display in audit logs  
-3. ✅ OCR Auto-Fill verified working visually
-4. ✅ Dual Upload Buttons UX (Jan 2026):
-   - Primary: "Bëj foto" - opens camera on mobile (capture="environment")
-   - Secondary: "Ngarko nga galeria / PDF" - opens file picker
-   - Both use same OCR flow: upload → OCR → auto-fill + country auto-switch
-   - Mobile-friendly with proper EXIF rotation handling
-5. ✅ **OCR END-TO-END FIX (Jan 2026)**:
-   - Installed Tesseract OCR system dependency
-   - Fixed frontend auto-fill logic - now ALWAYS fills fields if data present
-   - Country auto-switch works: Kosovo (XK), Albania (AL), Macedonia (MK), Montenegro (ME)
-   - Touched fields protection verified working
-   - Debug logging added for troubleshooting
-   - Tested with Kosovo XK and Albanian AL invoices - all fields populate correctly
-6. ✅ **STABILITY HARDENING (Jan 2026)**:
-   - Rate Limiting: 5 OCR uploads/minute, 100 invoices/day
-   - Trial Limits: 50 invoices total, 1 export/month during trial
-   - Soft Duplicate Detection: warns if ≥3 fields match existing invoice
-   - MongoDB Indexes: created for invoices, audit_logs, notifications, rate_limits
-   - Error handling for rate limits with proper 429 responses
-   - OCR marked as non-blocking with ocr_applied flag
-7. ✅ **SECURITY HARDENING (Jan 2026)**:
-   - JWT Authentication: Token-based auth with 7-day expiry
-   - Password Hashing: bcrypt for secure password storage
-   - Auth Endpoints: /auth/register, /auth/login, /auth/me
-   - CORS Restricted: Only allowed origins (not wildcard *)
-   - File Upload Security: MIME validation, max 10MB, rejects executables
-   - IP Rate Limiting: Login/register rate limited per IP
-   - Scope Guards: require_business_scope(), require_firm_scope()
-   - Security Tests: Basic tests for data isolation and file upload
-8. ✅ **ACCOUNTANT FREE AFTER 10 BUSINESSES (Jan 2026)**:
-   - New data model fields: accountant_free_eligible, accountant_free_since, accountant_grace_until
-   - recalc_accountant_free_status() function with grace period logic (30 days)
-   - Triggers on NIPT verification and subscription changes
-   - /accountant/status endpoint with full status info
-   - Frontend NIPTManagementModal updated with grace period UI
-   - Premium access checking with check_accountant_premium_access()
-9. ✅ **ACCOUNTANT UI STATUS BANNER (Jan 2026)**:
-   - New AccountantStatusBanner.js component
-   - Shows "Trial po përfundon" with progress bar when < 10 qualified
-   - Shows "FREE aktiv" badge when >= 10 qualified
-   - Shows grace period warning when in grace
-   - Reads from /accountant/status endpoint (single source of truth)
-   - Replaces TrialBanner for accountant role only
+### Security & Stability
+- ✅ Rate Limiting: 5 OCR uploads/minute, 100 invoices/day
+- ✅ Trial Limits: 50 invoices total, 1 export/month during trial
+- ✅ MongoDB Indexes for performance
+- ✅ JWT Authentication with bcrypt password hashing
+- ✅ CORS Restricted to allowed origins
+- ✅ File Upload Validation (MIME, size)
 
-## Backlog
-- P1: Admin Verification UI
-- P1: Code refactoring (server.py, DashboardPage.js)
-- P2: Real JWT authentication across all endpoints (currently backwards compatible with demo headers)
+### Accountant Business Logic
+- ✅ "Accountant Free After 10 Businesses" rule
+- ✅ 30-day grace period when dropping below threshold
+- ✅ AccountantStatusBanner component showing progress
 
-## Session Update (Jan 2026) - STAFF Workflow
+## Completed This Session (Jan 14, 2026)
 
-### Implemented: "Punë të Refuzuara" (STAFF Dashboard)
-- ✅ New section showing REJECTED work items for STAFF
-- ✅ Red badge "Refuzuar nga Owner" with rejection reason preview
-- ✅ Modal with full rejection details (reason, owner, timestamp)
-- ✅ "Ruaj & Ridërgo" button for resubmission
-- ✅ Status change: REJECTED → SUBMITTED (Për Kontroll)
-- ✅ OWNER sees resubmitted items in pending review
-- ✅ Full cycle: REJECTED → Edit → SUBMITTED → APPROVED
+### 1. Async Excel Export (P1) ✅
+- Created non-blocking export system
+- Backend: 4 new endpoints for async job management
+- Frontend: AsyncExportButton.js with progress dialog
+- Rate limiting integrated
+- TTL index for auto-cleanup
+- **Tested**: 16/16 tests passed
 
-### Status Rules Enforced
-- APROVUAR = read-only for everyone
-- REFUZUAR = editable ONLY by STAFF (own items only)
-- PËR_KONTROLL = read-only, only OWNER can decide
+### 2. Admin Verification UI (P1) ✅
+- Enhanced AdminVerificationsPage.js
+- Added reject functionality with reason
+- Search/filter capability
+- Confirmation dialogs for both approve/reject
 
-### API Endpoints Used
-- GET /api/work-items?status=REJECTED - STAFF sees rejected items
-- POST /api/firm/work-items/{id}/edit - Resubmit rejected item
+### 3. Minimal Refactoring (P0) ✅
+- Created `/app/backend/models/` package
+- Extracted enums to `models/enums.py`
+- Created `/app/frontend/src/hooks/useDashboardData.js`
+  - `useUserData()` - user fetching logic
+  - `useInvoices()` - invoice management
+  - `useBusinesses()` - accountant business management
+  - `useFeatureAccess()` - permission checking
 
-### Test Coverage
-- 8 backend tests passed
-- Full workflow cycle verified
-- RBAC: STAFF can only edit own items
+## Code Architecture
 
-## Session Update (Jan 2026) - OCR Improvements
+```
+/app
+├── backend/
+│   ├── models/
+│   │   ├── __init__.py
+│   │   └── enums.py           # NEW: Centralized enums
+│   ├── services/              # NEW: Ready for business logic extraction
+│   ├── tests/
+│   │   └── test_security.py
+│   ├── .env
+│   ├── requirements.txt
+│   └── server.py              # Main app (12k+ lines - needs further refactoring)
+├── frontend/
+│   └── src/
+│       ├── components/
+│       │   ├── AsyncExportButton.js    # NEW
+│       │   ├── AccountantStatusBanner.js
+│       │   └── ...
+│       ├── hooks/
+│       │   ├── use-toast.js
+│       │   └── useDashboardData.js     # NEW: Extracted hooks
+│       └── pages/
+│           ├── DashboardPage.js
+│           └── AdminVerificationsPage.js  # UPDATED
+└── memory/
+    └── PRD.md
+```
 
-### Real OCR Implementation
-- ✅ Replaced mock OCR with real Tesseract OCR
-- ✅ Image preprocessing: grayscale, contrast, sharpen, denoise, binarization
-- ✅ PDF support: extracts embedded text or renders pages for OCR
-- ✅ Robust amount parsing: handles "1.003,82" / "1,003.82" / "1250 00"
-- ✅ Date normalization: DD/MM/YYYY, DD.MM.YYYY → YYYY-MM-DD
+## Key API Endpoints
 
-### Country Auto-Detection (AL/XK/MK/ME)
-- ✅ Keyword-based detection for Albania, Kosovo, North Macedonia, Montenegro
-- ✅ Returns country_code with HIGH/MEDIUM/LOW confidence
-- ✅ Frontend auto-sets country dropdown when confidence is HIGH/MEDIUM
+### Async Excel Export
+- `POST /api/excel/generate` - Create async export job
+- `GET /api/excel/status/{job_id}` - Check job status
+- `GET /api/excel/download/{job_id}` - Download completed export
+- `GET /api/excel/jobs` - List user's export jobs
 
-### Confidence-Based Auto-Fill
-- ✅ Per-field confidence levels (HIGH/MEDIUM/LOW)
-- ✅ Only fills fields with HIGH/MEDIUM confidence
-- ✅ LOW confidence fields show warning: "Kërkon verifikim"
-- ✅ Touched fields are never overwritten by OCR
+### Admin
+- `GET /api/admin/pending-verifications` - List pending verifications
+- `POST /api/admin/verify-business` - Approve/reject verification
 
-### UI Warnings
-- ✅ Amber borders and "⚠️ Kërkon verifikim" labels for LOW confidence fields
-- ✅ Toast notification explains status after OCR
+### Auth
+- `POST /api/auth/register`
+- `POST /api/auth/login`
+- `GET /api/auth/me`
 
-### Tested
-- OCR extracts: supplier name, tax ID, invoice number, date, amounts, country
-- Country detection works for Albanian invoices (AL)
-- Amounts parsed correctly despite OCR spacing issues
+## Backlog (Prioritized)
 
-## Session Update (Jan 2026) - Mobile OCR & Country Detection
+### P0 - Critical
+- [ ] Further server.py refactoring (split into routes/, services/)
+- [ ] DashboardPage.js component extraction
 
-### Implemented
-- ✅ Mobile camera capture with `capture="environment"` for iOS/Android
-- ✅ Image normalization (EXIF orientation fix, resize, JPEG conversion)  
-- ✅ Country auto-detection from phone prefixes (+383=XK, +355=AL, +389=MK, +382=ME)
-- ✅ Country keyword detection (Prishtina, Tirane, Kosovo, Albania, etc.)
-- ✅ OCR confidence warning banner when score < 0.6
-- ✅ Per-field LOW confidence warnings ("Kërkon verifikim")
-- ✅ Touched fields protection - manual edits not overwritten
+### P1 - High Priority
+- [ ] Email notifications (SendGrid integration)
+- [ ] PDF invoice generation
+- [ ] Mobile app considerations
 
-### Country Detection Results
-- XK (Kosovo): Detects +383, "kosov", "prishtina", "itx kosovo"
-- AL (Albania): Detects +355, "shqiperi", "tirana", "nipt/nuis"
-- MK (North Macedonia): Detects +389, "maqedoni", "skopje"
-- ME (Montenegro): Detects +382, "crna gora", "podgorica"
+### P2 - Medium Priority
+- [ ] Multi-language support
+- [ ] Dark mode toggle
+- [ ] Advanced analytics dashboard
 
-### OCR Limitations (Known)
-- Tesseract struggles with thermal receipts and low-resolution images
-- Works best with clear document photos (invoices, not receipts)
-- Country detection is reliable via phone prefixes
+## Testing Credentials
 
-### Files Modified
-- `/app/backend/server.py` - Real OCR with Tesseract, country detection
-- `/app/frontend/src/components/ProInvoiceForm.js` - Mobile capture, confidence UI
+### Demo Users
+- `?user=business` - Business user
+- `?user=accountant` - Accountant user
+- `?user=kontabilist_pro` - PRO accountant
+- `?user=admin` - Admin user
+
+### Real Auth
+Use `/api/auth/register` to create account, then `/api/auth/login` for JWT token.
+
+## Known Limitations
+- Demo authentication still active (backwards compatible)
+- server.py is still large (12k+ lines)
+- Some frontend components could be further split
+
+## 3rd Party Integrations
+- Stripe (Test Mode) - Payment processing
+- Tesseract - OCR processing
+- bcrypt - Password hashing
+- python-jose - JWT tokens
+- openpyxl - Excel generation
