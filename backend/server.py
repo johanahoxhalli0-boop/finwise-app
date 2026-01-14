@@ -2045,6 +2045,44 @@ async def create_checkout_session(request: CreateCheckoutRequest):
         raise HTTPException(status_code=500, detail=f"Gabim në krijimin e sesionit të pagesës: {str(e)}")
 
 
+@api_router.get("/pricing")
+async def get_pricing():
+    """
+    Get unified pricing information.
+    Single source of truth for all pricing data.
+    """
+    return {
+        "unified_price_monthly": UNIFIED_PRICE_EUR,
+        "unified_price_yearly": UNIFIED_PRICE_EUR * 10,  # 10 months (2 free)
+        "currency": "EUR",
+        "currency_symbol": "€",
+        "trial_days": 7,
+        "plans": {
+            "business": {
+                "id": "business",
+                "name": "Biznes",
+                "monthly_price": UNIFIED_PRICE_EUR,
+                "yearly_price": UNIFIED_PRICE_EUR * 10,
+                "description": "Perfekt për bizneset e vogla dhe mesme",
+            },
+            "accountant": {
+                "id": "accountant",
+                "name": "Kontabilist",
+                "monthly_price": UNIFIED_PRICE_EUR,
+                "yearly_price": UNIFIED_PRICE_EUR * 10,
+                "description": "Ideale për kontabilistë profesionalë",
+            },
+            "kontabilist_pro": {
+                "id": "kontabilist_pro",
+                "name": "Kontabilist PRO",
+                "monthly_price": UNIFIED_PRICE_EUR,
+                "yearly_price": UNIFIED_PRICE_EUR * 10,
+                "description": "Zgjidhje e plotë me API Akses dhe Multi-Biznes",
+            },
+        },
+    }
+
+
 @api_router.post("/stripe/webhook")
 async def stripe_webhook(request: Request):
     """Handle Stripe webhook events with signature verification and idempotency"""
