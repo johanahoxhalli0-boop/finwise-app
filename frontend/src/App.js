@@ -19,21 +19,24 @@ import axios from "axios";
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
+// Import unified pricing config
+import { PRICING_CONFIG, PLANS, getPlanById } from '@/config/pricing';
+
 // Trial duration constant (7 days for all plans)
-const TRIAL_DAYS = 7;
+const TRIAL_DAYS = PRICING_CONFIG.TRIAL_DAYS;
 
 // Accountant free eligibility threshold
 const ACCOUNTANT_FREE_THRESHOLD = 10;
 
-// Pricing data - Updated with 3 plans: Business 19.99€, Kontabilist 49€, Kontabilist PRO 99€
+// Pricing data - UNIFIED: 15€/month for all plans
 const pricingPlans = [
   {
     id: "business",
     name: "Biznes",
     subtitle: "Për pronarë biznesi",
     description: "Perfekt për bizneset e vogla dhe mesme që duan të menaxhojnë faturat e tyre",
-    monthlyPrice: 19.99,
-    yearlyPrice: 199.90,
+    monthlyPrice: PRICING_CONFIG.UNIFIED_PRICE_MONTHLY,
+    yearlyPrice: PRICING_CONFIG.UNIFIED_PRICE_YEARLY,
     icon: Building2,
     popular: false,
     color: "from-blue-500 to-blue-600",
@@ -58,8 +61,8 @@ const pricingPlans = [
     name: "Kontabilist",
     subtitle: "Për kontabilistë individualë",
     description: "Për kontabilistët që menaxhojnë faturat e klientëve të tyre — FALAS me 10+ biznese aktive",
-    monthlyPrice: 49,
-    yearlyPrice: 490,
+    monthlyPrice: PRICING_CONFIG.UNIFIED_PRICE_MONTHLY,
+    yearlyPrice: PRICING_CONFIG.UNIFIED_PRICE_YEARLY,
     icon: Calculator,
     popular: true,
     color: "from-emerald-500 to-emerald-600",
@@ -86,8 +89,8 @@ const pricingPlans = [
     name: "Kontabilist PRO",
     subtitle: "Për zyra kontabiliteti",
     description: "Menaxhoni stafin tuaj kontabël, shihni kush ka bërë çfarë dhe kur, dhe siguroni kontroll e transparencë të plotë.",
-    monthlyPrice: 99,
-    yearlyPrice: 990,
+    monthlyPrice: PRICING_CONFIG.UNIFIED_PRICE_MONTHLY,
+    yearlyPrice: PRICING_CONFIG.UNIFIED_PRICE_YEARLY,
     icon: Crown,
     trialDays: TRIAL_DAYS,
     popular: false,
