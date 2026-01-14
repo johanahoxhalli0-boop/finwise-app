@@ -82,6 +82,13 @@ Build a comprehensive invoice management platform for Albanian businesses with:
    - /accountant/status endpoint with full status info
    - Frontend NIPTManagementModal updated with grace period UI
    - Premium access checking with check_accountant_premium_access()
+9. ✅ **ACCOUNTANT UI STATUS BANNER (Jan 2026)**:
+   - New AccountantStatusBanner.js component
+   - Shows "Trial po përfundon" with progress bar when < 10 qualified
+   - Shows "FREE aktiv" badge when >= 10 qualified
+   - Shows grace period warning when in grace
+   - Reads from /accountant/status endpoint (single source of truth)
+   - Replaces TrialBanner for accountant role only
 
 ## Backlog
 - P1: Admin Verification UI
