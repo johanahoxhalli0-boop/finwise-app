@@ -384,11 +384,12 @@ def require_role(user: dict, allowed_roles: List[str]):
         )
     return True
 
-# Plan Pricing (Single Source of Truth)
+# UNIFIED PRICING: 15€/month for ALL plans (Single Source of Truth)
+UNIFIED_PRICE_EUR = 15.00
 PLAN_PRICES = {
-    "BUSINESS": 19.99,
-    "ACCOUNTANT": 49.00,
-    "KONTABILIST_PRO": 99.00,
+    "BUSINESS": UNIFIED_PRICE_EUR,
+    "ACCOUNTANT": UNIFIED_PRICE_EUR,
+    "KONTABILIST_PRO": UNIFIED_PRICE_EUR,
 }
 
 # Supported Countries for Business Registration
