@@ -102,13 +102,13 @@ class TestAsyncExcelExportAPI:
     def test_get_export_status(self):
         """Test getting export job status"""
         # Use job from previous test
-        job_id = getattr(self.__class__, 'business_job_id', None)
+        job_id = getattr(self.__class__, 'accountant_job_id', None)
         if not job_id:
             pytest.skip("No job_id from previous test")
         
         response = requests.get(
             f"{BASE_URL}/api/excel/status/{job_id}",
-            params={"user_id": BUSINESS_USER}
+            params={"user_id": ACCOUNTANT_USER}
         )
         
         assert response.status_code == 200, f"Expected 200, got {response.status_code}: {response.text}"
@@ -123,7 +123,7 @@ class TestAsyncExcelExportAPI:
     
     def test_poll_until_done(self):
         """Test polling for job completion"""
-        job_id = getattr(self.__class__, 'business_job_id', None)
+        job_id = getattr(self.__class__, 'accountant_job_id', None)
         if not job_id:
             pytest.skip("No job_id from previous test")
         
@@ -133,7 +133,7 @@ class TestAsyncExcelExportAPI:
         for attempt in range(max_attempts):
             response = requests.get(
                 f"{BASE_URL}/api/excel/status/{job_id}",
-                params={"user_id": BUSINESS_USER}
+                params={"user_id": ACCOUNTANT_USER}
             )
             
             assert response.status_code == 200
@@ -153,14 +153,14 @@ class TestAsyncExcelExportAPI:
     
     def test_download_completed_export(self):
         """Test downloading a completed export"""
-        job_id = getattr(self.__class__, 'business_job_id', None)
+        job_id = getattr(self.__class__, 'accountant_job_id', None)
         if not job_id:
             pytest.skip("No job_id from previous test")
         
         # First ensure job is done
         status_response = requests.get(
             f"{BASE_URL}/api/excel/status/{job_id}",
-            params={"user_id": BUSINESS_USER}
+            params={"user_id": ACCOUNTANT_USER}
         )
         
         if status_response.json().get("status") != "DONE":
@@ -169,7 +169,7 @@ class TestAsyncExcelExportAPI:
         # Download the file
         response = requests.get(
             f"{BASE_URL}/api/excel/download/{job_id}",
-            params={"user_id": BUSINESS_USER}
+            params={"user_id": ACCOUNTANT_USER}
         )
         
         assert response.status_code == 200, f"Expected 200, got {response.status_code}: {response.text}"
