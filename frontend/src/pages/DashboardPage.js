@@ -1605,6 +1605,33 @@ const DashboardPage = () => {
                           </TooltipContent>
                         </Tooltip>
                       </TooltipProvider>
+                    ) : canAccessFeature(FEATURES.DOWNLOAD_EXCEL) ? (
+                      <AsyncExportButton
+                        userId={CURRENT_USER_ID}
+                        businessId={selectedBusinessId || userInfo?.business_id}
+                        businessName={currentBusinessInfo?.name}
+                        buttonText={isAccountant && currentBusinessInfo?.name 
+                          ? `Shkarko Excel – ${currentBusinessInfo.name}`
+                          : 'Shkarko Excel'
+                        }
+                        buttonVariant="outline"
+                        className="w-full justify-start"
+                        dataTestId="btn-download-excel"
+                        onExportComplete={() => {
+                          toast({
+                            title: "✅ Excel u shkarkua",
+                            description: "Eksporti përfundoi me sukses.",
+                          });
+                          fetchExcelPreview(selectedBusinessId);
+                        }}
+                        onExportError={(error) => {
+                          toast({
+                            title: "❌ Gabim",
+                            description: error || "Gabim në eksportimin e Excel-it",
+                            variant: "destructive",
+                          });
+                        }}
+                      />
                     ) : (
                       <FeatureButton
                         feature={FEATURES.DOWNLOAD_EXCEL}
@@ -1613,7 +1640,7 @@ const DashboardPage = () => {
                         variant="outline"
                         loading={downloadLoading}
                         canAccessFeature={canAccessFeature}
-                        data-testid="btn-download-excel"
+                        data-testid="btn-download-excel-locked"
                       >
                         {isAccountant && currentBusinessInfo?.name 
                           ? `Shkarko Excel – ${currentBusinessInfo.name}`
