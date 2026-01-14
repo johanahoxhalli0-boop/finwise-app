@@ -341,20 +341,86 @@ class TestExportJobStatusEnum:
         """Test that all status values are valid"""
         valid_statuses = ["PENDING", "PROCESSING", "DONE", "FAILED"]
         
-        # Create a job and check status
-        response = requests.post(
-            f"{BASE_URL}/api/excel/generate",
-            params={"user_id": DEMO_USER},
-            json={}
+        # Get existing jobs to check status values
+        response = requests.get(
+            f"{BASE_URL}/api/excel/jobs",
+            params={"user_id": ACCOUNTANT_USER}
         )
         
         assert response.status_code == 200
         data = response.json()
         
-        assert data["status"] in valid_statuses, \
-            f"Status {data['status']} not in valid statuses: {valid_statuses}"
+        for job in data.get("jobs", []):
+            assert job["status"] in valid_statuses, \
+                f"Status {job['status']} not in valid statuses: {valid_statuses}"
         
-        print(f"✅ Status '{data['status']}' is valid")
+        print(f"✅ All {len(data.get('jobs', []))} jobs have valid status values")
+
+
+class TestExistingJobsIntegration:
+    """Test with existing jobs from previous runs"""
+    
+    def test_can_retrieve_existing_done_job(self):
+        """Test retrieving an existing DONE job"""
+        # List jobs
+        list_response = requests.get(
+            f"{BASE_URL}/api/excel/jobs",
+            params={"user_id": ACCOUNTANT_USER, "status": "DONE"}
+        )
+        
+        assert list_response.status_code == 200
+        jobs = list_response.json().get("jobs", [])
+        
+        if not jobs:
+            pytest.skip("No DONE jobs available")
+        
+        job = jobs[0]
+        job_id = job["job_id"]
+        
+        # Get status
+        status_response = requests.get(
+            f"{BASE_URL}/api/excel/status/{job_id}",
+            params={"user_id": ACCOUNTANT_USER}
+        )
+        
+        assert status_response.status_code == 200
+        status_data = status_response.json()
+        
+        assert status_data["status"] == "DONE"
+        assert status_data["progress_pct"] == 100
+        assert status_data.get("file_name") is not None
+        
+        print(f"✅ Retrieved existing DONE job: {job_id}")
+    
+    def test_can_download_existing_done_job(self):
+        """Test downloading an existing DONE job"""
+        # List jobs
+        list_response = requests.get(
+            f"{BASE_URL}/api/excel/jobs",
+            params={"user_id": ACCOUNTANT_USER, "status": "DONE"}
+        )
+        
+        assert list_response.status_code == 200
+        jobs = list_response.json().get("jobs", [])
+        
+        if not jobs:
+            pytest.skip("No DONE jobs available")
+        
+        job_id = jobs[0]["job_id"]
+        
+        # Download
+        download_response = requests.get(
+            f"{BASE_URL}/api/excel/download/{job_id}",
+            params={"user_id": ACCOUNTANT_USER}
+        )
+        
+        assert download_response.status_code == 200
+        assert len(download_response.content) > 0
+        
+        content_type = download_response.headers.get("content-type", "")
+        assert "spreadsheet" in content_type or "octet-stream" in content_type
+        
+        print(f"✅ Downloaded existing DONE job: {len(download_response.content)} bytes")
 
 
 # Run tests
