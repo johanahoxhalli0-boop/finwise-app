@@ -12849,6 +12849,16 @@ async def startup_event():
         # TTL index for auto-cleanup after 7 days
         await db.async_export_jobs.create_index([("expires_at", 1)], expireAfterSeconds=0)
         
+        # Business invites indexes
+        await db.business_invites.create_index([("id", 1)], unique=True)
+        await db.business_invites.create_index([("token_hash", 1)])
+        await db.business_invites.create_index([("firm_id", 1), ("status", 1)])
+        await db.business_invites.create_index([("business_email", 1)])
+        
+        # Firm-business links indexes
+        await db.firm_business_links.create_index([("id", 1)], unique=True)
+        await db.firm_business_links.create_index([("firm_id", 1), ("business_id", 1)], unique=True)
+        
         logger.info("✅ MongoDB indexes created/verified")
     except Exception as e:
         logger.warning(f"⚠️ Index creation warning: {e}")
