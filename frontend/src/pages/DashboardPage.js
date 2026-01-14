@@ -1268,17 +1268,41 @@ const DashboardPage = () => {
               <Link to="/dashboard" className="text-sm font-medium">
                 Dashboard
               </Link>
-              <Link to="/pricing?demo=true" className="text-sm text-muted-foreground hover:text-foreground">
+              <Link to={isDemoMode ? "/pricing?demo=true" : "/pricing"} className="text-sm text-muted-foreground hover:text-foreground">
                 Çmimet
               </Link>
               <NotificationBell />
-              {/* Demo Switcher */}
-              <DemoSwitcher 
-                userId={CURRENT_USER_ID}
-                currentRole={userRole}
-                currentPlan={currentUser?.plan}
-                onSwitch={handleDemoSwitch}
-              />
+              {/* Demo Switcher - Only show in demo mode */}
+              {isDemoMode && (
+                <DemoSwitcher 
+                  userId={CURRENT_USER_ID}
+                  currentRole={userRole}
+                  currentPlan={currentUser?.plan}
+                  onSwitch={handleDemoSwitch}
+                />
+              )}
+              {/* Logout Button - Only show for real users */}
+              {!isDemoMode && authUser && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    logout();
+                    navigate('/login');
+                  }}
+                  className="text-gray-600 hover:text-red-600"
+                  data-testid="logout-btn"
+                >
+                  <LogOut className="w-4 h-4 mr-1" />
+                  Dil
+                </Button>
+              )}
+              {/* Demo Badge - Only in demo mode */}
+              {isDemoMode && (
+                <Badge variant="secondary" className="bg-amber-100 text-amber-800 border-amber-300">
+                  DEMO
+                </Badge>
+              )}
               {/* Role Badge */}
               <Badge 
                 variant="outline" 
