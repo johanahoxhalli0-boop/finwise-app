@@ -114,6 +114,7 @@ const DashboardPage = () => {
           : 'demo-user-123';
   const [currentUser, setCurrentUser] = useState(null);
   const [userRole, setUserRole] = useState('business');
+  const [isInternalUser, setIsInternalUser] = useState(false); // Internal users bypass demo/trial
   const isAccountant = userRole === 'accountant';
   const isKontabilistPro = userRole === 'kontabilist_pro';
   const isAccountantOrPro = isAccountant || isKontabilistPro;
