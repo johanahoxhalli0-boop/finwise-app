@@ -1814,49 +1814,52 @@ async def cancel_subscription(user_id: str):
 # Stripe Integration Endpoints
 # ============================================
 
-# Plan configurations with prices in cents (EUR)
-# Updated pricing: Business 25€, Accountant 49€, Kontabilist PRO 99€
+# UNIFIED PRICING: 15€/month for all plans (1500 cents)
+UNIFIED_MONTHLY_PRICE_CENTS = 1500  # 15€
+UNIFIED_YEARLY_PRICE_CENTS = 15000   # 150€ (10 months price, 2 months free)
+
+# Plan configurations with UNIFIED pricing in cents (EUR)
 PLAN_CONFIG = {
     'business': {
         'name': 'Biznes',
-        'monthly_price': 2500,  # 25€ in cents
-        'yearly_price': 25000,  # 250€ in cents
+        'monthly_price': UNIFIED_MONTHLY_PRICE_CENTS,  # 15€ in cents
+        'yearly_price': UNIFIED_YEARLY_PRICE_CENTS,    # 150€ in cents
         'description': 'Perfekt për bizneset e vogla',
         'subscription_plan': 'BUSINESS',
     },
     'accountant': {
         'name': 'Kontabilist',
-        'monthly_price': 4900,  # 49€ in cents
-        'yearly_price': 49000,  # 490€ in cents
+        'monthly_price': UNIFIED_MONTHLY_PRICE_CENTS,  # 15€ in cents
+        'yearly_price': UNIFIED_YEARLY_PRICE_CENTS,    # 150€ in cents
         'description': 'Ideale për kontabilistë profesionalë',
         'subscription_plan': 'ACCOUNTANT',
     },
     'kontabilist_pro': {
         'name': 'Kontabilist PRO',
-        'monthly_price': 9900,  # 99€ in cents
-        'yearly_price': 99000,  # 990€ in cents
+        'monthly_price': UNIFIED_MONTHLY_PRICE_CENTS,  # 15€ in cents
+        'yearly_price': UNIFIED_YEARLY_PRICE_CENTS,    # 150€ in cents
         'description': 'Zgjidhje e plotë me API Akses dhe Multi-Biznes',
         'subscription_plan': 'KONTABILIST_PRO',
     },
-    # Keep old plan names for backwards compatibility
+    # Keep old plan names for backwards compatibility - all with UNIFIED pricing
     'fillestar': {
-        'name': 'Fillestar',
-        'monthly_price': 1500,  # 15€ in cents (legacy)
-        'yearly_price': 15000,  # 150€ in cents
+        'name': 'Biznes',
+        'monthly_price': UNIFIED_MONTHLY_PRICE_CENTS,  # 15€ in cents
+        'yearly_price': UNIFIED_YEARLY_PRICE_CENTS,    # 150€ in cents
         'description': 'Perfekt për bizneset e vogla dhe freelancers',
         'subscription_plan': 'BUSINESS',
     },
     'biznes': {
         'name': 'Biznes',
-        'monthly_price': 2500,  # 25€ in cents
-        'yearly_price': 25000,  # 250€ in cents
+        'monthly_price': UNIFIED_MONTHLY_PRICE_CENTS,  # 15€ in cents
+        'yearly_price': UNIFIED_YEARLY_PRICE_CENTS,    # 150€ in cents
         'description': 'Ideale për kompani në rritje me volum më të lartë',
         'subscription_plan': 'BUSINESS',
     },
     'kontabilist': {
-        'name': 'Kontabilist PRO',
-        'monthly_price': 4900,  # 49€ in cents
-        'yearly_price': 49000,  # 490€ in cents
+        'name': 'Kontabilist',
+        'monthly_price': UNIFIED_MONTHLY_PRICE_CENTS,  # 15€ in cents
+        'yearly_price': UNIFIED_YEARLY_PRICE_CENTS,    # 150€ in cents
         'description': 'Zgjidhje e plotë për kontabilistë dhe studio',
         'subscription_plan': 'ACCOUNTANT',
     },
