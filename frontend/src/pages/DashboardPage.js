@@ -94,6 +94,7 @@ const DashboardPage = () => {
   } = useTrialContext();
   const { checkAccess, FeatureModal } = useFeatureAccess();
   const { createExcelExport } = useNotifications();
+  const { user: authUser, isDemo, getUserId, logout } = useAuth();
   const [showExpiredModal, setShowExpiredModal] = useState(false);
   const [showExpiredBlocker, setShowExpiredBlocker] = useState(false);
   const [showSendExcelModal, setShowSendExcelModal] = useState(false);
@@ -103,17 +104,24 @@ const DashboardPage = () => {
   const [sendLoading, setSendLoading] = useState(false);
   const [downloadLoading, setDownloadLoading] = useState(false);
   
-  // User and role state
+  // User and role state - now uses AuthContext
   const userType = searchParams.get('user');
-  const CURRENT_USER_ID = userType === 'accountant' 
-    ? 'accountant-user-001' 
-    : userType === 'kontabilist_pro' 
-      ? 'kontabilist-pro-001' 
-      : userType === 'staff'
-        ? 'staff-user-001'
-        : userType === 'expired'
-          ? 'test-expired-user'
-          : 'demo-user-123';
+  
+  // Determine CURRENT_USER_ID based on auth state
+  const CURRENT_USER_ID = (() => {
+    // If in demo mode with URL param, use demo user
+    if (isDemo || searchParams.get('demo') === 'true' || userType) {
+      if (userType === 'accountant') return 'accountant-user-001';
+      if (userType === 'kontabilist_pro') return 'kontabilist-pro-001';
+      if (userType === 'staff') return 'staff-user-001';
+      if (userType === 'expired') return 'test-expired-user';
+      if (userType === 'business') return 'business-user-001';
+      return 'demo-user-123';
+    }
+    // Otherwise use real auth user
+    return authUser?.id || getUserId() || null;
+  })();
+  
   const [currentUser, setCurrentUser] = useState(null);
   const [userRole, setUserRole] = useState('business');
   const [isInternalUser, setIsInternalUser] = useState(false); // Internal users bypass demo/trial
@@ -121,6 +129,9 @@ const DashboardPage = () => {
   const isKontabilistPro = userRole === 'kontabilist_pro';
   const isAccountantOrPro = isAccountant || isKontabilistPro;
   const isStaff = userType === 'staff';
+  
+  // Check if user is in demo mode
+  const isDemoMode = isDemo || searchParams.get('demo') === 'true' || userType !== null;
   
   // STAFF: Rejected work items state
   const [rejectedWorkItems, setRejectedWorkItems] = useState([]);
