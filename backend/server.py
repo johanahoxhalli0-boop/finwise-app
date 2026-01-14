@@ -10169,7 +10169,7 @@ async def accept_business_invite(request: AcceptBusinessInviteRequest):
         
         # Create new user
         new_user_id = str(uuid.uuid4())
-        password_hash = get_password_hash(request.password)
+        password_hash = hash_password(request.password)
         
         new_user = {
             "id": new_user_id,
