@@ -7,7 +7,7 @@ import requests
 import os
 import uuid
 
-BASE_URL = os.environ.get('REACT_APP_BACKEND_URL', 'https://invoicescan-8.preview.emergentagent.com').rstrip('/')
+BASE_URL = os.environ.get('REACT_APP_BACKEND_URL', 'https://app-hardening-4.preview.emergentagent.com').rstrip('/')
 
 # Test users
 STAFF_USER_ID = "staff-user-001"
