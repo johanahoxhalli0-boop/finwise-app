@@ -4138,6 +4138,49 @@ async def get_user_access_level_endpoint(user_id: str):
     }
 
 
+class SetInternalUserRequest(BaseModel):
+    target_user_id: str
+    is_internal: bool
+
+
+@api_router.post("/admin/set-internal-user")
+async def set_internal_user(
+    request: SetInternalUserRequest,
+    admin_user_id: str = None
+):
+    """
+    Admin endpoint to set/unset internal user status.
+    Only admin users can call this.
+    """
+    # Verify caller is admin
+    if admin_user_id:
+        admin = await db.users.find_one({"id": admin_user_id}, {"_id": 0})
+        if not admin or admin.get("role") != "admin":
+            raise HTTPException(status_code=403, detail="Vetëm admin mund të ndryshojë internal user status")
+    else:
+        raise HTTPException(status_code=401, detail="Admin user ID required")
+    
+    # Find target user
+    target_user = await db.users.find_one({"id": request.target_user_id}, {"_id": 0})
+    if not target_user:
+        raise HTTPException(status_code=404, detail="Target user not found")
+    
+    # Update internal status
+    await db.users.update_one(
+        {"id": request.target_user_id},
+        {"$set": {"is_internal": request.is_internal, "internal_set_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    logger.info(f"🔐 Internal user status changed: {request.target_user_id} -> is_internal={request.is_internal} (by {admin_user_id})")
+    
+    return {
+        "ok": True,
+        "user_id": request.target_user_id,
+        "is_internal": request.is_internal,
+        "message": f"User {request.target_user_id} internal status set to {request.is_internal}"
+    }
+
+
 async def ensure_demo_data():
     """Ensure demo business, users, and invoices exist in MongoDB"""
     now = datetime.now(timezone.utc)
