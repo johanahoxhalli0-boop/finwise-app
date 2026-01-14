@@ -4,19 +4,24 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Receipt, CheckCircle2, Loader2, Sparkles, ArrowRight, Home } from 'lucide-react';
 import { useTrialContext, getPlanDisplayName } from '@/context/TrialContext';
+import { useAuth } from '@/context/AuthContext';
 import axios from 'axios';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
-
-// Demo user ID - in real app this would come from authentication
-const DEMO_USER_ID = 'demo-user-123';
 
 const CheckoutSuccessPage = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const sessionId = searchParams.get('session_id');
   const { fetchTrialStatus } = useTrialContext();
+  const { user: authUser, getUserId, isDemo } = useAuth();
+  
+  // Get user ID from auth context or demo params
+  const userId = getUserId() || 
+    (searchParams.get('user') === 'accountant' ? 'accountant-user-001' : 
+     searchParams.get('user') === 'kontabilist_pro' ? 'kontabilist-pro-001' : 
+     searchParams.get('user') || 'demo-user-123');
   
   const [loading, setLoading] = useState(true);
   const [sessionData, setSessionData] = useState(null);
