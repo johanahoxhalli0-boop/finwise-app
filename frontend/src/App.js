@@ -985,15 +985,17 @@ const HomeContent = () => {
             dhe eksportoni të dhënat direkt në Excel. Kurseni orë pune çdo javë.
           </p>
           <div className="flex items-center justify-center gap-4">
-            <Link to="/pricing">
+            <Link to="/login">
               <Button size="lg" className="bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700" data-testid="hero-cta-btn">
-                Shiko Çmimet
+                Hyr / Regjistrohu
                 <ChevronRight className="w-4 h-4 ml-1" />
               </Button>
             </Link>
-            <Button size="lg" variant="outline" data-testid="demo-btn">
-              Shiko Demo
-            </Button>
+            <Link to="/dashboard?demo=true&user=business">
+              <Button size="lg" variant="outline" data-testid="demo-btn">
+                Provo Demo
+              </Button>
+            </Link>
           </div>
         </div>
 
