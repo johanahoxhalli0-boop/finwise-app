@@ -9901,6 +9901,608 @@ async def create_business_invite(request: BusinessInviteRequest, user_id: str):
     }
 
 
+# ============================================
+# Business Email Invite System (New Flow)
+# ============================================
+
+async def send_invite_email(to_email: str, invite_link: str, accountant_name: str, message: str = None):
+    """
+    Send invite email to business.
+    For now, logs the email. In production, integrate with email provider.
+    """
+    # TODO: Integrate with email provider (SendGrid, Resend, etc.)
+    logger.info(f"📧 Would send invite email to {to_email}")
+    logger.info(f"   Invite link: {invite_link}")
+    logger.info(f"   From: {accountant_name}")
+    if message:
+        logger.info(f"   Message: {message}")
+    
+    # For demo purposes, we'll just log it
+    # In production, use something like:
+    # await sendgrid.send(to=to_email, template="invite", data={...})
+    return True
+
+
+@api_router.post("/accountant/email-invites", response_model=BusinessEmailInviteResponse)
+async def create_business_email_invite(request: CreateBusinessEmailInviteRequest, user_id: str):
+    """
+    Create a business invite by email (Accountant/Kontabilist PRO only).
+    
+    - Checks if user with that email exists
+    - Creates invite with appropriate status
+    - Sends email with invite link
+    """
+    import hashlib
+    import secrets
+    
+    # Verify user role
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    user_role = user.get("role", "")
+    if user_role not in ["accountant", "kontabilist_pro", "admin"]:
+        raise HTTPException(
+            status_code=403,
+            detail="Vetëm kontabilistët mund të dërgojnë ftesa"
+        )
+    
+    # Validate email
+    business_email = request.business_email.strip().lower()
+    if not business_email or "@" not in business_email:
+        raise HTTPException(status_code=400, detail="Email i pavlefshëm")
+    
+    # Get firm_id (accountant's firm or their own ID)
+    firm_id = user.get("firm_id") or user_id
+    
+    # Check if invite already exists and is pending
+    existing_invite = await db.business_invites.find_one({
+        "firm_id": firm_id,
+        "business_email": business_email,
+        "status": {"$in": ["PENDING_SIGNUP", "PENDING_ACCEPT"]}
+    }, {"_id": 0})
+    
+    if existing_invite:
+        raise HTTPException(
+            status_code=400,
+            detail="Ka tashmë një ftesë në pritje për këtë email"
+        )
+    
+    # Check rate limit
+    pending_count = await db.business_invites.count_documents({
+        "firm_id": firm_id,
+        "status": {"$in": ["PENDING_SIGNUP", "PENDING_ACCEPT"]}
+    })
+    
+    if pending_count >= 50:  # Max 50 pending invites
+        raise HTTPException(
+            status_code=429,
+            detail="Keni arritur limitin e ftesave në pritje (50)"
+        )
+    
+    # Check if user with this email exists
+    existing_user = await db.users.find_one({"email": business_email}, {"_id": 0})
+    user_exists = existing_user is not None
+    
+    # Determine initial status
+    if user_exists:
+        status = BusinessInviteStatus.PENDING_ACCEPT.value
+    else:
+        status = BusinessInviteStatus.PENDING_SIGNUP.value
+    
+    # Generate invite token
+    token = secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    
+    now = datetime.now(timezone.utc)
+    expiry = now + timedelta(days=7)
+    
+    # Create invite record
+    invite_id = str(uuid.uuid4())
+    invite_doc = {
+        "id": invite_id,
+        "firm_id": firm_id,
+        "accountant_id": user_id,
+        "business_email": business_email,
+        "status": status,
+        "token_hash": token_hash,
+        "expires_at": expiry.isoformat(),
+        "created_at": now.isoformat(),
+        "message": request.message,
+        "accepted_at": None,
+        "accepted_by_user_id": None,
+        "business_id": None,
+    }
+    
+    await db.business_invites.insert_one(invite_doc)
+    
+    # Generate invite link
+    frontend_url = os.environ.get("FRONTEND_URL", BACKEND_URL.replace("/api", ""))
+    invite_link = f"{frontend_url}/invite?token={token}"
+    
+    # Send email
+    accountant_name = user.get("name", user.get("email", "Kontabilisti juaj"))
+    await send_invite_email(business_email, invite_link, accountant_name, request.message)
+    
+    logger.info(f"✉️ Business invite created: {invite_id} for {business_email} by {user_id}")
+    
+    return BusinessEmailInviteResponse(
+        id=invite_id,
+        business_email=business_email,
+        status=status,
+        invite_link=invite_link,
+        expires_at=expiry.isoformat(),
+        created_at=now.isoformat()
+    )
+
+
+@api_router.get("/invites/resolve")
+async def resolve_invite(token: str):
+    """
+    Resolve an invite token and return details for frontend.
+    Does NOT accept the invite - just returns info.
+    """
+    import hashlib
+    
+    if not token:
+        return ResolveInviteResponse(valid=False, error="Token mungon")
+    
+    # Hash the token to look up
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    
+    # Find invite
+    invite = await db.business_invites.find_one({"token_hash": token_hash}, {"_id": 0})
+    
+    if not invite:
+        return ResolveInviteResponse(valid=False, error="Ftesa nuk u gjet")
+    
+    # Check expiry
+    expires_at = invite.get("expires_at")
+    if expires_at:
+        expiry_dt = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
+        if datetime.now(timezone.utc) > expiry_dt:
+            return ResolveInviteResponse(
+                valid=False, 
+                expired=True, 
+                error="Ftesa ka skaduar",
+                invite_status=BusinessInviteStatus.EXPIRED.value
+            )
+    
+    # Check if already accepted
+    if invite.get("status") in [BusinessInviteStatus.CONNECTED.value, BusinessInviteStatus.CANCELLED.value]:
+        return ResolveInviteResponse(
+            valid=False,
+            error="Kjo ftesë është përdorur tashmë ose është anuluar",
+            invite_status=invite.get("status")
+        )
+    
+    # Get firm/accountant info
+    firm_id = invite.get("firm_id")
+    accountant_id = invite.get("accountant_id")
+    
+    accountant = await db.users.find_one({"id": accountant_id}, {"_id": 0})
+    accountant_name = accountant.get("name") if accountant else None
+    firm_name = accountant.get("firm_name") if accountant else None
+    
+    # Check if user exists
+    business_email = invite.get("business_email")
+    existing_user = await db.users.find_one({"email": business_email}, {"_id": 0})
+    user_exists = existing_user is not None
+    
+    # Check if user has a business
+    business_exists = False
+    if existing_user:
+        user_business = await db.businesses.find_one({
+            "owner_user_id": existing_user.get("id")
+        }, {"_id": 0})
+        business_exists = user_business is not None
+    
+    return ResolveInviteResponse(
+        valid=True,
+        expired=False,
+        invite_status=invite.get("status"),
+        firm_id=firm_id,
+        firm_name=firm_name or "Zyra e Kontabilistit",
+        accountant_name=accountant_name,
+        business_email=business_email,
+        user_exists=user_exists,
+        business_exists_for_user=business_exists
+    )
+
+
+@api_router.post("/invites/accept")
+async def accept_business_invite(request: AcceptBusinessInviteRequest):
+    """
+    Accept a business invite.
+    
+    - Verifies token
+    - Creates user if needed (registration)
+    - Creates business link
+    - Updates invite status
+    """
+    import hashlib
+    
+    if not request.token:
+        raise HTTPException(status_code=400, detail="Token mungon")
+    
+    # Hash the token to look up
+    token_hash = hashlib.sha256(request.token.encode()).hexdigest()
+    
+    # Find invite
+    invite = await db.business_invites.find_one({"token_hash": token_hash}, {"_id": 0})
+    
+    if not invite:
+        raise HTTPException(status_code=404, detail="Ftesa nuk u gjet")
+    
+    # Check expiry
+    expires_at = invite.get("expires_at")
+    if expires_at:
+        expiry_dt = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
+        if datetime.now(timezone.utc) > expiry_dt:
+            raise HTTPException(status_code=400, detail="Ftesa ka skaduar")
+    
+    # Check if already used
+    if invite.get("status") in [BusinessInviteStatus.CONNECTED.value, BusinessInviteStatus.CANCELLED.value]:
+        raise HTTPException(status_code=400, detail="Kjo ftesë është përdorur tashmë")
+    
+    business_email = invite.get("business_email")
+    firm_id = invite.get("firm_id")
+    accountant_id = invite.get("accountant_id")
+    now = datetime.now(timezone.utc)
+    
+    # Check if user exists
+    existing_user = await db.users.find_one({"email": business_email}, {"_id": 0})
+    
+    if not existing_user:
+        # Need to register new user
+        if not request.name or not request.password:
+            raise HTTPException(
+                status_code=400, 
+                detail="Emri dhe fjalëkalimi kërkohen për regjistrim"
+            )
+        
+        if len(request.password) < 8:
+            raise HTTPException(
+                status_code=400,
+                detail="Fjalëkalimi duhet të ketë të paktën 8 karaktere"
+            )
+        
+        # Create new user
+        new_user_id = str(uuid.uuid4())
+        password_hash = get_password_hash(request.password)
+        
+        new_user = {
+            "id": new_user_id,
+            "email": business_email,
+            "password_hash": password_hash,
+            "name": request.name.strip(),
+            "role": "business",
+            "is_internal": False,
+            "created_at": now.isoformat(),
+            "updated_at": now.isoformat(),
+        }
+        
+        await db.users.insert_one(new_user)
+        existing_user = new_user
+        
+        logger.info(f"👤 New user registered via invite: {new_user_id} ({business_email})")
+    
+    user_id = existing_user.get("id")
+    
+    # Verify user role is business
+    if existing_user.get("role") not in ["business", None, ""]:
+        raise HTTPException(
+            status_code=403,
+            detail="Vetëm përdoruesit biznes mund të pranojnë këtë ftesë"
+        )
+    
+    # Get or create business for user
+    business_id = request.business_id
+    
+    if not business_id:
+        # Check if user has an existing business
+        user_business = await db.businesses.find_one({
+            "owner_user_id": user_id
+        }, {"_id": 0})
+        
+        if user_business:
+            business_id = user_business.get("id")
+        else:
+            # Create minimal business profile
+            business_id = str(uuid.uuid4())
+            business_name = request.business_name or f"Biznesi i {request.name or existing_user.get('name', 'Përdoruesit')}"
+            
+            new_business = {
+                "id": business_id,
+                "name": business_name,
+                "owner_user_id": user_id,
+                "accountant_id": accountant_id,
+                "created_at": now.isoformat(),
+                "profile_completed": False,
+                "is_verified": False,
+            }
+            
+            await db.businesses.insert_one(new_business)
+            
+            # Update user with business_id
+            await db.users.update_one(
+                {"id": user_id},
+                {"$set": {"business_id": business_id}}
+            )
+            
+            logger.info(f"🏢 New business created via invite: {business_id}")
+    
+    # Check if business needs verification
+    business = await db.businesses.find_one({"id": business_id}, {"_id": 0})
+    needs_verification = not business.get("is_verified", False)
+    
+    # Determine final status
+    if needs_verification:
+        final_status = BusinessInviteStatus.PENDING_VERIFICATION.value
+    else:
+        final_status = BusinessInviteStatus.CONNECTED.value
+    
+    # Create firm-business link
+    link_id = str(uuid.uuid4())
+    link_doc = {
+        "id": link_id,
+        "firm_id": firm_id,
+        "business_id": business_id,
+        "accountant_id": accountant_id,
+        "created_at": now.isoformat(),
+        "created_by_invite_id": invite.get("id"),
+        "status": "active"
+    }
+    
+    await db.firm_business_links.insert_one(link_doc)
+    
+    # Update accountant's linked_business_ids
+    await db.users.update_one(
+        {"id": accountant_id},
+        {"$addToSet": {"linked_business_ids": business_id}}
+    )
+    
+    # Update business with accountant link
+    await db.businesses.update_one(
+        {"id": business_id},
+        {"$set": {"accountant_id": accountant_id}}
+    )
+    
+    # Update invite status
+    await db.business_invites.update_one(
+        {"id": invite.get("id")},
+        {"$set": {
+            "status": final_status,
+            "accepted_at": now.isoformat(),
+            "accepted_by_user_id": user_id,
+            "business_id": business_id,
+            "token_hash": None  # Invalidate token
+        }}
+    )
+    
+    # Create notification for accountant
+    notification = {
+        "id": str(uuid.uuid4()),
+        "to_user_id": accountant_id,
+        "target_role": "accountant",
+        "type": "BUSINESS_ACCEPTED_INVITE",
+        "title": "Ftesa u pranua",
+        "message": f"Biznesi {business.get('name', business_email)} pranoi ftesën tuaj",
+        "metadata": {
+            "business_id": business_id,
+            "business_email": business_email,
+            "invite_id": invite.get("id")
+        },
+        "is_read": False,
+        "created_at": now.isoformat()
+    }
+    await db.notifications.insert_one(notification)
+    
+    logger.info(f"✅ Invite accepted: {invite.get('id')} by {user_id}, status={final_status}")
+    
+    # Generate JWT token for auto-login
+    access_token = create_access_token({"sub": user_id, "email": business_email})
+    
+    return {
+        "ok": True,
+        "status": final_status,
+        "user_id": user_id,
+        "business_id": business_id,
+        "access_token": access_token,
+        "message": "Ftesa u pranua me sukses" if final_status == BusinessInviteStatus.CONNECTED.value else "Ftesa u pranua, biznesi është në verifikim"
+    }
+
+
+@api_router.get("/accountant/invites")
+async def list_accountant_invites(user_id: str, status: Optional[str] = None):
+    """
+    List all invites created by an accountant.
+    """
+    # Verify user role
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    user_role = user.get("role", "")
+    if user_role not in ["accountant", "kontabilist_pro", "admin"]:
+        raise HTTPException(status_code=403, detail="Vetëm kontabilistët mund të shohin ftesat")
+    
+    firm_id = user.get("firm_id") or user_id
+    
+    # Build query
+    query = {"firm_id": firm_id}
+    if status:
+        query["status"] = status
+    
+    # Get invites
+    invites = await db.business_invites.find(
+        query, {"_id": 0}
+    ).sort("created_at", -1).to_list(100)
+    
+    # Status display mapping
+    status_display = {
+        BusinessInviteStatus.PENDING_SIGNUP.value: "Në pritje (pa llogari)",
+        BusinessInviteStatus.PENDING_ACCEPT.value: "Në pritje",
+        BusinessInviteStatus.PENDING_VERIFICATION.value: "Në verifikim",
+        BusinessInviteStatus.CONNECTED.value: "Aktiv",
+        BusinessInviteStatus.CANCELLED.value: "Anuluar",
+        BusinessInviteStatus.EXPIRED.value: "Skaduar",
+    }
+    
+    result = []
+    for inv in invites:
+        # Check if expired
+        inv_status = inv.get("status")
+        expires_at = inv.get("expires_at")
+        if expires_at and inv_status in [BusinessInviteStatus.PENDING_SIGNUP.value, BusinessInviteStatus.PENDING_ACCEPT.value]:
+            expiry_dt = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
+            if datetime.now(timezone.utc) > expiry_dt:
+                inv_status = BusinessInviteStatus.EXPIRED.value
+                # Update in DB
+                await db.business_invites.update_one(
+                    {"id": inv.get("id")},
+                    {"$set": {"status": inv_status}}
+                )
+        
+        # Get business name if linked
+        business_name = None
+        if inv.get("business_id"):
+            business = await db.businesses.find_one({"id": inv.get("business_id")}, {"_id": 0, "name": 1})
+            business_name = business.get("name") if business else None
+        
+        result.append(AccountantInviteListItem(
+            id=inv.get("id"),
+            business_email=inv.get("business_email"),
+            status=inv_status,
+            status_display=status_display.get(inv_status, inv_status),
+            business_name=business_name,
+            business_id=inv.get("business_id"),
+            created_at=inv.get("created_at"),
+            expires_at=inv.get("expires_at"),
+            accepted_at=inv.get("accepted_at")
+        ).model_dump())
+    
+    return {"invites": result, "total": len(result)}
+
+
+@api_router.post("/accountant/invites/resend")
+async def resend_invite(invite_id: str, user_id: str):
+    """
+    Resend an invite email.
+    """
+    import hashlib
+    import secrets
+    
+    # Verify user role
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    user_role = user.get("role", "")
+    if user_role not in ["accountant", "kontabilist_pro", "admin"]:
+        raise HTTPException(status_code=403, detail="Vetëm kontabilistët mund të ridërgojnë ftesa")
+    
+    # Get invite
+    invite = await db.business_invites.find_one({"id": invite_id}, {"_id": 0})
+    if not invite:
+        raise HTTPException(status_code=404, detail="Ftesa nuk u gjet")
+    
+    # Verify ownership
+    firm_id = user.get("firm_id") or user_id
+    if invite.get("firm_id") != firm_id:
+        raise HTTPException(status_code=403, detail="Nuk keni akses në këtë ftesë")
+    
+    # Can only resend pending invites
+    if invite.get("status") not in [BusinessInviteStatus.PENDING_SIGNUP.value, BusinessInviteStatus.PENDING_ACCEPT.value, BusinessInviteStatus.EXPIRED.value]:
+        raise HTTPException(status_code=400, detail="Kjo ftesë nuk mund të ridërgohet")
+    
+    # Generate new token
+    token = secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    
+    now = datetime.now(timezone.utc)
+    expiry = now + timedelta(days=7)
+    
+    # Check if user exists now (status might need update)
+    existing_user = await db.users.find_one({"email": invite.get("business_email")}, {"_id": 0})
+    new_status = BusinessInviteStatus.PENDING_ACCEPT.value if existing_user else BusinessInviteStatus.PENDING_SIGNUP.value
+    
+    # Update invite
+    await db.business_invites.update_one(
+        {"id": invite_id},
+        {"$set": {
+            "token_hash": token_hash,
+            "expires_at": expiry.isoformat(),
+            "status": new_status,
+            "updated_at": now.isoformat()
+        }}
+    )
+    
+    # Generate invite link
+    frontend_url = os.environ.get("FRONTEND_URL", BACKEND_URL.replace("/api", ""))
+    invite_link = f"{frontend_url}/invite?token={token}"
+    
+    # Send email
+    accountant_name = user.get("name", user.get("email", "Kontabilisti juaj"))
+    await send_invite_email(invite.get("business_email"), invite_link, accountant_name)
+    
+    logger.info(f"📧 Invite resent: {invite_id} to {invite.get('business_email')}")
+    
+    return {
+        "ok": True,
+        "invite_link": invite_link,
+        "expires_at": expiry.isoformat(),
+        "message": "Ftesa u ridërgua me sukses"
+    }
+
+
+@api_router.post("/accountant/invites/cancel")
+async def cancel_invite(invite_id: str, user_id: str):
+    """
+    Cancel a pending invite.
+    """
+    # Verify user role
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    user_role = user.get("role", "")
+    if user_role not in ["accountant", "kontabilist_pro", "admin"]:
+        raise HTTPException(status_code=403, detail="Vetëm kontabilistët mund të anulojnë ftesa")
+    
+    # Get invite
+    invite = await db.business_invites.find_one({"id": invite_id}, {"_id": 0})
+    if not invite:
+        raise HTTPException(status_code=404, detail="Ftesa nuk u gjet")
+    
+    # Verify ownership
+    firm_id = user.get("firm_id") or user_id
+    if invite.get("firm_id") != firm_id:
+        raise HTTPException(status_code=403, detail="Nuk keni akses në këtë ftesë")
+    
+    # Can only cancel pending invites
+    if invite.get("status") not in [BusinessInviteStatus.PENDING_SIGNUP.value, BusinessInviteStatus.PENDING_ACCEPT.value]:
+        raise HTTPException(status_code=400, detail="Vetëm ftesat në pritje mund të anulohen")
+    
+    # Update invite
+    now = datetime.now(timezone.utc)
+    await db.business_invites.update_one(
+        {"id": invite_id},
+        {"$set": {
+            "status": BusinessInviteStatus.CANCELLED.value,
+            "token_hash": None,
+            "cancelled_at": now.isoformat()
+        }}
+    )
+    
+    logger.info(f"❌ Invite cancelled: {invite_id}")
+    
+    return {
+        "ok": True,
+        "message": "Ftesa u anulua"
+    }
+
+
 @api_router.post("/admin/verify-business")
 async def admin_verify_business(request: AdminVerifyBusinessRequest, user_id: str):
     """
