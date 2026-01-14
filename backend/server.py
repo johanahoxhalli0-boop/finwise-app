@@ -4086,6 +4086,9 @@ async def get_current_user_info(
     user: dict = Depends(get_current_user_from_token)
 ):
     """Get current authenticated user info"""
+    # Get access level for internal user check
+    access_level = await get_user_access_level(user)
+    
     return {
         "ok": True,
         "user": {
@@ -4094,8 +4097,44 @@ async def get_current_user_info(
             "name": user.get("name"),
             "role": user.get("role"),
             "business_id": user.get("business_id"),
-            "firm_id": user.get("firm_id")
+            "firm_id": user.get("firm_id"),
+            "is_internal": access_level.get("is_internal", False)
+        },
+        "access": access_level
+    }
+
+
+@api_router.get("/user/access-level")
+async def get_user_access_level_endpoint(user_id: str):
+    """
+    Get user's access level including internal user status.
+    
+    Returns:
+    - is_internal: Whether user bypasses demo/trial
+    - bypass_demo: Whether to hide demo mode UI
+    - bypass_trial_limits: Whether to skip trial limits
+    - access_type: "INTERNAL" | "PAID" | "TRIAL" | "DEMO"
+    """
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        return {
+            "ok": False,
+            "error": "User not found",
+            "access": {
+                "is_internal": False,
+                "bypass_demo": False,
+                "bypass_trial_limits": False,
+                "bypass_subscription": False,
+                "access_type": "DEMO"
+            }
         }
+    
+    access_level = await get_user_access_level(user)
+    
+    return {
+        "ok": True,
+        "user_id": user_id,
+        "access": access_level
     }
 
 
