@@ -1377,6 +1377,74 @@ class StaffInviteResponse(BaseModel):
     created_at: str
 
 
+# ============================================
+# Business Invite Models (Accountant → Business)
+# ============================================
+
+class BusinessInviteStatus(str, Enum):
+    """Status of a business invite"""
+    PENDING_SIGNUP = "PENDING_SIGNUP"      # User doesn't exist yet
+    PENDING_ACCEPT = "PENDING_ACCEPT"      # User exists but hasn't accepted
+    PENDING_VERIFICATION = "PENDING_VERIFICATION"  # Accepted, awaiting verification
+    CONNECTED = "CONNECTED"                # Fully connected
+    CANCELLED = "CANCELLED"                # Cancelled by accountant
+    EXPIRED = "EXPIRED"                    # Token expired
+
+
+class CreateBusinessEmailInviteRequest(BaseModel):
+    """Request to create a business invite by email"""
+    business_email: str
+    message: Optional[str] = None  # Optional personal message
+
+
+class BusinessEmailInviteResponse(BaseModel):
+    """Response for business invite creation"""
+    id: str
+    business_email: str
+    status: str
+    invite_link: str
+    expires_at: str
+    created_at: str
+
+
+class ResolveInviteResponse(BaseModel):
+    """Response for invite resolution (frontend needs this)"""
+    valid: bool
+    expired: bool = False
+    invite_status: Optional[str] = None
+    firm_id: Optional[str] = None
+    firm_name: Optional[str] = None
+    accountant_name: Optional[str] = None
+    business_email: Optional[str] = None
+    user_exists: bool = False
+    business_exists_for_user: bool = False
+    error: Optional[str] = None
+
+
+class AcceptBusinessInviteRequest(BaseModel):
+    """Request to accept a business invite"""
+    token: str
+    # If user doesn't exist, these are required for registration
+    name: Optional[str] = None
+    password: Optional[str] = None
+    business_name: Optional[str] = None
+    # If user has multiple businesses, specify which one to link
+    business_id: Optional[str] = None
+
+
+class AccountantInviteListItem(BaseModel):
+    """Invite item for accountant's invite list"""
+    id: str
+    business_email: str
+    status: str
+    status_display: str
+    business_name: Optional[str] = None
+    business_id: Optional[str] = None
+    created_at: str
+    expires_at: Optional[str] = None
+    accepted_at: Optional[str] = None
+
+
 # Define Models
 class StatusCheck(BaseModel):
     model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
