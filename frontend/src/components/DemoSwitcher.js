@@ -12,9 +12,13 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
+import { PRICING_CONFIG } from '@/config/pricing';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
+
+// UNIFIED PRICING: 15€/month for all plans
+const UNIFIED_PRICE_TEXT = `${PRICING_CONFIG.UNIFIED_PRICE_MONTHLY}€/muaj`;
 
 // Demo plan configurations - Staff removed (accessed via PRO dashboard only)
 const DEMO_PLANS = [
@@ -25,7 +29,7 @@ const DEMO_PLANS = [
     plan: 'BUSINESS',
     icon: Building2,
     color: 'bg-blue-100 text-blue-700 hover:bg-blue-200',
-    description: '19.99€/muaj',
+    description: UNIFIED_PRICE_TEXT,
     urlParam: 'business',
   },
   {
@@ -35,7 +39,7 @@ const DEMO_PLANS = [
     plan: 'ACCOUNTANT',
     icon: Calculator,
     color: 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200',
-    description: '49€/muaj',
+    description: UNIFIED_PRICE_TEXT,
     urlParam: 'accountant',
   },
   {
@@ -45,7 +49,7 @@ const DEMO_PLANS = [
     plan: 'KONTABILIST_PRO',
     icon: Crown,
     color: 'bg-violet-100 text-violet-700 hover:bg-violet-200',
-    description: '99€/muaj + API',
+    description: UNIFIED_PRICE_TEXT,
     urlParam: 'kontabilist_pro',
   },
 ];
